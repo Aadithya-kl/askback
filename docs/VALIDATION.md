@@ -202,3 +202,23 @@ Fixed before the first run so the five become one table. Each record's header fi
 The rule that governs all five: no transcript, report or config from a deployment we do not own.
 Every agent above is a container the operator starts locally from a pinned public release, and
 `RECORD.md` section 0 is a checklist that says so before anything else is written.
+
+## Findings before first contact
+
+Findings made while preparing the validation, before any real agent was run. Numbered `P`, in the
+same labels as a record's section 6.
+
+### P1. The report does not say why an evaluator skipped
+
+- **Label:** `harness-flaw`
+- **Found:** 2026-11-22, during step 1.2, before any real agent.
+- **What:** the JSON report records `skipped: true` with no reason. A mapping that dropped
+  `retrieved` is indistinguishable from an agent that retrieved nothing, because the RAG
+  evaluator skips whenever nothing is expected and nothing was retrieved
+  (`src/askback/evaluation/rag_eval.py:52`).
+- **Why it matters:** Phase 1's central measurement is the skip count and its explanation. A skip
+  that cannot be attributed is a measurement the operator has to reconstruct by hand, which is
+  what section 5b of the record template works around.
+- **Status:** deferred to step 1.8. Do not fix in steps 1.3 to 1.7: the five runs must measure
+  the harness as it stands, so each record counts how many skips could and could not be
+  explained.
