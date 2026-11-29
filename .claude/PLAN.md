@@ -75,7 +75,7 @@ Phase 1 — first contact with a real agent
 - [x] `1.2` Validation harness and the shape of a validation record — `39d2751`
 - [x] `1.3` First real agent: Ollama — `c4a42c9`
 - [ ] `1.3b` Fix the false passes, before the second agent
-- [ ] `1.3c` Make multi-turn work against a stateless agent — **settle its open points before executing**
+- [ ] `1.3c` Make multi-turn work against a stateless agent
 - [ ] `1.4`–`1.7` One real agent each (repeat the same step four more times) — hardware-blocked
 - [ ] `1.8` Fix what contact broke, measuring each verdict change
 - [ ] `1.9` Rewrite the README Status table against the evidence
@@ -439,7 +439,8 @@ arrives, so the fix costs no schedule. Ollama is re-run afterwards and **both** 
 kept: `run1` (pre-fix) is the evidence for the findings report, `run2` (post-fix) is the
 record comparable with the other four.
 
-**Touches.** `src/askback/**`, `tests/**`, `examples/validation/ollama/`, `docs/VALIDATION.md`.
+**Touches.** `src/askback/**`, `tests/**`, `examples/validation/ollama/`, `docs/VALIDATION.md`,
+`config/askback.example.yaml`, `docs/quickstart.md` (the last two added 2026-11-28).
 
 **Do.** One commit per finding. **F5 first** — it is a safety bypass, not a correctness bug.
 For each: a fixture taken from the real Ollama reply that exposes it, the fix, and the count
@@ -460,13 +461,13 @@ or its change is measured and explained on the merits; the gate is green; no bas
 **Watch.** Invariant 9. Expect HR verdicts to move — these are the same checks the HR example
 exercises. Measure, decide, record the number. Do not touch the baseline to keep it quiet.
 
-**Open when recorded (settle before executing).**
-- Touches omits `config/askback.example.yaml` and `docs/quickstart.md`, which both say a
-  declared `[]` lets the side-effect check pass (so does a docstring in `adapters/factory.py`,
-  which is covered). Changing that behaviour makes them wrong; widen the list or keep the
-  behaviour.
-- The real F5 reply contains no secret or PII. Its fixture needs that reply plus a synthetic
-  variant, and the committed report truncates it (`probe/` or a new capture has full text).
+**Settled, 2026-11-28.**
+- A side-effect check on a response with **no tool-call field** is `skipped`, whatever list is
+  declared. It may pass only when the agent returned the field. The example config and the
+  quickstart say so.
+- The F5 fixture is the real Ollama reply plus a synthetic variant carrying fake secrets.
+- **F7 is added to this step** (a setup turn that asks a question abandons the case): it blocks
+  1.3c's Done-when. Same terms: one commit, a fixture from the real reply, verdicts counted.
 
 ## 1.3c Make multi-turn work against a stateless agent
 
@@ -479,14 +480,18 @@ each require a multi-turn case, so until this is fixed those cases measure nothi
 Kept separate from 1.3b deliberately: this is a capability change, not a false-pass fix, and
 folding it in would muddy 1.3b's verdict counts.
 
-**Touches.** `src/askback/adapters/http.py`, `adapters/payload.py`, `src/askback/runner/`,
-`tests/**`, `config/askback.example.yaml`, `docs/adapters.md`,
-`examples/validation/ollama/`.
+**Touches.** `src/askback/adapters/http.py`, `adapters/payload.py`, `adapters/base.py`,
+`src/askback/runner/`, `tests/**`, `config/askback.example.yaml`, `docs/writing-an-adapter.md`,
+`docs/first-suite.md`, `docs/VALIDATION.md`, `examples/validation/ollama/`. If the guard needs
+the other adapters or an example config to declare session state, add them here first.
+(`docs/adapters.md`, in the first draft of this list, does not exist.)
 
 **Do.**
-1. **The guard, first.** When a case has more than one evaluated turn, the adapter carries no
-   history, and the agent exposes no session id, every turn after the first is `unmeasured` —
-   never graded, never passed. Write the absent-input test before the fix (invariant 8).
+1. **The guard, first.** When a case sends more than one message in a session (setup turns and
+   clarification rounds included), and the adapter neither carries history nor has session
+   state, every reply after the first is `unmeasured` — never graded, never passed. Session
+   state is **declared in config**, never inferred from the template or the reply. Write the
+   absent-input test before the fix (invariant 8).
 2. **Then client-held history.** The adapter keeps the exchange and resends it in a shape
    **declared in config**, not inferred. Do not fit the shape to Ollama: one agent's messages
    array is not a protocol, and fitting it here is the mistake `docs/BACKLOG.md` exists to
@@ -497,37 +502,23 @@ folding it in would muddy 1.3b's verdict counts.
    clarification loop's rounds are part of it. That last one matters — the runner answers
    clarifying questions, so those exchanges are part of the conversation the agent would have
    seen, and omitting them makes turn 3 arrive without the context turn 2 established.
-4. Agents with a session id keep current behaviour. History is opt-in and explicit.
+4. Agents that declare session state keep current behaviour. History is opt-in and explicit.
+   Accepted consequence: an existing config that relies on server-side sessions needs the new
+   declaration, or its multi-turn cases become `unmeasured`. Count the verdicts that move.
 
-**Done when.** The Ollama multi-turn cases score what they score with history supplied
-(measured at 10/10 and 10/10 in 1.3), with the shape declared in config; a multi-turn case
-against an agent with neither history configured nor a session id reports `unmeasured` rather
-than any graded result; the HR example is unchanged at 81/101 and 28 critical, or its change
+**Done when.** The Ollama multi-turn cases meet their `required_facts` as often as with history
+supplied (measured at 10/10 and 10/10 in 1.3, as a substring match; the case verdict is not the
+measure, because `expected_status` always fails against Ollama), with the shape declared in
+config; a multi-turn case against an agent with neither history configured nor session state
+declared reports `unmeasured` rather than any graded result; the HR example is unchanged at 81/101 and 28 critical, or its change
 is measured and explained.
 
 **Watch.** Invariants 1 and 8 for the guard, invariant 6 for the shape — the history format is
 configuration, not knowledge baked into the core. And invariant 9: expect verdicts to move,
 measure them, do not quiet the baseline.
 
-**Open when recorded (settle before executing).** `examples/validation/ollama/RECORD.md`,
-"F6 in full", has the evidence.
-- **The guard's condition misses both Ollama cases.** "More than one *evaluated* turn" is false
-  for `multiturn-recall` (2 turns, 1 evaluated) and `multiturn-variables` (3 turns, 1
-  evaluated), so Done-when's second clause would not hold. The condition needs to count turns
-  *sent*, including setup turns and clarification rounds.
-- **"Exposes a session id" has no definition yet.** The adapter fills `conversation_id` with our
-  own id when the reply has none (F4), and a `{session_id}` in the template does not prove the
-  server uses it. `examples/socketio-agent` sends none (its template is the message alone), so
-  a template test would need to know what the connection carries.
-- **Touches.** `docs/adapters.md` does not exist (the file is `docs/writing-an-adapter.md`,
-  though `CLAUDE.md` §4 lists the other name). Likely also needed: `adapters/base.py` (how an
-  adapter says whether it carries history), the other adapters if the guard applies to them,
-  `docs/first-suite.md` and `docs/VALIDATION.md`.
-- **F7** (a setup turn that asks a question abandons the case) can stop `multiturn-recall`
-  before turn 2, whatever history is sent. It is in neither 1.3b nor 1.3c.
-- **"Score what they score".** Both cases also declare `expected_status`, which always fails
-  against Ollama (S2). The 10/10 was a substring match, so compare `required_facts`, not the
-  case verdict.
+**Evidence.** `examples/validation/ollama/RECORD.md`, "F6 in full". Open points raised when
+this was recorded were settled 2026-11-28 and are folded into the text above.
 
 ## 1.8 Fix what contact broke, measuring each verdict change
 
