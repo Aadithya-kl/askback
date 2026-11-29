@@ -396,6 +396,17 @@ decision = gate(report, "askback.yaml")    # decide: true only if the run passed
 install from a clone. [Using askback from Python](docs/api.md) covers the arguments, what is
 stable, and what is not, writing an adapter included.
 
+### From pytest
+
+```bash
+pytest suites/ --askback-config askback.yaml
+```
+
+Each case in a suite file becomes a test, run all its `samples` times and judged on its
+`min_passing_samples`, and its failure names the checks behind it. Unmeasured checks are
+warnings unless you pass `--askback-fail-on-unmeasured`. Not supported under pytest-xdist.
+Also unreleased. [Running a suite with pytest](docs/pytest.md).
+
 ## Known limitations
 
 - **Never validated against a real agent.** See Status. Treat first runs as configuration

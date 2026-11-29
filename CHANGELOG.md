@@ -55,6 +55,14 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Added
 
+- **A pytest plugin** (`docs/pytest.md`). `pytest suites/ --askback-config askback.yaml`
+  collects each dataset file under the config's `dataset_dir` as a module: one test per case,
+  plus an `askback gates` test per file. Inert without a config, so installing askback does not
+  turn other YAML files into tests. A case runs all its `samples` and is judged on
+  `min_passing_samples`; a flaky case that met its quota passes with `AskbackFlakyWarning`.
+  Unmeasured cases skip, unmeasured checks warn, and `--askback-fail-on-unmeasured` fails the
+  run on them instead. **pytest-xdist is not supported** and has not been run.
+
 - **SARIF output**, `eval --format sarif` (`docs/sarif.md`). Failing checks and failed gates are
   results at the line declaring the case. Unmeasured checks are notes, with one warning naming
   the total. This repository's `eval` job uploads it to code scanning. No absolute path is

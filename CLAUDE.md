@@ -146,6 +146,8 @@ src/askback/
   reporting/     redaction (full / ci / metrics_only), then json (canonical), html, excel
   demo/          the built-in demo agent and its example suite (package data)
   harness.py     `evaluate` and `gate`: the programmatic seam (docs/api.md); the CLI calls it
+  pytest_plugin.py  the `pytest11` plugin: a suite file as a pytest module, one test per case,
+                 calling `evaluate`/`gate` (docs/pytest.md). Inert without --askback-config
   api/           the example dashboard + HTTP surface (imports askback_sim lazily). NOT the
                  library API, despite the name (docs/BACKLOG.md)
   cli.py         the `askback` command (imports askback_sim lazily)
