@@ -559,6 +559,16 @@ folding it in would muddy 1.3b's verdict counts.
 `docs/first-suite.md`, `docs/VALIDATION.md`, `examples/validation/ollama/`. If the guard needs
 the other adapters or an example config to declare session state, add them here first.
 (`docs/adapters.md`, in the first draft of this list, does not exist.)
+Added 2026-11-29, before execution: `adapters/in_process.py`, `adapters/scripted.py`,
+`adapters/socketio_adapter.py`, `adapters/factory.py`, `demo/agent.py`,
+`examples/socketio-agent/config.yaml`, `examples/python-adapter/run.py`, `CHANGELOG.md`,
+`README.md`.
+
+**Settled 2026-11-29.** `agent.conversation` declares either `state: server` or a `history:`
+block; neither means the guard applies. A Python adapter declares an optional
+`keeps_conversation`, false when missing; the demo, simulator and scripted adapters declare it.
+History is the user messages and the agent's replies, setup turns and clarification rounds
+included. Socket.IO takes `state: server` only. Two commits: the guard, then history.
 
 **Do.**
 1. **The guard, first.** When a case sends more than one message in a session (setup turns and
