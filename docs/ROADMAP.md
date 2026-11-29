@@ -272,11 +272,16 @@ Named so they can be declined quickly rather than argued each time.
 | Version | Means | Gate |
 |---|---|---|
 | **0.1.0** | installable; the demo is green from a plain install | Phase 0 |
-| **0.2.0** | has met real agents; the limitations are measured, not assumed | Phase 1 |
-| **0.3.0** | speaks streaming transports; a finding without writing a suite | Phase 2 |
-| **0.4.0** | runs where CI and pytest already run | Phase 3 |
+| **0.2.0** | checks no longer pass on input never sent; the Phase 3 additions built so far (Python API, pytest, JUnit, SARIF) | step 1.3 and its fixes; steps 3.1 to 3.4 |
+| **0.3.0** | has met real agents; the limitations are measured, not assumed | Phase 1 |
+| **0.4.0** | speaks streaming transports; a finding without writing a suite | Phase 2 |
+| **0.5.0** | runs where CI and pytest already run | the rest of Phase 3 |
 | **0.9.0** | citation support, calibrated detector, intervals, generated adversarial suites | Phase 4 |
 | **1.0.0** | the config format and the Protocols are stable and documented as such; deprecation policy published | after 0.9 has survived outside contact |
+
+*Amended 2026-11-29:* 0.2.0 was "has met real agents". The correctness fixes could not wait for
+Phase 1 and break things, which takes a minor version, so that meaning moved to 0.3.0 and the
+two rows after it moved down one.
 
 1.0 is a promise about compatibility, nothing else. It is not a quality claim and should not be
 reached for to signal one.

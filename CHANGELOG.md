@@ -7,7 +7,7 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
-## [0.1.1] - 2026-11-29
+## [0.2.0] - 2026-11-29
 
 **A 0.1.0 run could report a green verdict on checks that never ran. Upgrade before relying
 on any result.** The Fixed section says which checks. It was found by pointing the harness at
@@ -16,8 +16,10 @@ checks that 0.1.0's code reported as passing there, 67 were CRITICAL checks pass
 the agent had never sent (50) or only partly sent (17). The record is in
 [docs/VALIDATION.md](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/VALIDATION.md).
 
-This release also carries Phase 3 additions, shipped out of plan order because of the wait for
-hardware to run the remaining Phase 1 agents.
+This is a minor release, not a patch, because it breaks things (see *Changed (breaking)*), and
+this changelog's policy gives that to a minor version before 1.0. A pin of `~=0.1.0` is
+therefore not upgraded into an adapter that stops working. It also stays on 0.1.0, false passes
+included, until you move it. The release adds the Phase 3 features listed under *Added* too.
 
 ### Fixed
 

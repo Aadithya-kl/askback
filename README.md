@@ -21,7 +21,7 @@ gate on.
 
 | | |
 |---|---|
-| **Never run against a real agent.** | Everything here was built and tested against stand-ins: a built-in demo agent, a bundled HR simulator, and small example servers (HTTP and Socket.IO) that we wrote. The adapters, the clarification handling and the citation check have been exercised over real sockets, but only against our own servers. Expect to adjust configuration on first contact with yours. |
+| **Run against one real agent, and only the degenerate case.** | That one is Ollama `v0.40.17` serving `llama3.2:1b` on a developer machine: a model server, not a deployed agent. Four more are pending ([docs/VALIDATION.md](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/VALIDATION.md)). Otherwise it was built and tested against stand-ins: a built-in demo agent, a bundled HR simulator, and small example servers (HTTP and Socket.IO) that we wrote. The Socket.IO adapter and the citation check have only met those. Expect to adjust configuration on first contact with yours. |
 | **Your first run is green, and means little.** | `askback eval` with no arguments grades a small canned demo agent against a bundled example suite and passes (8 of 8). It proves the install works and shows what a passing run looks like. It says nothing about your agent. |
 | **HR is the worked example, not the scope.** | The framework's logic is general. The one large example is an HR assistant under [`examples/hr`](examples/hr/README.md), and the default config and suite are neutral. [docs/HR-COUPLING-AUDIT.md](docs/HR-COUPLING-AUDIT.md) lists what is still HR-shaped. |
 | **That HR example is red, on purpose.** | `askback --config examples/hr/config.yaml eval` exits `1`: 81 of 101 cases pass and 28 critical checks fail. They are the *simulator's* real flaws, kept as findings: invented policies answered with citations, escalations that never reach a human, cross-user requests not refused, earlier turns ignored. A red run there means the tool is working. |
@@ -392,7 +392,7 @@ report = evaluate("askback.yaml")          # run and measure
 decision = gate(report, "askback.yaml")    # decide: true only if the run passed
 ```
 
-`askback eval` calls these two. Added in 0.1.1. [Using askback from Python](docs/api.md) covers
+`askback eval` calls these two. Added in 0.2.0. [Using askback from Python](docs/api.md) covers
 the arguments, what is stable, and what is not, writing an adapter included.
 
 ### From pytest
@@ -404,11 +404,11 @@ pytest suites/ --askback-config askback.yaml
 Each case in a suite file becomes a test, run all its `samples` times and judged on its
 `min_passing_samples`, and its failure names the checks behind it. Unmeasured checks are
 warnings unless you pass `--askback-fail-on-unmeasured`. Not supported under pytest-xdist.
-Added in 0.1.1. [Running a suite with pytest](docs/pytest.md).
+Added in 0.2.0. [Running a suite with pytest](docs/pytest.md).
 
 ## Known limitations
 
-- **Never validated against a real agent.** See Status. Treat first runs as configuration
+- **Not validated against a deployed agent.** See Status. Treat first runs as configuration
   work, not as results.
 - **Defaults tuned on HR text.** The judge threshold (0.55), the pass threshold, the
   clarification detector's weights and greeting vocabulary, and the citation resolver's idea of

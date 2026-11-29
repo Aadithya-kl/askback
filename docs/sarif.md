@@ -5,7 +5,7 @@ askback --config askback.yaml eval --format json,sarif --name run
 # writes run.sarif beside run.json
 ```
 
-It is redacted like every other report (`--redaction`, default `ci`). Added in 0.1.1.
+It is redacted like every other report (`--redaction`, default `ci`). Added in 0.2.0.
 
 ## What is in the file
 
