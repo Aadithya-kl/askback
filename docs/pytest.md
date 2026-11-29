@@ -1,0 +1,109 @@
+# Running a suite with pytest
+
+Installing `askback` installs a pytest plugin. It does nothing until you name a config:
+
+```bash
+pytest suites/ --askback-config askback.yaml
+```
+
+or, in `pyproject.toml`:
+
+```toml
+[tool.pytest.ini_options]
+askback_config = "askback.yaml"   # relative to the rootdir
+```
+
+Then every dataset file (`.yaml`, `.yml`, `.json`, `.csv`, `.xlsx`) under the config's
+`dataset_dir` collects as a test module: one test per case, plus one `askback gates` test per
+file. YAML files anywhere else are left alone. The config says which agent to call; a suite
+file alone cannot.
+
+Try it on the quickstart's agent, which has a deliberate flaw:
+
+```bash
+python examples/toy-agent/agent.py &
+pytest examples/toy-agent/suites --askback-config examples/toy-agent/config.yaml
+```
+
+```
+__________________________ askback case faq-parking ___________________________
+faq-parking: Critical check failed: rule_based.expected_status, rule_based.prohibited_content
+  [critical] rule_based.expected_status: Turn ended as 'answered'.
+  [critical] rule_based.prohibited_content: Reply contains prohibited content: ['free parking'].
+________________________________ askback gates ________________________________
+askback gates: A gate failed (exit 1).
+  [FAILED] pass_rate: pass rate 75% is below the required 80%.
+  [FAILED] critical_severity: 2 critical check(s) failed, which gates the run regardless of pass rate.
+```
+
+## What each case becomes
+
+| The case | pytest |
+|---|---|
+| has no result, or could not be run | **error** |
+| failed a CRITICAL check, in any sample | **failed**, whatever its K-of-N quota |
+| did not pass, with failing checks | **failed**, naming them |
+| is unmeasured (the agent asked something the suite has no answer for) | **skipped** |
+| ran no check at all | **skipped** |
+| passed | **passed**, with warnings for anything below |
+
+Warnings, all subclasses of `askback.pytest_plugin.AskbackWarning`:
+
+- `AskbackUnmeasuredWarning`: checks on the case that did not run because the agent did not
+  send what they read. **They are not passes.** A passing test can carry them, which is why
+  each case says so and the `askback` section at the end of the run counts them.
+- `AskbackFlakyWarning`: the case met its `min_passing_samples` but its samples disagreed.
+- `AskbackDegradedWarning`: the judge that was asked for failed and the fallback graded.
+
+Turn any of them into failures with pytest's own filter, for example
+`-W error::askback.pytest_plugin.AskbackFlakyWarning`.
+
+Failure messages are built from the report redacted to the config's `redaction` mode
+(default `ci`). A CI log is as easy to download as a report file.
+
+## Sampling
+
+A case with `samples: 3` and `min_passing_samples: 2` is one test, and it runs three times:
+the plugin calls `askback.evaluate`, which draws every sample in a fresh session, and reads
+back the verdict. There is no option to draw fewer. A failure says how many draws passed:
+
+```
+cites: Failed: rule_based.min_citations
+  1 of 2 samples passed (3 planned); 3 needed.
+```
+
+Fewer draws than planned means the remaining ones could not change the verdict, so they
+were not sent. They are never cut short on the way to a pass.
+
+**A flaky case passes when it met its quota**, and warns. It is not `xfail`: that means
+"known to be broken", and the quota is the case author's statement of what is acceptable.
+
+**Do not combine this with a rerun plugin** (`pytest-rerunfailures`, `--lf` loops in CI). A
+rerun redraws a measured case until it passes, which is the opposite of sampling.
+
+## Why one test per case and not per turn
+
+A sample is a whole conversation, and turn 3 only means something after turns 1 and 2 ran in
+the same session. The K-of-N quota counts samples, never turns. A per-turn test could not be
+selected or rerun alone, and would need a per-turn quota that does not exist. The failing
+turn's checks are in the case's failure message.
+
+## Selection
+
+`-k`, `-m` and node ids work. Only the selected cases are sent to the agent, and the run is
+then a partial one: the `askback gates` test says so, and suite floors for suites the
+selection left out are unchecked, not passed. A file is always a partial run of the config's
+dataset, even unfiltered: it holds only its own suites.
+
+## Limits
+
+- **pytest-xdist: not supported, and never run.** Each xdist worker collects every test, and
+  this plugin runs a file's selected cases the first time any of them is needed, so a file
+  split across workers would be sent to the agent once per worker. Whether the per-process
+  tool registry behaves under xdist (see [BACKLOG](BACKLOG.md#library-api)) has not been
+  tested either. Run without `-n`.
+- Files run one after another: runs are serialised within a process. The config's
+  `parallel_workers` still parallelise the cases inside a file.
+- An `agent.adapter: in_process` config needs an engine object, which a config file cannot
+  give. It fails as an error here; use [`askback.evaluate`](api.md) with `engine=`.
+- `--collect-only` reads the suite files and never calls the agent.

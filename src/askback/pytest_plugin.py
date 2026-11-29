@@ -1,0 +1,429 @@
+"""Run an askback suite file as a pytest module: each case is a test.
+
+    pytest suites/ --askback-config askback.yaml
+
+or `askback_config = askback.yaml` in the pytest ini. Without one the plugin collects
+nothing: it is installed with the package and loaded by every pytest run, so a YAML file
+is never taken for a suite unless a config was named, and then only a dataset file under
+that config's `dataset_dir`. The config names the agent; a suite file alone cannot.
+
+Each file is run once, through `askback.evaluate`, with the cases pytest selected, and
+gated once through `askback.gate`. Nothing here grades or samples on its own. Collection
+reads the file with the dataset loader to learn its case ids, so `--collect-only` and a
+suite that does not load never reach the agent.
+
+Three decisions, and why
+------------------------
+
+**One test per case, not per turn.** The verdict this framework produces is a case's: a
+sample is a whole conversation and passes only if every graded turn did, and the K-of-N
+quota is counted over samples, never over turns. A per-turn test would need a per-turn
+quota that does not exist, and turn 3 is only meaningful after turns 1 and 2 ran in the
+same session, so it could not be selected, rerun or pass on its own. The turns appear in
+the failure output, as the checks that failed on them.
+
+**Samples survive because the plugin never draws.** `evaluate` runs every case its
+`samples` times, in fresh sessions, and judges it against `min_passing_samples`; the
+plugin reads the verdict and the count back and shows both ("2 of 3 samples passed; 3
+needed"). There is no per-sample test and no option to run fewer, because one draw
+reported as a test result is the lie invariant 7 forbids, the same as a pass on input
+that never arrived. A plugin-side rerun (pytest-rerunfailures) on top of this would
+redraw a measured case until it passed: do not combine them.
+
+**A flaky case reports by its quota, and warns.** A case that passed some draws and not
+others passes when it met the `min_passing_samples` its author declared, and fails when
+it did not. Not xfail: xfail means "known to be broken", an XPASS reads as noise, and it
+would turn the author's stated tolerance into a verdict pytest inverts. Not a plain pass
+either: the same input gave different verdicts, which is a finding, so it raises
+`AskbackFlakyWarning`, which `-W error::askback.pytest_plugin.AskbackFlakyWarning` turns
+into a failure for a team that tolerates none. A failed CRITICAL check in any draw fails
+the test whatever the quota, as it fails the run (invariant 2).
+
+Outcomes
+--------
+
+A case takes the first line that applies, the order `reporting.junit_report` uses:
+
+  1. it has no result, or the agent could not be run for it    error
+  2. it errored                                                 error
+  3. a CRITICAL check failed in any sample                      failed
+  4. it did not pass and a check that graded it failed          failed
+  5. it is unmeasured                                           skipped
+  6. it did not pass                                            failed
+  7. no check ran                                               skipped
+  8. otherwise                                                  passed
+
+A passing case can still hold checks that did not run for want of input. They are not
+tests of their own (they are only known after the agent replied, and pytest has finished
+collecting by then), so each one is an `AskbackUnmeasuredWarning` on the case and a count
+in the terminal summary: never silently inside a green dot. A result graded by the
+fallback because the judge failed is an `AskbackDegradedWarning`. Each file also gets an
+`askback gates` test, which fails as `askback eval` would: a pass rate, a suite floor,
+a critical check. A file is a selection of the config's dataset, so suite floors for
+suites it does not hold are unchecked, not passed.
+
+Messages are built from the report redacted to the config's mode (default `ci`): a test
+log is as downloadable as a report file (invariant 4).
+
+Limits: runs are serialised within a process (`harness`), so files run one after another;
+the runner's own workers still parallelise inside a file. pytest-xdist is unsupported and
+has never been run: every worker collects every test, so a file split across workers would
+be sent to the agent once per worker (docs/pytest.md).
+"""
+
+from __future__ import annotations
+
+import warnings
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Literal
+
+import pytest
+
+from .core.config import AppConfig, resolve_path
+from .core.errors import AskbackError
+from .datasets import load_cases
+from .datasets.loader import SUPPORTED_SUFFIXES
+from .evaluation.results import CaseResult, RunReport
+from .harness import Decision, evaluate, gate
+from .reporting import redacted, resolve_mode
+
+
+class AskbackWarning(UserWarning):
+    """Something about a case that its pass or fail does not say."""
+
+
+class AskbackFlakyWarning(AskbackWarning):
+    """The case met its quota, but its samples disagreed."""
+
+
+class AskbackUnmeasuredWarning(AskbackWarning):
+    """A check did not run because its input never arrived. Neither passed nor failed."""
+
+
+class AskbackDegradedWarning(AskbackWarning):
+    """The judge that was asked for failed, and a fallback graded instead."""
+
+
+class CaseError(Exception):
+    """Raised in setup, so pytest reports the case as an error rather than a failure."""
+
+
+Kind = Literal["passed", "failed", "skipped", "error"]
+
+
+@dataclass(frozen=True, slots=True)
+class Outcome:
+    """What one case becomes in pytest. Pure data, so the mapping is testable alone."""
+
+    kind: Kind
+    headline: str = ""
+    details: tuple[str, ...] = ()
+    warnings: tuple[tuple[type[AskbackWarning], str], ...] = field(default=())
+
+
+def outcome(case: CaseResult | None, report: RunReport | None = None) -> Outcome:
+    """Map a case's result to a pytest outcome. See the module docstring for the order.
+
+    `case` is None when the run returned nothing for a case that was selected. That is
+    an error, never a pass: an absent result is not evidence of success (invariant 8).
+    """
+    if case is None:
+        why = "the run returned no result for it"
+        if report is not None and report.incomplete is not None:
+            why += f"; the run stopped early ({report.incomplete.get('reason')})"
+        return Outcome("error", f"Not run: {why}.")
+
+    graded = [r for r in case.results if not r.skipped]
+    failed = [(r.evaluator, c) for r in graded for c in r.failures]
+    critical = [(r.evaluator, c) for r in case.results for c in r.critical_failures]
+    named = ", ".join(dict.fromkeys(f"{e}.{c.name}" for e, c in critical or failed))
+
+    lines = [
+        f"[{c.severity.value}] {r.evaluator}.{c.name}: {c.detail}"
+        for r in case.results
+        for c in r.failures
+    ]
+    if case.sampled:
+        lines.append(
+            f"{case.passing_samples} of {len(case.samples)} samples passed "
+            f"({case.samples_planned} planned); {case.min_passing_samples} needed."
+        )
+        lines += [f"sample {s.index} error: {s.error}" for s in case.samples if s.error]
+
+    kind: Kind
+    if case.error is not None:
+        kind, headline = "error", f"The case could not be run: {case.error}"
+    elif critical:
+        kind, headline = "failed", f"Critical check failed: {named}"
+    elif not case.passed and failed:
+        kind, headline = "failed", f"Failed: {named}"
+    elif case.unmeasured is not None:
+        kind, headline = "skipped", f"Unmeasured, neither passed nor failed: {case.unmeasured}"
+    elif not case.passed:
+        kind, headline = "failed", "The case did not pass."
+    elif not any(r.checks for r in graded):
+        kind, headline = "skipped", "No check ran, so nothing was measured."
+    else:
+        kind, headline = "passed", ""
+
+    notes: list[tuple[type[AskbackWarning], str]] = []
+    if kind == "passed" and case.flaky:
+        notes.append(
+            (
+                AskbackFlakyWarning,
+                f"{case.case_id}: flaky. {case.passing_samples} of {len(case.samples)} "
+                f"samples passed, {case.min_passing_samples} needed, so it passes by its "
+                "quota; the same input gave different verdicts.",
+            )
+        )
+    if kind != "skipped":
+        seen: dict[str, str] = {}
+        for r in case.results:
+            for name, reason in r.unmeasured.items():
+                seen.setdefault(f"{r.evaluator}.{name}", reason)
+        missing = [f"{check} ({why})" for check, why in seen.items()]
+        if case.passed:
+            missing += [
+                f"sample {s.index} ({s.unmeasured})" for s in case.samples if s.unmeasured
+            ]
+        # One warning per case, every name in it: one per check buries the summary.
+        if missing:
+            notes.append(
+                (
+                    AskbackUnmeasuredWarning,
+                    f"{case.case_id}: {len(missing)} unmeasured, neither passed nor failed: "
+                    + "; ".join(missing),
+                )
+            )
+    degraded = dict.fromkeys(f"{r.evaluator}: {r.degraded}" for r in case.degraded_results)
+    notes += [
+        (AskbackDegradedWarning, f"{case.case_id}: graded by the fallback, not the judge. {why}")
+        for why in degraded
+    ]
+    return Outcome(kind, headline, tuple(dict.fromkeys(lines)), tuple(notes))
+
+
+# --------------------------------------------------------------------------- hooks #
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    group = parser.getgroup("askback")
+    group.addoption(
+        "--askback-config",
+        default=None,
+        help="askback config naming the agent. Collects the dataset files under its "
+        "dataset_dir as tests; without it, this plugin collects nothing.",
+    )
+    parser.addini(
+        "askback_config", "askback config, relative to the rootdir (see --askback-config)"
+    )
+
+
+_STATE = pytest.StashKey["_Session"]()
+
+
+@dataclass(slots=True)
+class _Session:
+    config_path: Path
+    config: AppConfig
+    dataset_dir: Path
+    files: list[AskbackFile] = field(default_factory=list)
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    given = config.getoption("--askback-config")
+    if given:
+        path = Path(config.invocation_params.dir, given)
+    elif ini := str(config.getini("askback_config") or ""):
+        path = Path(config.rootpath, ini)
+    else:
+        return
+    try:
+        loaded = AppConfig.load(path)
+    except AskbackError as exc:
+        raise pytest.UsageError(f"askback: {exc}") from exc
+    dataset = resolve_path(loaded.evaluation.get("dataset_dir", "suites")).resolve()
+    config.stash[_STATE] = _Session(path, loaded, dataset)
+
+
+def pytest_collect_file(file_path: Path, parent: pytest.Collector) -> AskbackFile | None:
+    state = parent.config.stash.get(_STATE, None)
+    if state is None or file_path.suffix.lower() not in SUPPORTED_SUFFIXES:
+        return None
+    if not file_path.resolve().is_relative_to(state.dataset_dir):
+        return None
+    node: AskbackFile = AskbackFile.from_parent(parent, path=file_path)
+    state.files.append(node)
+    return node
+
+
+def pytest_report_header(config: pytest.Config) -> str | None:
+    state = config.stash.get(_STATE, None)
+    if state is None:
+        return None
+    return f"askback: {state.config_path} (suites under {state.dataset_dir})"
+
+
+def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
+    state = terminalreporter.config.stash.get(_STATE, None)
+    ran = [f for f in state.files if f.report is not None] if state else []
+    if not ran:
+        return
+    terminalreporter.write_sep("=", "askback")
+    for node in ran:
+        report = node.report
+        assert report is not None
+        passed = sum(1 for c in report.cases if c.passed)
+        scope = f"PARTIAL {report.selection}" if report.selection else "whole file"
+        terminalreporter.write_line(
+            f"{node.path.name}: {passed} of {len(report.cases)} cases passed, "
+            f"{report.critical_failures} critical failures, {report.unmeasured_cases} "
+            f"unmeasured cases, {report.unmeasured_checks} unmeasured checks (not passed), "
+            f"{len(report.degraded_results)} degraded results, {len(report.flaky_cases)} "
+            f"flaky; {scope}"
+        )
+
+
+# --------------------------------------------------------------------------- nodes #
+
+
+class AskbackFile(pytest.File):
+    """One suite file. Runs once, the first time one of its tests needs a result."""
+
+    report: RunReport | None = None
+    decision: Decision | None = None
+    failure: AskbackError | None = None
+    _suites: list[str]
+    _count: int
+
+    def collect(self) -> Iterator[pytest.Item]:
+        try:
+            cases = load_cases(self.path)
+        except AskbackError as exc:
+            raise self.CollectError(f"askback: {exc}") from exc
+        self._suites = sorted({c.suite for c in cases})
+        self._count = len(cases)
+        for case in cases:
+            yield AskbackCase.from_parent(self, name=case.id)
+        yield AskbackGates.from_parent(self, name="askback gates")
+
+    def run(self) -> tuple[RunReport, Decision]:
+        if self.failure is not None:
+            raise self.failure
+        if self.report is None or self.decision is None:
+            state = self.config.stash[_STATE]
+            # What survived -k, -m and deselection: the cases pytest will ask about.
+            ids = [
+                i.name
+                for i in self.session.items
+                if i.parent is self and isinstance(i, AskbackCase)
+            ]
+            try:
+                # Always narrowed to this file's suites: the file is part of the
+                # config's dataset, and must not be gated as the whole of it.
+                report = evaluate(
+                    state.config,
+                    dataset=self.path,
+                    suites=self._suites,
+                    case_ids=ids if len(ids) < self._count else None,
+                )
+                decision = gate(report, state.config)
+            except AskbackError as exc:
+                self.failure = exc
+                raise
+            self.report, self.decision = report, decision
+        return self.report, self.decision
+
+    def view(self) -> RunReport:
+        """The report as messages may show it: redacted to the config's mode."""
+        report, _ = self.run()
+        return redacted(report, resolve_mode(self.config.stash[_STATE].config.evaluation))
+
+
+class AskbackCase(pytest.Item):
+    """One case, all its samples. See `outcome` for what it reports as."""
+
+    _outcome: Outcome | None = None
+
+    @property
+    def file(self) -> AskbackFile:
+        assert isinstance(self.parent, AskbackFile)
+        return self.parent
+
+    def setup(self) -> None:
+        view = self.file.view()
+        result = next((c for c in view.cases if c.case_id == self.name), None)
+        self._outcome = outcome(result, view)
+        if self._outcome.kind == "error":
+            raise CaseError(_text(self.name, self._outcome))
+
+    def runtest(self) -> None:
+        found = self._outcome
+        assert found is not None
+        for category, message in found.warnings:
+            warnings.warn(message, category, stacklevel=1)
+        if found.kind == "skipped":
+            pytest.skip(found.headline)
+        if found.kind == "failed":
+            raise AskbackFailure(_text(self.name, found))
+
+    def repr_failure(self, excinfo: pytest.ExceptionInfo[BaseException], style: Any = None) -> str:
+        if isinstance(excinfo.value, AskbackFailure | CaseError | AskbackError):
+            return str(excinfo.value)
+        return str(super().repr_failure(excinfo, style))
+
+    def reportinfo(self) -> tuple[Path, int | None, str]:
+        return self.path, None, f"askback case {self.name}"
+
+
+class AskbackGates(pytest.Item):
+    """The file's verdict as `askback eval` would give it, by `askback.gate`."""
+
+    def setup(self) -> None:
+        assert isinstance(self.parent, AskbackFile)
+        _, decision = self.parent.run()
+        self._decision = decision
+        if decision.exit_code == 3:
+            raise CaseError(self._text("The run could not be judged"))
+
+    def runtest(self) -> None:
+        if not self._decision.passed:
+            raise AskbackFailure(self._text("A gate failed"))
+
+    def _text(self, headline: str) -> str:
+        lines = [f"askback gates: {headline} (exit {self._decision.exit_code})."]
+        for v in self._decision.verdicts:
+            if v.status == "PASSED":
+                continue
+            name = f"{v.gate}: {v.subject}" if v.subject else v.gate
+            lines.append(f"  [{v.status}] {name}: {v.reason}")
+            lines += [f"      {o.label}  {o.check}" for o in v.offenders]
+        return "\n".join(lines)
+
+    def repr_failure(self, excinfo: pytest.ExceptionInfo[BaseException], style: Any = None) -> str:
+        if isinstance(excinfo.value, AskbackFailure | CaseError | AskbackError):
+            return str(excinfo.value)
+        return str(super().repr_failure(excinfo, style))
+
+    def reportinfo(self) -> tuple[Path, int | None, str]:
+        return self.path, None, "askback gates"
+
+
+class AskbackFailure(AssertionError):
+    """A case or gate that failed. Its text is the named checks behind the verdict."""
+
+
+def _text(case_id: str, found: Outcome) -> str:
+    return "\n".join([f"{case_id}: {found.headline}", *(f"  {line}" for line in found.details)])
+
+
+__all__ = [
+    "AskbackDegradedWarning",
+    "AskbackFlakyWarning",
+    "AskbackUnmeasuredWarning",
+    "AskbackWarning",
+    "Outcome",
+    "outcome",
+]

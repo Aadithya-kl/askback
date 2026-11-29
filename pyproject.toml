@@ -75,6 +75,11 @@ all = [
 [project.scripts]
 askback = "askback.cli:main"
 
+# Loaded by every pytest run once askback is installed, and inert until a config is named
+# (--askback-config or the `askback_config` ini key). docs/pytest.md.
+[project.entry-points.pytest11]
+askback = "askback.pytest_plugin"
+
 [tool.setuptools.dynamic]
 version = {attr = "askback.__version__"}
 

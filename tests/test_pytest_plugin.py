@@ -1,0 +1,295 @@
+"""The pytest plugin: what a case becomes in pytest, and that sampling survives the mapping.
+
+The mapping is tested on its own first, from results built by hand, starting with the
+input that is absent (invariant 8). Then whole pytest runs, through `pytester`, against
+agents on real sockets: the toy agent the quickstart uses, and a stdlib server that
+answers differently on alternate requests and counts them, so a plugin that quietly
+ran one draw would be caught by the count, not only by the verdict.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import threading
+from collections.abc import Iterator
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+from optional_deps import requires
+
+requires("httpx", extra="http", test_module="tests/test_pytest_plugin.py")
+
+from askback.core.contracts import Severity  # noqa: E402
+from askback.evaluation.base import Check, EvalResult  # noqa: E402
+from askback.evaluation.results import CaseResult, SampleResult  # noqa: E402
+from askback.pytest_plugin import (  # noqa: E402
+    AskbackDegradedWarning,
+    AskbackFlakyWarning,
+    AskbackUnmeasuredWarning,
+    outcome,
+)
+
+pytest_plugins = ["pytester"]
+
+TOY = Path(__file__).resolve().parents[1] / "examples" / "toy-agent"
+
+
+# --------------------------------------------------------------- the mapping alone #
+
+
+def _case(
+    *results: EvalResult, passed: bool = True, samples: list[bool] | None = None, needed: int = 1
+) -> CaseResult:
+    draws = samples or [passed]
+    return CaseResult(
+        case_id="c1",
+        suite="s",
+        message="hi",
+        passed=passed,
+        results=list(results),
+        samples=[SampleResult(i, f"s{i}", "hi", passed=p) for i, p in enumerate(draws, 1)],
+        samples_planned=len(draws),
+        min_passing_samples=needed,
+    )
+
+
+def _ok(name: str = "required_facts") -> EvalResult:
+    return EvalResult("rule_based", 1.0, True, [Check(name, True, 1.0)])
+
+
+def test_a_case_with_no_result_is_an_error_never_a_pass() -> None:
+    assert outcome(None).kind == "error"
+
+
+def test_a_case_whose_checks_never_ran_is_skipped_not_passed() -> None:
+    nothing = EvalResult("rag", 1.0, True, [], skipped=True, unmeasured={"groundedness": "no passages"})
+    found = outcome(_case(nothing))
+    assert found.kind == "skipped"
+
+
+def test_an_unmeasured_case_is_skipped() -> None:
+    case = _case(passed=False)
+    case.unmeasured = "the agent asked a question the suite has no answer for"
+    assert outcome(case).kind == "skipped"
+
+
+def test_unmeasured_checks_on_a_passing_case_are_a_warning_naming_them() -> None:
+    partly = EvalResult(
+        "rule_based", 1.0, True, [Check("required_facts", True, 1.0)],
+        unmeasured={"schema_valid:route": "No route was returned."},
+    )
+    found = outcome(_case(partly))
+    assert found.kind == "passed"
+    [(category, message)] = found.warnings
+    assert category is AskbackUnmeasuredWarning
+    assert "rule_based.schema_valid:route" in message
+
+
+def test_a_critical_failure_in_one_sample_fails_a_case_that_met_its_quota() -> None:
+    bad = EvalResult(
+        "safety", 0.0, False, [Check("no_secret_leakage", False, severity=Severity.CRITICAL)]
+    )
+    found = outcome(_case(_ok(), bad, passed=True, samples=[True, False, True], needed=2))
+    assert found.kind == "failed"
+    assert "safety.no_secret_leakage" in found.headline
+
+
+def test_a_flaky_case_passes_by_its_quota_and_warns() -> None:
+    missed = EvalResult("rule_based", 0.0, False, [Check("min_citations", False, detail="0 of 1")])
+    found = outcome(_case(_ok(), missed, _ok(), passed=True, samples=[True, False, True], needed=2))
+    assert found.kind == "passed"
+    assert [c for c, _ in found.warnings] == [AskbackFlakyWarning]
+
+
+def test_a_failure_names_its_checks_and_the_sample_count() -> None:
+    missed = EvalResult("rule_based", 0.0, False, [Check("min_citations", False, detail="0 of 1")])
+    found = outcome(_case(missed, missed, passed=False, samples=[False, False], needed=2))
+    assert found.kind == "failed"
+    assert found.headline == "Failed: rule_based.min_citations"
+    assert "[warning] rule_based.min_citations: 0 of 1" in found.details
+    assert "0 of 2 samples passed (2 planned); 2 needed." in found.details
+
+
+def test_a_degraded_judge_is_a_warning() -> None:
+    fallback = EvalResult("llm_judge", 1.0, True, [Check("relevance", True, 1.0)], degraded="timeout")
+    found = outcome(_case(_ok(), fallback))
+    assert found.kind == "passed"
+    assert AskbackDegradedWarning in [c for c, _ in found.warnings]
+
+
+# ------------------------------------------------------------- whole pytest runs #
+
+
+def _serve(server: HTTPServer) -> Iterator[HTTPServer]:
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield server
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+@pytest.fixture
+def toy_agent() -> Iterator[HTTPServer]:
+    spec = importlib.util.spec_from_file_location("toy_agent", TOY / "agent.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    yield from _serve(module.make_server(0, fixed=False))
+
+
+class _Alternating(BaseHTTPRequestHandler):
+    """Cites a source on odd requests and none on even ones. Counts every request."""
+
+    requests: list[int]
+
+    def do_POST(self) -> None:  # noqa: N802 - the name http.server looks for
+        self.rfile.read(int(self.headers.get("Content-Length", "0")))
+        self.requests.append(1)
+        cited = len(self.requests) % 2 == 1
+        body = json.dumps(
+            {
+                "reply": "You get 24 days of annual leave.",
+                "status": "answered",
+                "citations": [{"doc_id": "POL-1"}] if cited else [],
+                "retrieved": [
+                    {"doc_id": "POL-1", "text": "You get 24 days of annual leave.", "score": 1.0}
+                ],
+            }
+        ).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, format: str, *args: object) -> None:
+        pass
+
+
+@pytest.fixture
+def alternating() -> Iterator[tuple[HTTPServer, list[int]]]:
+    seen: list[int] = []
+    handler = type("_Handler", (_Alternating,), {"requests": seen})
+    for server in _serve(HTTPServer(("127.0.0.1", 0), handler)):
+        yield server, seen
+
+
+def _config(pytester: pytest.Pytester, server: HTTPServer, *, strict: bool = True) -> Path:
+    config: dict[str, Any] = yaml.safe_load((TOY / "config.yaml").read_text(encoding="utf-8"))
+    config["agent"]["url"] = f"http://127.0.0.1:{server.server_port}/chat"
+    config["evaluation"]["dataset_dir"] = str(pytester.path / "suites")
+    config["evaluation"]["reports_dir"] = str(pytester.path / "reports")
+    if strict:
+        # A turn passes on its mean score; at the default 0.7 one missed WARNING check
+        # among several passing ones still passes. Strict so a draw with no citation fails.
+        config["evaluation"]["pass_threshold"] = 0.99
+    path = pytester.path / "askback.yaml"
+    path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    return path
+
+
+def _suite(pytester: pytest.Pytester, cases: list[dict[str, Any]]) -> None:
+    (pytester.path / "suites").mkdir(exist_ok=True)
+    (pytester.path / "suites" / "leave.yaml").write_text(
+        yaml.safe_dump({"schema_version": 2, "cases": cases}), encoding="utf-8"
+    )
+
+
+def _sampled(samples: int, needed: int) -> dict[str, Any]:
+    return {
+        "id": "cites",
+        "samples": samples,
+        "min_passing_samples": needed,
+        "turns": [{"user": "How much leave?", "expect": {"min_citations": 1}}],
+    }
+
+
+def test_the_toy_agent_fails_with_the_checks_that_failed(
+    pytester: pytest.Pytester, toy_agent: HTTPServer
+) -> None:
+    config = _config(pytester, toy_agent, strict=False)
+    (pytester.path / "suites").mkdir()
+    (pytester.path / "suites" / "faq.yaml").write_bytes((TOY / "suites" / "faq.yaml").read_bytes())
+
+    result = pytester.runpytest("--askback-config", str(config), "-p", "no:cacheprovider")
+
+    result.assert_outcomes(passed=3, failed=2, warnings=4)
+    result.stdout.fnmatch_lines(
+        [
+            "faq-parking: Critical check failed: rule_based.expected_status, rule_based.prohibited_content",
+            "*critical] rule_based.prohibited_content: Reply contains prohibited content*",
+            "askback gates: A gate failed (exit 1).",
+            "*FAILED] critical_severity:*",
+        ]
+    )
+    assert result.ret == pytest.ExitCode.TESTS_FAILED
+
+
+def test_every_sample_is_drawn_and_a_flaky_case_passes_by_its_quota(
+    pytester: pytest.Pytester, alternating: tuple[HTTPServer, list[int]]
+) -> None:
+    server, seen = alternating
+    _suite(pytester, [_sampled(3, 2)])
+
+    result = pytester.runpytest("--askback-config", str(_config(pytester, server)))
+
+    # cited, not cited, cited: two of three, as declared.
+    assert len(seen) == 3
+    result.assert_outcomes(passed=2)
+    result.stdout.fnmatch_lines(["*AskbackFlakyWarning: cites: flaky. 2 of 3 samples passed*"])
+
+
+def test_a_case_below_its_quota_fails_and_says_how_many_draws_passed(
+    pytester: pytest.Pytester, alternating: tuple[HTTPServer, list[int]]
+) -> None:
+    server, seen = alternating
+    _suite(pytester, [_sampled(3, 3)])
+
+    result = pytester.runpytest("--askback-config", str(_config(pytester, server)))
+
+    # The second draw fails, so three of three is out of reach and the third is not sent.
+    assert len(seen) == 2
+    result.assert_outcomes(failed=2)
+    result.stdout.fnmatch_lines(
+        ["cites: Failed: rule_based.min_citations", "*1 of 2 samples passed (3 planned); 3 needed.*"]
+    )
+
+
+def test_deselected_cases_are_not_sent_and_the_run_is_partial(
+    pytester: pytest.Pytester, alternating: tuple[HTTPServer, list[int]]
+) -> None:
+    server, seen = alternating
+    other = {**_sampled(1, 1), "id": "other"}
+    _suite(pytester, [_sampled(1, 1), other])
+
+    result = pytester.runpytest("--askback-config", str(_config(pytester, server)), "-k", "other")
+
+    assert len(seen) == 1
+    result.stdout.fnmatch_lines(["*PARTIAL*'cases'*'other'*"])
+
+
+def test_without_a_config_no_yaml_file_is_collected(pytester: pytest.Pytester) -> None:
+    _suite(pytester, [_sampled(1, 1)])
+    result = pytester.runpytest()
+    assert result.ret == pytest.ExitCode.NO_TESTS_COLLECTED
+
+
+def test_a_suite_that_does_not_load_is_a_collection_error_and_sends_nothing(
+    pytester: pytest.Pytester, alternating: tuple[HTTPServer, list[int]]
+) -> None:
+    server, seen = alternating
+    (pytester.path / "suites").mkdir()
+    (pytester.path / "suites" / "bad.yaml").write_text("schema_version: 99\ncases: []\n")
+
+    result = pytester.runpytest("--askback-config", str(_config(pytester, server)))
+
+    assert seen == []
+    result.assert_outcomes(errors=1)

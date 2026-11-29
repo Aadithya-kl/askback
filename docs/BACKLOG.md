@@ -25,6 +25,11 @@ against, and building them on the simulator's replies would fit them to the simu
   first, and whichever it claims needs a test that runs under xdist. A plugin that builds
   adapters itself, without going through `evaluate`, gets no cleanup at all: one config's tool
   list would carry into the next suite in that worker.
+  **What 3.2 did:** it calls `evaluate`, so it gets the cleanup, and it declares xdist
+  unsupported and untested (`docs/pytest.md`) rather than claiming it. It found a second
+  reason beyond the registry: every worker collects every test, so a file split across
+  workers would be sent to the agent once per worker. Supporting xdist needs both fixed and
+  a test run under it; xdist is not a dependency today.
 
 ## Clarification handling
 
