@@ -392,9 +392,8 @@ report = evaluate("askback.yaml")          # run and measure
 decision = gate(report, "askback.yaml")    # decide: true only if the run passed
 ```
 
-`askback eval` calls these two. They are not in the 0.1.0 release: until the next one,
-install from a clone. [Using askback from Python](docs/api.md) covers the arguments, what is
-stable, and what is not, writing an adapter included.
+`askback eval` calls these two. Added in 0.1.1. [Using askback from Python](docs/api.md) covers
+the arguments, what is stable, and what is not, writing an adapter included.
 
 ### From pytest
 
@@ -405,7 +404,7 @@ pytest suites/ --askback-config askback.yaml
 Each case in a suite file becomes a test, run all its `samples` times and judged on its
 `min_passing_samples`, and its failure names the checks behind it. Unmeasured checks are
 warnings unless you pass `--askback-fail-on-unmeasured`. Not supported under pytest-xdist.
-Also unreleased. [Running a suite with pytest](docs/pytest.md).
+Added in 0.1.1. [Running a suite with pytest](docs/pytest.md).
 
 ## Known limitations
 

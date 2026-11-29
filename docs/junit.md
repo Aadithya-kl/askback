@@ -7,8 +7,8 @@ askback --config askback.yaml eval --format json,junit --name run
 
 It is redacted like every other report (`--redaction`, default `ci`). askback's own messages
 name a file relative to the project, or by its name alone; the text of another library's
-exception, or an agent's reply, is written as it came, and can hold a path. Not in the 0.1.0
-release: until the next one, install from a clone.
+exception, or an agent's reply, is written as it came, and can hold a path. Added in
+0.1.1.
 
 ## What each outcome means
 

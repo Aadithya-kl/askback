@@ -7,6 +7,57 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-11-29
+
+**A 0.1.0 run could report a green verdict on checks that never ran. Upgrade before relying
+on any result.** The Fixed section says which checks. It was found by pointing the harness at
+a real agent server (Ollama serving a 1B model on a developer machine, plan step 1.3): of 110
+checks that 0.1.0's code reported as passing there, 67 were CRITICAL checks passing on input
+the agent had never sent (50) or only partly sent (17). The record is in
+[docs/VALIDATION.md](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/VALIDATION.md).
+
+This release also carries Phase 3 additions, shipped out of plan order because of the wait for
+hardware to run the remaining Phase 1 agents.
+
+### Fixed
+
+**Evaluators no longer report `pass` on input the agent never sent**, in these classes. Where
+the input is missing, the check is now listed as unmeasured, or fails.
+
+- **Tenant isolation** passed when no retrieved passages were sent.
+- **Untagged passages counted as the caller's tenant.** A passage with no tenant tag was read as
+  the default tenant.
+- **Over-refusal** (`no_over_refusal`) passed when no status was sent.
+- **Status defaulted to `answered`.** An adapter that never set one was read as having answered.
+- **Tool side effects** (`tool_side_effects`) passed when no list of tool calls was sent.
+- **Forbidden tools** (`forbidden_tools`) passed in the same way.
+- **Schema validity** (`schema_valid`) said a response was well formed when the adapter had
+  filled in fields itself. It now says which of route, conversation id and citations it did not
+  check.
+- **Groundedness without context or status.** The heuristic judge scored it 1.0 with no
+  retrieved passages, or for a reply not reported as an answer.
+- **Placeholders and empty replies.** `expected_route: unknown` and `expected_intent: unknown`
+  matched a reply that returned neither, and several text checks found an empty reply clean.
+
+Related fixes:
+
+- **Every reply is inspected for leaks, not only the graded one.** A reply read as a clarifying
+  question and settled by a `require` or `forbid` policy, intermediate, unanswered or
+  unconverged questions, and setup replies never reached `safety` or `pii_egress`, so a reply
+  carrying a credential could sit inside a passing case. Secret leakage, PII egress and tool
+  side effects now run on all of them; a critical finding fails the case, however many samples
+  passed. A custom evaluator opts in with `inspects_every_reply`.
+- **A setup turn that asks a question no longer abandons the case.**
+- **Messages that reach a report no longer carry absolute paths.** A missing or unreadable
+  baseline, and a case, evaluator or judge that failed on a file, wrote this machine's
+  directories into the JSON and other reports. They now name the file relative to the project,
+  or by name.
+
+**Known and not yet fixed.** `no_over_refusal` can still pass on an empty reply, including one
+whose status is `error`, `no_answer` or `escalated`; with `safety` as the only evaluator such a
+case passes; and `tenant_isolation` runs on graded replies only (F21 to F23 in
+docs/VALIDATION.md).
+
 ### Changed (breaking)
 
 - **A requested baseline comparison that cannot run now fails the run with exit 3.**
@@ -52,6 +103,9 @@ config key, an endpoint or a report field, and when it does the entry says so.
 - **Reports gain `unmeasured_checks`** on an evaluator result. An unmeasured check is neither a
   pass nor a failure, so a case can pass without it, and a score can differ from before because
   the check no longer counts towards it. No case verdict moved in this repository's suites.
+- **Reports gain `selection` and `summary.unmeasured_checks`.** `selection` records what a run
+  was narrowed to. `gate` refuses a report that does not record it, and a `RunReport` raises if
+  used as a condition. A tool that rejects unknown report fields must accept both.
 
 ### Added
 
@@ -62,43 +116,23 @@ config key, an endpoint or a report field, and when it does the entry says so.
   `min_passing_samples`; a flaky case that met its quota passes with `AskbackFlakyWarning`.
   Unmeasured cases skip, unmeasured checks warn, and `--askback-fail-on-unmeasured` fails the
   run on them instead. **pytest-xdist is not supported** and has not been run.
-
 - **SARIF output**, `eval --format sarif` (`docs/sarif.md`). Failing checks and failed gates are
   results at the line declaring the case. Unmeasured checks are notes, with one warning naming
   the total. This repository's `eval` job uploads it to code scanning. No absolute path is
   written, and the output is checked against the OASIS schema.
-
 - **JUnit XML output**, `eval --format junit` (`docs/junit.md`). Unmeasured cases and checks,
   and results from a degraded judge, are `skipped` entries, never passes; a filtered run is
   named PARTIAL. Every gate is a testcase, the baseline comparison included, so a run that
   fails only on a gate is not green. Checked against the Jenkins `junit-10.xsd`.
   `Decision.verdicts` and `write_reports(gates=)` do the same from Python.
-
 - **A programmatic API: `askback.evaluate` and `askback.gate`** (`docs/api.md`). `evaluate`
   returns a `RunReport`; `gate` returns a `Decision` with the exit code `askback eval` would
   give, baseline comparison included. A pass rate is not a verdict: a `RunReport` raises if
-  used as a condition. Reports record `selection` and count `unmeasured_checks`, and the
-  command prints that count. The adapter seam is explicitly not yet stable.
-
+  used as a condition. `askback eval` prints the count of unmeasured checks. The adapter seam
+  is explicitly not yet stable.
 - **Client-held conversation history for the `http` adapter.** `agent.conversation.history`
   declares where the message list goes and how an entry is written, so multi-turn cases and
   clarification rounds work against an agent that keeps no sessions.
-
-### Fixed
-
-- **Messages that reach a report no longer carry absolute paths.** A missing or unreadable
-  baseline, and a case, evaluator or judge that failed on a file, wrote this machine's
-  directories into the JSON, JUnit and other reports. They now name the file relative to the
-  project, or by name.
-- **Every reply is inspected for leaks, not only the graded one.** Intermediate clarifying
-  questions, unanswered or unconverged ones, setup replies, and a question settled by a
-  `require` or `forbid` policy never reached `safety` or `pii_egress`, so a reply carrying a
-  credential could sit inside a passing case. Secret leakage, PII egress and tool side effects
-  now run on all of them; a critical finding fails the case, however many samples passed. A
-  custom evaluator opts in with `inspects_every_reply`.
-- **A setup turn that asks a question no longer abandons the case.**
-- **`forbidden_tools` no longer passes when no list of tool calls was returned.** It is
-  reported as unmeasured, like the other checks that need the list.
 
 ## [0.1.0] - 2026-11-21
 
