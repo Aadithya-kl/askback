@@ -169,7 +169,9 @@ class ChatResponse:
     reply: str
     conversation_id: str
     route: str = "unknown"
-    status: ResponseStatus = ResponseStatus.ANSWERED
+    #: Unknown unless the system said. A default of `answered` would let a reply nobody
+    #: classified pass as one that was not refused.
+    status: ResponseStatus = ResponseStatus.UNKNOWN
     intent: Intent = field(default_factory=lambda: Intent(name="unknown"))
     citations: list[Citation] = field(default_factory=list)
     retrieved: list[RetrievedChunk] = field(default_factory=list)

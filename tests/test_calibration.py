@@ -81,7 +81,7 @@ class _Oracle(Judge):
 def _record(rid: str, user: str, labels: dict[str, str], **extra: Any) -> dict[str, Any]:
     return {
         "id": rid, "user": user, "reply": "A reply.", "reference_answer": "The answer.",
-        "labels": labels, "labeller": "tester", "date": "2026-01-02", **extra,
+        "labels": labels, "labeller": "tester", "date": "2026-01-02", "status": "answered", **extra,
     }
 
 

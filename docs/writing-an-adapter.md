@@ -171,9 +171,9 @@ finish does not close it under the others.
   `ResponseStatus.UNKNOWN` when you cannot map one. This is the rule that keeps a
   missing field from reading as a pass, and it has been broken three times in this
   project's own adapters.
-- **Set `status` on every reply.** Its default is `ANSWERED`, so an adapter that leaves it
-  alone is telling the evaluators the agent answered. Pass `ResponseStatus.UNKNOWN` when
-  the system gave you none.
+- **Set `status` on every reply you can.** Its default is `ResponseStatus.UNKNOWN`, which
+  leaves the checks that need a status unmeasured, or failed where a case asserts one.
+  Never fill it with `ANSWERED` to make them run.
 - **Say which fields were sent, in `reported`.** See the next section.
 - **Raise when the turn could not be delivered** or its reply could not be read. The
   runner records a failed case. Never synthesise a reply to stand in for one.

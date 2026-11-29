@@ -20,6 +20,11 @@ config key, an endpoint or a report field, and when it does the entry says so.
   a declared `side_effecting_tools: []` included. `no_over_refusal` is likewise unmeasured when
   no status is returned, and `schema_valid` says which of route, conversation id and citations
   it did not check.
+- **`ChatResponse.status` defaults to `unknown`, not `answered`.** An adapter or script that
+  never sets it was read as having answered, so `no_over_refusal` passed. Set it on every
+  reply. `rag` and the judge grade groundedness only for an answer.
+- **A calibration record must state its `status`.** A missing one is a load error; it used to
+  mean `answered`.
 - **Reports gain `unmeasured_checks`** on an evaluator result. An unmeasured check is neither a
   pass nor a failure, so a case can pass without it, and a score can differ from before because
   the check no longer counts towards it. No case verdict moved in this repository's suites.

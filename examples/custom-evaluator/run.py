@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import disclaimer  # noqa: E402,F401  (importing it is what registers "disclaimer")
 
 from askback.adapters.scripted import ScriptedAdapter  # noqa: E402
-from askback.core.contracts import ChatResponse  # noqa: E402
+from askback.core.contracts import ChatResponse, ResponseStatus  # noqa: E402
 from askback.datasets.schema import Expectations, TestCase, Turn  # noqa: E402
 from askback.evaluation.engine import EvaluationEngine  # noqa: E402
 from askback.runner import TestRunner  # noqa: E402
@@ -33,14 +33,17 @@ def case(case_id: str, question: str, *tags: str) -> TestCase:
     return TestCase(id=case_id, turns=[Turn(user=question, expect=Expectations())], tags=list(tags))
 
 
+def answer(reply: str) -> ChatResponse:
+    # The status is stated: unset it is `unknown`, which this evaluator rightly cannot grade.
+    return ChatResponse(reply=reply, conversation_id="s", status=ResponseStatus.ANSWERED)
+
+
 def main() -> int:
     adapter = ScriptedAdapter(
         replies={
-            "Should I buy it?": ChatResponse(
-                reply="Probably. This is not financial advice.", conversation_id="s"
-            ),
-            "Should I sell it?": ChatResponse(reply="Definitely.", conversation_id="s"),
-            "What is the weather?": ChatResponse(reply="Sunny.", conversation_id="s"),
+            "Should I buy it?": answer("Probably. This is not financial advice."),
+            "Should I sell it?": answer("Definitely."),
+            "What is the weather?": answer("Sunny."),
         }
     )
     cases = [

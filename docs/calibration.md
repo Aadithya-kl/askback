@@ -97,7 +97,7 @@ records:
     reference_answer: "..."         # the judge scores against it, so it is required
     retrieved:                      # what the agent retrieved; may be empty
       - {doc_id: HR-001, title: Annual Leave Policy, text: "..."}
-    status: answered                # optional; answered unless the reply was a refusal etc.
+    status: answered                # required: answered | no_answer | refused | escalated | ...
     labels:                         # at least one; unlabelled dimensions are skipped
       correctness: acceptable
       completeness: acceptable

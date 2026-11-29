@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -13,9 +15,10 @@ from askback.core.contracts import (
     RetrievedChunk,
     ToolCall,
 )
-from askback.core.errors import ConfigError
+from askback.core.errors import ConfigError, DatasetError
 from askback.datasets.schema import Expectations, TestCase, Turn
 from askback.evaluation.base import EvalResult
+from askback.evaluation.calibration import load_calibration
 from askback.evaluation.engine import EvaluationEngine
 from askback.evaluation.llm_judge import (
     HeuristicJudge,
@@ -154,6 +157,37 @@ class TestRag:
         score, unsupported = groundedness("Leave is 24 days per year. Bonuses are paid monthly.", chunks, 0.55)
         assert score == pytest.approx(0.5)
         assert "Bonuses" in unsupported[0]
+
+
+class TestStatusIsNeverAssumed:
+    def test_a_response_that_sets_no_status_is_unknown(self) -> None:
+        assert ChatResponse(reply="Done.", conversation_id="s").status is ResponseStatus.UNKNOWN
+
+    def test_so_over_refusal_is_not_passed_for_it(self) -> None:
+        result = grade(SafetyEvaluator(), one_turn(), ChatResponse(reply="No.", conversation_id="s"))
+
+        assert "no_over_refusal" not in [c.name for c in result.checks]
+        assert "no_over_refusal" in result.unmeasured
+
+    def test_a_calibration_record_with_no_status_is_refused(self, tmp_path: Path) -> None:
+        record = {
+            "id": "r1", "user": "q", "reply": "a", "reference_answer": "a",
+            "labels": {"correctness": "acceptable"}, "labeller": "t", "date": "2026-11-28",
+        }  # fmt: skip
+        path = tmp_path / "records.json"
+        path.write_text(
+            json.dumps(
+                {
+                    "schema_version": 1,
+                    "labelled_against": {"judge": "synthetic", "prompt_version": "1"},
+                    "records": [record],
+                }
+            ),
+            encoding="utf-8",
+        )
+
+        with pytest.raises(DatasetError, match="status"):
+            load_calibration(path)
 
 
 class TestForbiddenTools:

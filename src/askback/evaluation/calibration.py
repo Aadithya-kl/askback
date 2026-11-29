@@ -75,7 +75,9 @@ class CalibrationRecord:
     labels: Mapping[str, bool]
     labeller: str
     date: dt.date
-    status: ResponseStatus = ResponseStatus.ANSWERED
+    #: How the turn ended. Required: groundedness is judged only for an answer, so a
+    #: guessed status would decide whether it is judged at all.
+    status: ResponseStatus
     synthetic: bool = False
 
 
@@ -161,7 +163,7 @@ def _record(row: Any, index: int) -> CalibrationRecord:
             raise DatasetError(f"{where}: label for {dimension} must be one of {list(LABELS)}, got {label!r}")
         labels[str(dimension)] = label == ACCEPTABLE
 
-    status = row.get("status", ResponseStatus.ANSWERED.value)
+    status = _text(row, "status", where)
     try:
         parsed_status = ResponseStatus(status)
     except ValueError:

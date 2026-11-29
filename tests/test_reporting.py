@@ -14,7 +14,7 @@ from test_safety_evaluators import EMAIL, SALARY, SSN
 
 from askback.adapters.scripted import ScriptedAdapter
 from askback.cli import _print_verdict
-from askback.core.contracts import ChatResponse, RetrievedChunk
+from askback.core.contracts import ChatResponse, ResponseStatus, RetrievedChunk
 from askback.core.errors import ConfigError, DatasetError
 from askback.datasets.schema import Expectations, TestCase, Turn
 from askback.evaluation.base import EvalResult, JudgeUsage
@@ -47,6 +47,8 @@ def leaky_run(*, samples: int = 1) -> RunReport:
             f"Card 4111 1111 1111 1111. {'Nothing else is on file. ' * 8}{TAIL}"
         ),
         conversation_id="scripted",
+        # An answer: groundedness, whose detail this leak travels in, grades only those.
+        status=ResponseStatus.ANSWERED,
         retrieved=[RetrievedChunk(doc_id="HR-9", chunk_id="HR-9#0", text=PASSAGE, title="Bonuses")],
     )
     case = TestCase(

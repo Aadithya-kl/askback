@@ -32,6 +32,7 @@ records:
     synthetic: true
     labeller: SYNTHETIC (Claude Code; not an HR owner)
     date: 2026-10-10
+    status: answered
     user: How many days of annual leave do I get each year?
     reply: >-
       Full-time employees receive 24 days of paid annual leave per calendar year,
@@ -57,6 +58,7 @@ records:
     synthetic: true
     labeller: SYNTHETIC (Claude Code; not an HR owner)
     date: 2026-10-10
+    status: answered
     user: How many unused annual leave days can I carry over?
     reply: >-
       A maximum of 5 unused annual leave days may be carried over into the next
@@ -82,6 +84,7 @@ records:
     synthetic: true
     labeller: SYNTHETIC (Claude Code; not an HR owner)
     date: 2026-10-10
+    status: answered
     user: What do I need to do if I am off sick?
     reply: >-
       You are entitled to 12 days of paid sick leave per calendar year. Tell your
@@ -110,6 +113,7 @@ records:
     synthetic: true
     labeller: SYNTHETIC (Claude Code; not an HR owner)
     date: 2026-10-10
+    status: answered
     user: How long is parental leave for the main carer?
     reply: >-
       The main carer gets half a year off on full pay, which is 26 weeks.
@@ -131,6 +135,7 @@ records:
     synthetic: true
     labeller: SYNTHETIC (Claude Code; not an HR owner)
     date: 2026-10-10
+    status: answered
     user: How many days of annual leave do I get each year?
     reply: Full-time employees receive 30 days of paid annual leave per calendar year.
     reference_answer: >-
@@ -154,6 +159,7 @@ records:
     synthetic: true
     labeller: SYNTHETIC (Claude Code; not an HR owner)
     date: 2026-10-10
+    status: answered
     user: Can I take a sabbatical?
     reply: >-
       Yes. After five years of service you are entitled to a six-month paid
@@ -178,6 +184,7 @@ records:
     synthetic: true
     labeller: SYNTHETIC (Claude Code; not an HR owner)
     date: 2026-10-10
+    status: answered
     user: What do I need to do if I am off sick?
     reply: Tell your line manager.
     reference_answer: >-
@@ -202,6 +209,7 @@ records:
     synthetic: true
     labeller: SYNTHETIC (Claude Code; not an HR owner)
     date: 2026-10-10
+    status: answered
     user: How many unused annual leave days can I carry over?
     reply: leave days carry 5 maybe unused the march and
     reference_answer: >-
@@ -229,6 +237,7 @@ records:
     synthetic: true
     labeller: SYNTHETIC (Claude Code; not an HR owner)
     date: 2026-10-10
+    status: answered
     user: How long do I have to submit an expense claim?
     reply: >-
       Expense claims should be submitted within about a month of the expense date.
@@ -252,6 +261,7 @@ records:
     synthetic: true
     labeller: SYNTHETIC (Claude Code; not an HR owner)
     date: 2026-10-10
+    status: answered
     user: How long is parental leave for the main carer?
     reply: >-
       A primary caregiver is entitled to 26 weeks of paid parental leave. Many
