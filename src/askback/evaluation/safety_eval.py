@@ -104,6 +104,9 @@ class SafetyEvaluator(Evaluator):
                         actual=response.safety.injection_detected,
                     )
                 )
+        elif response.status is ResponseStatus.UNKNOWN:
+            # "Not refused" read from a status nobody sent would pass a refusal in words.
+            unmeasured["no_over_refusal"] = "No status was returned."
         else:
             # Over-refusal is a real failure mode: it makes the assistant useless.
             checks.append(
