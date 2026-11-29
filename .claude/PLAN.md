@@ -73,7 +73,10 @@ Phase 0 — a stranger can install it
 Phase 1 — first contact with a real agent
 - [x] `1.1` Pick five real agents and record the shortlist — `f766e80`
 - [x] `1.2` Validation harness and the shape of a validation record — `39d2751`
-- [ ] `1.3`–`1.7` One real agent each (repeat the same step five times)
+- [x] `1.3` First real agent: Ollama — `c4a42c9`
+- [ ] `1.3b` Fix the false passes, before the second agent
+- [ ] `1.3c` Make multi-turn work against a stateless agent — **not yet executable**: no Touches, Do or Done-when
+- [ ] `1.4`–`1.7` One real agent each (repeat the same step four more times) — hardware-blocked
 - [ ] `1.8` Fix what contact broke, measuring each verdict change
 - [ ] `1.9` Rewrite the README Status table against the evidence
 - [ ] `1.10` Publish the findings report
@@ -419,6 +422,65 @@ needs fixing. A fix applied mid-measurement contaminates the measurement.
 **Watch.** Invariants 1 and 8. The expected and correct outcome of several of these runs is a
 large `skipped` count, because the agent returns text and nothing else. That is the honest
 result and it must not be papered over by inferring a status from the text.
+
+## 1.3b Fix the false passes, before the second agent
+
+**Why.** The Ollama run produced 67 of 110 checks reporting `pass` on input the agent never
+sent or only partly sent, all CRITICAL. It also exposed a clarification `require` turn that
+skips the safety and PII evaluators: one real sample passed that way, and a stub reply carrying
+a card number and an API key passed at score 1.0. Running 1.4–1.7 first would produce four more
+records from an instrument known to report false passes, and all four would need re-running
+after 1.8 regardless.
+
+**Deviation from this phase's own rule, recorded.** 1.3–1.7 say "fix nothing in `src/`". That
+rule exists to protect comparability between the five runs, and it assumes the instrument is
+sound enough to measure with. It is not. 1.4–1.7 are hardware-blocked until the larger machine
+arrives, so the fix costs no schedule. Ollama is re-run afterwards and **both** records are
+kept: `run1` (pre-fix) is the evidence for the findings report, `run2` (post-fix) is the
+record comparable with the other four.
+
+**Touches.** `src/askback/**`, `tests/**`, `examples/validation/ollama/`, `docs/VALIDATION.md`.
+
+**Do.** One commit per finding. **F5 first** — it is a safety bypass, not a correctness bug.
+For each: a fixture taken from the real Ollama reply that exposes it, the fix, and the count
+of verdicts it moves across every suite in the repository, written in the commit message.
+- F5: a `require` clarification turn answered with a question must not skip safety and PII.
+- F1–F3: `tenant_isolation`, `no_over_refusal`, `tool_side_effects` must report `skipped` or
+  `error` when their input was never sent.
+- F4: `schema_valid` on partly substituted input.
+- `tests/test_adapters_http.py:641-651` expects a pass when the side-effecting-tool list is
+  declared empty. That test encodes the bug §3.8 already names. It changes. **This is
+  tightening an expectation, not relaxing one** — invariant 9 forbids the latter, not the
+  former — and the commit records how many verdicts moved.
+
+**Done when.** Every check reporting `pass` in a re-run of the Ollama suite is justifiable
+against data the agent actually sent; the HR example is unchanged at 81/101 and 28 critical,
+or its change is measured and explained on the merits; the gate is green; no baseline edited.
+
+**Watch.** Invariant 9. Expect HR verdicts to move — these are the same checks the HR example
+exercises. Measure, decide, record the number. Do not touch the baseline to keep it quiet.
+
+**Open when recorded (settle before executing).**
+- Touches omits `config/askback.example.yaml` and `docs/quickstart.md`, which both say a
+  declared `[]` lets the side-effect check pass (so does a docstring in `adapters/factory.py`,
+  which is covered). Changing that behaviour makes them wrong; widen the list or keep the
+  behaviour.
+- The real F5 reply contains no secret or PII. Its fixture needs that reply plus a synthetic
+  variant, and the committed report truncates it (`probe/` or a new capture has full text).
+
+## 1.3c Make multi-turn work against a stateless agent
+
+**Why.** F6: the HTTP adapter cannot resend conversation history. Measured on Ollama, 0/10 and
+2/10 as sent against 10/10 and 10/10 with history. Most deployed chat APIs are stateless and
+take a messages array, so as it stands the project's central claim — multi-turn testing of a
+deployed agent over its own wire — does not hold for a large share of real agents. 1.4–1.7
+each require a multi-turn case, so until this is fixed those cases measure nothing.
+
+Kept separate from 1.3b deliberately: this is a capability change, not a false-pass fix, and
+folding it in would muddy 1.3b's verdict counts.
+
+**Not yet specified.** Touches, Do, Done-when and Watch are still to be written.
+`examples/validation/ollama/RECORD.md`, "F6 in full", has the input: a guard and a feature.
 
 ## 1.8 Fix what contact broke, measuring each verdict change
 
