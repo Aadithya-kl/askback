@@ -9,6 +9,11 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Changed (breaking)
 
+- **Turns after the first are graded only when the conversation is declared.** An `http` or
+  `socketio` config needs `agent.conversation: {state: server}`, and a custom adapter needs
+  `keeps_conversation = True`; without it, later turns and clarification rounds are
+  **unmeasured** and the case does not pass. A config that relies on server-side sessions
+  must add the line. It used to be graded as if the agent had seen the earlier turns.
 - **`ChatResponse` has a `reported` field, and a check whose input was never sent no longer
   passes.** `reported` names the fields the system actually returned. An adapter that leaves it
   unset now gets an empty list of tool calls or retrieved passages treated as unmeasured, where

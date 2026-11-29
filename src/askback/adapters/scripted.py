@@ -51,8 +51,11 @@ class ScriptedAdapter(AdapterLifecycle):
         responder: Responder | None = None,
         default: ChatResponse | None = None,
         raises: Mapping[str, Exception] | None = None,
+        keeps_conversation: bool = True,
     ) -> None:
+        """`keeps_conversation=False` scripts an agent that forgets between turns."""
         super().__init__()
+        self.keeps_conversation = keeps_conversation
         if (replies is None) == (responder is None):
             raise ConfigError(
                 "ScriptedAdapter needs exactly one of `replies` or `responder`."

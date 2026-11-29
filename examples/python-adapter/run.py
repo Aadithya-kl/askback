@@ -40,6 +40,10 @@ def my_agent(question: str, history: list[str]) -> tuple[str, bool]:
 class FunctionAdapter:
     """An `AgentAdapter` around `my_agent`. A shape, not a subclass."""
 
+    #: This adapter hands each session's earlier messages to the agent. Without this the
+    #: runner grades only the first message of a session.
+    keeps_conversation = True
+
     def __init__(self) -> None:
         self._history: dict[str, list[str]] = {}
         # `send` is called from several worker threads at once, one per session.

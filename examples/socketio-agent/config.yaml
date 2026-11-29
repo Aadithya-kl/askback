@@ -23,6 +23,10 @@ agent:
   request_template:
     message: "{message}"
 
+  # This server remembers each connection, and the adapter holds one per session. Without
+  # this line only a case's first message is graded.
+  conversation: {state: server}
+
   # A server that never sends a terminator needs this instead (there is no default):
   # idle_timeout_s: 3
 

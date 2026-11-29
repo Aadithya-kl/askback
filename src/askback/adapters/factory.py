@@ -71,7 +71,10 @@ def build_adapter(
             )
         # The engine a config can name is the example simulator, which fills every one of
         # these itself: an empty list from it means there was nothing.
-        return InProcessAdapter(engine, _principals(agent), reports=SIMULATOR_REPORTS)
+        # And it remembers each conversation by its id.
+        return InProcessAdapter(
+            engine, _principals(agent), reports=SIMULATOR_REPORTS, keeps_conversation=True
+        )
 
     if name == "http":
         try:

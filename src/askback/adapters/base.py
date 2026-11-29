@@ -10,6 +10,14 @@ already grade.
 does not inherit from the framework, so a team can write one around their own
 client without subclassing anything here.
 
+Conversations. Turns of a case are only a conversation if the system sees the earlier
+ones: it keeps a session itself, or the adapter sends it the history. Only the adapter can
+know, and it says so with an optional `keeps_conversation = True`. Missing means no, and the
+runner then grades nothing after the first message of a session, because a reply to a turn
+whose context never arrived measures the harness and not the agent. It is optional rather
+than part of the Protocol so that an adapter that never needed it still type-checks, and
+absent rather than assumed so that silence is never read as "yes".
+
 To add an adapter:
 
     class MyAdapter:
@@ -128,6 +136,12 @@ class AgentAdapter(Protocol):
         ...
 
 
+def keeps_conversation(adapter: object) -> bool:
+    """Whether `adapter` declares that turns sharing a session see each other."""
+    # `is True`: a truthy placeholder is not a declaration.
+    return getattr(adapter, "keeps_conversation", False) is True
+
+
 class AdapterLifecycle:
     """Reentrant `with` support shared by adapters, so each does not re-derive it.
 
@@ -186,4 +200,4 @@ class AdapterLifecycle:
             )
 
 
-__all__ = ["AdapterLifecycle", "AgentAdapter"]
+__all__ = ["AdapterLifecycle", "AgentAdapter", "keeps_conversation"]

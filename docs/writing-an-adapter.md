@@ -240,6 +240,22 @@ The `http` and Socket.IO adapters set `reported` themselves, from the paths in
 `InProcessAdapter(engine, reports=frozenset({...}))` for fields your engine always fills,
 and set `reported` on each scripted `ChatResponse`.
 
+### Conversations
+
+A case with more than one turn, or a clarification round, only means something if the system
+sees the earlier messages. Only the adapter knows whether it does, so it has to say.
+
+- **Config adapters (`http`, `socketio`):** `agent.conversation: {state: server}` states that
+  the agent keeps each session itself. It is never inferred: a `{session_id}` in the request
+  does not show the server uses it.
+- **Your own adapter:** set `keeps_conversation = True` on it. Leaving it out means no.
+- `InProcessAdapter` takes `keeps_conversation=`; `ScriptedAdapter` declares it unless told
+  not to.
+
+Without a declaration, the first message of a case is graded. Every later turn is still sent,
+and its reply still inspected for leaks, but it is **unmeasured**: not graded, not passed,
+not an error, listed as `conversation_not_carried`. A clarifying question is not answered.
+
 ### Using it
 
 A custom adapter is handed to the runner in Python, as the example does:

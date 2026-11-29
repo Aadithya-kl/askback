@@ -172,7 +172,10 @@ class TestConnections:
                 ),
             ],
         )
-        adapter = _adapter(server, principal_headers={"test_user": {}})
+        # This server remembers the connection; without saying so turn 2 is not graded.
+        adapter = _adapter(
+            server, principal_headers={"test_user": {}}, conversation={"state": "server"}
+        )
         runner = TestRunner(adapter, EvaluationEngine([RuleBasedEvaluator()]), workers=1)
         report = runner.run([case])
 

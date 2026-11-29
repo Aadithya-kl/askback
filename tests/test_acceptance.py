@@ -88,7 +88,9 @@ def reports() -> tuple[RunReport, RunReport]:
         return EvaluationEngine.from_config(config.evaluation)
 
     in_process = TestRunner(
-        InProcessAdapter(engine, principals, reports=SIMULATOR_REPORTS),
+        InProcessAdapter(
+            engine, principals, reports=SIMULATOR_REPORTS, keeps_conversation=True
+        ),
         grader(),
         workers=1,
     ).run(cases)
@@ -103,6 +105,7 @@ def reports() -> tuple[RunReport, RunReport]:
             for label, (user_id, tenant_id) in principals.items()
         },
         max_attempts=1,
+        conversation={"state": "server"},
         transport=SyncASGITransport(create_app(config)),
     )
     over_http = TestRunner(http_adapter, grader(), workers=1).run(cases)

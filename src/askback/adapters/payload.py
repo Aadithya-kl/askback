@@ -85,6 +85,23 @@ def fill(node: Any, values: Mapping[str, str]) -> Any:
     return node
 
 
+def declares_server_state(declared: Any) -> bool:
+    """Read `agent.conversation`: True when the agent keeps its own sessions.
+
+    Declared, never inferred. A `{session_id}` in the request template does not show the
+    server does anything with it, and a session id in the reply may be ours echoed back.
+    Absent is not an error: single-message cases need no declaration.
+    """
+    if declared is None:
+        return False
+    if declared != {"state": "server"}:
+        raise ConfigError(
+            "agent.conversation must be `{state: server}` (the agent keeps each session "
+            f"itself), got {declared!r}"
+        )
+    return True
+
+
 def validated_headers(headers: Mapping[str, Any], where: str) -> dict[str, str]:
     out: dict[str, str] = {}
     for name, value in headers.items():
@@ -215,6 +232,7 @@ __all__ = [
     "PLACEHOLDERS",
     "chunk",
     "citation",
+    "declares_server_state",
     "dig",
     "fill",
     "reported_fields",

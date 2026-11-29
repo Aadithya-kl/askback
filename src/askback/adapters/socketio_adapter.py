@@ -68,6 +68,7 @@ from .payload import (
     MISSING,
     chunk,
     citation,
+    declares_server_state,
     dig,
     fill,
     reported_fields,
@@ -362,8 +363,10 @@ class SocketIOAdapter(AdapterLifecycle):
         rate_limit: Sequence[tuple[int, float]] = (),
         sleep: Callable[[float], None] = time.sleep,
         limiter: RateLimiter | None = None,
+        conversation: Mapping[str, Any] | None = None,
     ) -> None:
         super().__init__()
+        self.keeps_conversation = declares_server_state(conversation)
         try:
             self._sio: ModuleType = importlib.import_module("socketio")
         except ImportError as exc:
@@ -420,6 +423,7 @@ class SocketIOAdapter(AdapterLifecycle):
             "principal_headers", "principal_auth", "auth",
             # Read by the factory; named here so the stray-key check lets it through.
             "side_effecting_tools",
+            "conversation",
         }  # fmt: skip
         stray = sorted(set(agent) - known)
         if stray:
@@ -445,6 +449,7 @@ class SocketIOAdapter(AdapterLifecycle):
             max_attempts=int(_float(agent, "max_attempts", 3.0)),
             backoff_s=_float(agent, "backoff_s", 0.5),
             rate_limit=_rate_limit_from(agent.get("rate_limit")),
+            conversation=_optional_mapping(agent, "conversation"),
         )
 
     # ------------------------------------------------------------------ #
@@ -476,7 +481,11 @@ class SocketIOAdapter(AdapterLifecycle):
     def describe(self) -> dict[str, str]:
         """The endpoint and namespace, without credentials or a query string."""
         self._require_open("describe")
-        return {"adapter": "socketio", "endpoint": self._endpoint}
+        info = {"adapter": "socketio", "endpoint": self._endpoint}
+        # Only when declared, so a run that declares nothing compares as it always did.
+        if self.keeps_conversation:
+            info["conversation"] = "server"
+        return info
 
     # ------------------------------------------------------------------ #
     # AgentAdapter

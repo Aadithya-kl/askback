@@ -169,6 +169,9 @@ class DemoAgent:
 class DemoAdapter(AdapterLifecycle):
     """`AgentAdapter` over the built-in demo agent."""
 
+    #: The agent remembers each session.
+    keeps_conversation = True
+
     def __init__(self, agent: DemoAgent | None = None) -> None:
         super().__init__()
         self._agent = agent or DemoAgent()

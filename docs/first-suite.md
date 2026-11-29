@@ -67,7 +67,10 @@ Two of these are worth a sentence each:
 
 ## Multi-turn conversations
 
-A case's turns are sent in order, in one session, so the agent sees the earlier ones.
+A case's turns are sent in order, in one session. **The agent only sees the earlier ones if
+something carries them**, so the config has to say how (`agent.conversation`, see
+[writing an adapter](writing-an-adapter.md#conversations)). With nothing declared, the first
+message is graded and every later turn is reported as unmeasured.
 
 ```yaml
   - id: followup-keeps-context

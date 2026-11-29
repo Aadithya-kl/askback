@@ -7,11 +7,13 @@ evidence that it still did.
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
 from askback.adapters.scripted import ScriptedAdapter
 from askback.core.contracts import ChatResponse
-from askback.datasets.schema import Expectations, TestCase, Turn
+from askback.datasets.schema import ClarificationSpec, Expectations, TestCase, Turn
 from askback.evaluation.engine import EvaluationEngine
 from askback.evaluation.rule_based import RuleBasedEvaluator
 from askback.reporting.html_report import render_html
@@ -303,3 +305,78 @@ class TestContext:
 
         assert report.context["adapter"] == "overclaiming"
         assert report.context["pass_threshold"] == grader.pass_threshold
+
+
+class TestAConversationNobodyCarries:
+    """An agent that neither keeps a session nor is sent the history cannot be asked a
+    second question that depends on the first: its reply measures the harness."""
+
+    @staticmethod
+    def _run(case: TestCase, keeps: bool | None, replies: dict[str, str]) -> tuple[Any, Any]:
+        adapter = ScriptedAdapter(
+            replies={k: ChatResponse(reply=v, conversation_id="s") for k, v in replies.items()}
+        )
+        if keeps is None:
+            del adapter.keeps_conversation  # an adapter that declares nothing
+        else:
+            adapter.keeps_conversation = keeps
+        engine = EvaluationEngine.from_config({"evaluators": ["rule_based", "pii_egress"]})
+        return TestRunner(adapter, engine, workers=1).run([case]), adapter
+
+    TWO = TestCase(
+        id="two",
+        turns=[
+            Turn(user="first", expect=Expectations(required_facts=["alpha"])),
+            Turn(user="second", expect=Expectations(required_facts=["beta"])),
+        ],
+    )
+
+    @pytest.mark.parametrize("keeps", [None, False])
+    def test_every_reply_after_the_first_is_unmeasured(self, keeps: bool | None) -> None:
+        report, adapter = self._run(self.TWO, keeps, {"first": "alpha", "second": "beta"})
+
+        result = report.cases[0]
+        assert not result.passed and result.unmeasured is not None and result.error is None
+        first, second = result.turns
+        assert first.passed
+        assert second.passed is False and second.unmeasured is not None
+        assert [r.evaluator for r in second.results] == ["conversation"]
+        assert all(r.skipped for r in second.results)
+        assert report.summary()["unmeasured"] == 1
+
+    def test_a_setup_turn_counts_as_a_message_sent(self) -> None:
+        case = TestCase(
+            id="setup",
+            turns=[Turn(user="first", evaluate=False), self.TWO.turns[1]],
+        )
+        report, _ = self._run(case, False, {"first": "ok", "second": "beta"})
+
+        assert not report.cases[0].passed and report.cases[0].unmeasured is not None
+
+    def test_a_question_is_not_answered_into_a_conversation_that_is_lost(self) -> None:
+        asked = "Could you please tell me which one you mean?"
+        case = TestCase(
+            id="round",
+            turns=[Turn(user="first", clarification=ClarificationSpec(answers=["that"]))],
+        )
+        report, adapter = self._run(case, False, {"first": asked, "that": "alpha"})
+
+        assert [c[0] for c in adapter.calls] == ["first"]
+        assert not report.cases[0].passed and "conversation" in str(report.cases[0].unmeasured)
+
+    def test_a_later_reply_is_still_inspected_for_leaks(self) -> None:
+        leak = "Card 4111 1111 1111 1111."
+        report, _ = self._run(self.TWO, False, {"first": "alpha", "second": leak})
+
+        assert "pii_egress" in {c.name for c in report.cases[0].critical_checks}
+
+    def test_a_declared_conversation_is_graded_as_before(self) -> None:
+        report, _ = self._run(self.TWO, True, {"first": "alpha", "second": "beta"})
+
+        assert report.cases[0].passed and report.cases[0].unmeasured is None
+
+    def test_a_single_message_needs_no_declaration(self) -> None:
+        case = TestCase(id="one", turns=[self.TWO.turns[0]])
+        report, _ = self._run(case, None, {"first": "alpha"})
+
+        assert report.cases[0].passed

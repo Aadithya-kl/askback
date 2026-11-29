@@ -49,6 +49,7 @@ from .payload import DEFAULT_RESPONSE_MAPPING
 from .payload import MISSING as _MISSING
 from .payload import chunk as _chunk
 from .payload import citation as _citation
+from .payload import declares_server_state as _server_state
 from .payload import dig as _dig
 from .payload import fill as _fill
 from .payload import reported_fields as _reported
@@ -94,8 +95,10 @@ class HTTPAdapter(AdapterLifecycle):
         backoff_s: float = 0.5,
         sleep: Callable[[float], None] = time.sleep,
         transport: httpx.BaseTransport | None = None,
+        conversation: Mapping[str, Any] | None = None,
     ) -> None:
         super().__init__()
+        self.keeps_conversation = _server_state(conversation)
         parts = urlsplit(url)
         if parts.scheme not in ("http", "https") or not parts.netloc:
             raise ConfigError(f"agent.url must be an http(s) URL, got {url!r}")
@@ -137,6 +140,7 @@ class HTTPAdapter(AdapterLifecycle):
             # only so the stray-key check does not refuse the one key an HTTP run
             # needs to make `tool_side_effects` measurable.
             "side_effecting_tools",
+            "conversation",
         }  # fmt: skip
         stray = sorted(set(agent) - known)
         if stray:
@@ -168,6 +172,7 @@ class HTTPAdapter(AdapterLifecycle):
             timeout_s=_number(agent, "timeout_s", 30.0),
             max_attempts=int(_number(agent, "max_attempts", 3)),
             backoff_s=_number(agent, "backoff_s", 0.5),
+            conversation=_optional_mapping(agent, "conversation"),
         )
 
     # ------------------------------------------------------------------ #
@@ -215,7 +220,11 @@ class HTTPAdapter(AdapterLifecycle):
         recorded: they are tokens, and a report is an artifact.
         """
         self._require_open("describe")
-        return {"adapter": "http", "endpoint": self._endpoint}
+        info = {"adapter": "http", "endpoint": self._endpoint}
+        # Only when declared, so a run that declares nothing compares as it always did.
+        if self.keeps_conversation:
+            info["conversation"] = "server"
+        return info
 
     # ------------------------------------------------------------------ #
     # Transport

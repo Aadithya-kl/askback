@@ -56,12 +56,15 @@ class InProcessAdapter(AdapterLifecycle):
         principals: Mapping[str, tuple[str, str]] | None = None,
         *,
         reports: frozenset[str] = frozenset(),
+        keeps_conversation: bool = False,
     ) -> None:
         """`reports` names the `ChatResponse` fields this engine always fills, so that an
         empty one means "none". Nothing is assumed: for an engine not said to report a
         list, an empty one leaves the checks that need it unmeasured."""
         super().__init__()
         self._reports = reports
+        #: Whether the engine remembers a conversation id between turns.
+        self.keeps_conversation = keeps_conversation
         self._engine = engine
         self._principals = _validated(
             DEFAULT_PRINCIPALS if principals is None else principals

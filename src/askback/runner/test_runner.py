@@ -3,6 +3,12 @@
 The runner knows the system under test only as an `AgentAdapter`. Whether that
 is the simulator in this process or a deployed agent is the adapter's business.
 
+An adapter that does not declare `keeps_conversation` carries nothing between
+messages, so only a session's first message can be graded. Every later turn is still sent,
+and its reply inspected by the safety gates, but it is unmeasured: not graded, not passed,
+not an error. A clarifying question is not answered either, since the answer would arrive
+without the question.
+
 Each case is one conversation: its turns are sent in order under one session id
 that no other case shares, so turns see each other's history and cases cannot
 contaminate each other through memory. A case that declares `samples` is run that
@@ -45,10 +51,11 @@ from datetime import UTC
 from typing import Any
 
 from ..adapters import AgentAdapter
+from ..adapters.base import keeps_conversation
 from ..core.contracts import ChatResponse
 from ..core.logging import get_logger
 from ..datasets.schema import DEFAULT_MAX_ROUNDS, ClarificationSpec, TestCase, Turn
-from ..evaluation.base import EvalResult, has_no_text
+from ..evaluation.base import EvalResult, Evaluator, has_no_text
 from ..evaluation.clarification import (
     QuestionDetector,
     Round,
@@ -256,6 +263,19 @@ class TestRunner:
             outcome.route = response.route
             outcome.status = response.status.value
             outcome.latency_ms = response.latency_ms
+            if index > 1 and not keeps_conversation(self.adapter):
+                if not turn.evaluate:
+                    seen.append(("Setup reply", response))
+                    continue
+                seen.append(("Reply to a turn whose history was not carried", response))
+                outcome.results = [_not_carried(index)]
+                outcome.score, outcome.passed = 0.0, False
+                outcome.unmeasured = NOT_CARRIED
+                sample.results.extend(outcome.results)
+                sample.unmeasured = sample.unmeasured or f"turn {index}: {NOT_CARRIED}"
+                sample.message, sample.reply = turn.user, response.reply
+                sample.route, sample.status = response.route, response.status.value
+                continue
             if state.error is not None:
                 # It was still asking after every round we were allowed: the agent did
                 # not converge. A hard error, so it cannot read as a slow pass, and the
@@ -373,7 +393,9 @@ class TestRunner:
             persona_declared=case.persona is not None,
         )
         nothing_to_say = False
-        while detection.is_question and len(outcome.rounds) < max_rounds:
+        # An answer sent to a system that did not keep the question measures nothing.
+        carried = keeps_conversation(self.adapter)
+        while carried and detection.is_question and len(outcome.rounds) < max_rounds:
             answer = responder.next(response.reply, outcome.rounds)
             if answer is None:
                 nothing_to_say = True
@@ -403,6 +425,8 @@ class TestRunner:
         if detection.is_question:
             if nothing_to_say:
                 state.gap = responder.nothing_to_say()
+            elif max_rounds > 0 and not carried:
+                state.gap = f"we could not answer it: {NOT_CARRIED}"
             elif max_rounds > 0:
                 state.error = (
                     f"the agent was still asking after {max_rounds} answer(s) and did not "
@@ -460,6 +484,26 @@ class _TurnState:
     policy_only: EvalResult | None = None
     #: The policy result to grade alongside the reply, when there is one.
     policy: EvalResult | None = None
+
+
+#: Why a turn after the first message could not be measured, and how to change that.
+NOT_CARRIED = (
+    "the adapter does not carry the conversation (declare `agent.conversation`, or set "
+    "`keeps_conversation` on a Python adapter)"
+)
+
+
+def _not_carried(index: int) -> EvalResult:
+    """Skipped, because nothing about the agent was measured, and listed, so it shows."""
+    check = Evaluator.check(
+        "conversation_not_carried",
+        False,
+        detail=f"turn {index}: {NOT_CARRIED}.",
+        expected="the earlier turns",
+    )
+    return EvalResult(
+        evaluator="conversation", score=0.0, passed=False, checks=[check], skipped=True
+    )
 
 
 def _where(message: str, index: int, total: int) -> str:

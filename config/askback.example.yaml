@@ -20,6 +20,11 @@ agent:
   # Where the message and session id go in the request, and where each field of the reply lives.
   # Only `text` is required in response_mapping; the rest switch on the checks that need them.
   request_template: {message: "{message}", session_id: "{session_id}"}
+  # Does the agent keep each session itself? Uncomment ONLY if it remembers earlier turns
+  # under the session id (or connection) you send. Without a declaration, only the first
+  # message of a case is graded: later turns and clarification rounds are reported as
+  # unmeasured, because their reply may never have seen what came before.
+  # conversation: {state: server}
   response_mapping:
     text: reply
     # status: outcome            # answered | no_answer | refused | escalated
