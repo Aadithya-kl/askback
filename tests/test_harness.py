@@ -195,11 +195,30 @@ class TestBaseline:
         assert decision.regression is not None and not decision.regression.passed
         assert not decision
 
-    def test_a_comparison_that_could_not_be_made_says_so(self, tmp_path: Path) -> None:
+    @pytest.mark.parametrize("content", [None, "{not json", "[1, 2]"], ids=["absent", "corrupt", "wrong-shape"])
+    def test_a_requested_comparison_that_cannot_be_read_cannot_pass(
+        self, tmp_path: Path, content: str | None
+    ) -> None:
+        # Every gate passes on this run: only the missing comparison stands in the way.
         config = _config(tmp_path)
-        decision = gate(evaluate(config, adapter=_agent()), config, compare_baseline=True)
+        report = evaluate(config, adapter=_agent({**REPLIES, "e": "fine"}))
+        if content is not None:
+            (tmp_path / "baseline.json").write_text(content, encoding="utf-8")
+        assert gate(report, config).passed
 
+        decision = gate(report, config, compare_baseline=True)
+
+        assert not decision and decision.exit_code == 3
         assert decision.regression is None and decision.regression_skipped
+
+    def test_the_command_exits_3_too(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        code = main(["eval", "--quiet", "--reports-dir", str(tmp_path), "--compare-baseline",
+                     "--baseline", str(tmp_path / "absent.json")])  # fmt: skip
+
+        assert code == 3
+        assert "could not run" in capsys.readouterr().out
 
     def test_a_baseline_that_would_be_ignored_is_refused(self, tmp_path: Path) -> None:
         config = _config(tmp_path)

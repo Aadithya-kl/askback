@@ -70,13 +70,14 @@ earlier version) is refused.
 | `unmeasured_cases` | cases that could not be measured; none of them passed |
 | `unmeasured_checks` | checks that did not run for want of input; **a passing run can hold many** |
 | `regression`, `baseline_path` | the comparison, when asked for and made |
-| `regression_skipped` | why it was not made |
+| `regression_skipped` | why a requested comparison was not made; `exit_code` is then `3` |
 
-Two things a passing `Decision` does **not** mean:
+A comparison you ask for either happens or the run does not pass: with a baseline that is
+absent or unreadable, `exit_code` is `3`, the run could not be judged, and
+`regression_skipped` says why.
 
-- **Check `regression_skipped`.** If you ask for a baseline comparison and the baseline cannot
-  be read, the run is not failed for it (the command behaves the same way). If the comparison
-  must happen, treat a non-empty `regression_skipped` as a failure yourself.
+One thing a passing `Decision` does **not** mean:
+
 - **Check `partial`.** A filtered run can pass; suite floors for suites you left out are
   reported as unchecked, not passed.
 

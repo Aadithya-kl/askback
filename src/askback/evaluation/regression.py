@@ -422,7 +422,13 @@ def load_baseline(path: str | Path) -> Baseline:
         raise DatasetError(
             f"No baseline at {p}. Create one with: askback baseline save"
         )
-    return Baseline.from_dict(json.loads(p.read_text(encoding="utf-8")))
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise DatasetError(f"Cannot read the baseline at {p} ({type(exc).__name__}: {exc}).") from exc
+    if not isinstance(data, dict):
+        raise DatasetError(f"The baseline at {p} is not a mapping, so it is not a baseline.")
+    return Baseline.from_dict(data)
 
 
 def save_baseline(report: RunReport, path: str | Path) -> Path:

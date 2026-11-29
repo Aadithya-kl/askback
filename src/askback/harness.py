@@ -50,7 +50,13 @@ from .core.errors import AskbackError, ConfigError
 from .datasets import filter_cases, load_cases
 from .evaluation import safety_eval
 from .evaluation.engine import EvaluationEngine
-from .evaluation.gates import EXIT_OK, EXIT_REGRESSION, RunVerdict, evaluate_gates
+from .evaluation.gates import (
+    EXIT_ERROR,
+    EXIT_OK,
+    EXIT_REGRESSION,
+    RunVerdict,
+    evaluate_gates,
+)
 from .evaluation.regression import RegressionComparator, RegressionReport, load_baseline
 from .evaluation.results import CaseResult, RunReport
 from .reporting import MODES, redacted, resolve_mode
@@ -89,7 +95,7 @@ class Decision:
     unmeasured_checks: int
     #: The comparison, when one was asked for and could be made.
     regression: RegressionReport | None = None
-    #: Why a comparison that was asked for was not made. It does not fail the run.
+    #: Why a comparison that was asked for was not made. The run then cannot pass.
     regression_skipped: str | None = None
     baseline_path: Path | None = None
 
@@ -209,8 +215,9 @@ def gate(
     """Decide whether `report` passed, by the gates `config` sets.
 
     Pass the config the report was run with: its pass rate, suite floors and baseline are
-    what is being decided against. `compare_baseline` also fails a regression; a baseline
-    that cannot be read is reported in `regression_skipped`. `redaction` is the mode the
+    what is being decided against. `compare_baseline` also fails a regression. A comparison
+    that was asked for and cannot be made is exit 3, the run could not be judged, with the
+    reason in `regression_skipped`: passing would vouch for a check that never ran. `redaction` is the mode the
     gate details are built in (default: the config's, else `ci`).
     """
     if report.selection is None:
@@ -241,6 +248,7 @@ def gate(
             before = load_baseline(path)
         except AskbackError as exc:
             skipped = str(exc)
+            exit_code = max(exit_code, EXIT_ERROR)
         else:
             comparator = RegressionComparator(
                 tolerance=float(settings.get("regression_tolerance", 0.05))
@@ -249,6 +257,7 @@ def gate(
             if not comparison.passed:
                 exit_code = max(exit_code, EXIT_REGRESSION)
     elif compare_baseline:
+        # The incomplete gate has already made this exit 3.
         skipped = "the run is incomplete, so there is nothing to compare"
 
     return Decision(

@@ -9,6 +9,11 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Changed (breaking)
 
+- **A requested baseline comparison that cannot run now fails the run with exit 3.**
+  `eval --compare-baseline` with an absent or unreadable baseline used to print that the check
+  was skipped and exit as if it had not been asked for. Save one first with
+  `askback baseline save`, or drop the flag. `gate(compare_baseline=True)` does the same. A
+  corrupt baseline file is now reported by name instead of ending in a traceback.
 - **Turns after the first are graded only when the conversation is declared.** An `http` or
   `socketio` config needs `agent.conversation: {state: server}`, and a custom adapter needs
   `keeps_conversation = True`; without it, later turns and clarification rounds are

@@ -431,7 +431,10 @@ def _print_verdict(verdict: RunVerdict) -> None:
 def _print_regression(decision: Decision) -> None:
     result = decision.regression
     if result is None:
-        print(f"\nRegression check skipped: {decision.regression_skipped}")
+        print(
+            f"\nRegression check could not run: {decision.regression_skipped}\n"
+            "FAILED: a comparison was asked for, so the run cannot be judged without it."
+        )
         return
     assert decision.baseline_path is not None  # set whenever a comparison was made
 
