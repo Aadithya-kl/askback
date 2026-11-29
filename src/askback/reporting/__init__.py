@@ -1,4 +1,4 @@
-"""Report writers: JSON, HTML, Excel, a Markdown summary and JUnit XML.
+"""Report writers: JSON, HTML, Excel, a Markdown summary, JUnit XML and SARIF.
 
 Every writer redacts before it writes (see `redaction`), and defaults to `ci`.
 The JSON is the canonical report; the others are views of it.
@@ -17,10 +17,11 @@ from .json_report import write_json
 from .junit_report import render_junit, write_junit
 from .markdown_report import render_markdown, write_markdown
 from .redaction import DEFAULT_MODE, MODES, redact_report, redacted, resolve_mode
+from .sarif_report import Location, Locations, locate_cases, render_sarif, write_sarif
 
 log = get_logger(__name__)
 
-FORMATS = ("json", "html", "xlsx", "md", "junit")
+FORMATS = ("json", "html", "xlsx", "md", "junit", "sarif")
 
 
 def write_reports(
@@ -31,11 +32,13 @@ def write_reports(
     stem: str | None = None,
     redaction: str = DEFAULT_MODE,
     gates: Sequence[GateVerdict] | None = None,
+    locations: Locations | None = None,
 ) -> dict[str, Path]:
     """Write the requested formats, redacted to `redaction`, and return {format: path}.
 
-    `gates` is `askback.gate(...).verdicts`; only `junit` reads it, and without it that
-    file says it has no verdict.
+    `gates` is `askback.gate(...).verdicts`; `junit` and `sarif` read it, and without it
+    those files say they have no verdict. `locations` is `locate_cases(dataset)`, which
+    `sarif` needs to point at a case's suite file.
 
     A format that is unavailable (openpyxl missing, say) is logged and skipped
     rather than failing the run: the JSON report is the one that must survive.
@@ -60,6 +63,14 @@ def write_reports(
                 written["junit"] = write_junit(
                     view, base / f"{name}.junit.xml", gates=gates, redaction=redaction
                 )
+            elif fmt == "sarif":
+                written["sarif"] = write_sarif(
+                    view,
+                    base / f"{name}.sarif",
+                    gates=gates,
+                    locations=locations,
+                    redaction=redaction,
+                )
             elif fmt == "xlsx":
                 from .excel_report import write_excel
 
@@ -75,16 +86,21 @@ def write_reports(
 __all__ = [
     "DEFAULT_MODE",
     "FORMATS",
+    "Location",
+    "Locations",
     "MODES",
+    "locate_cases",
     "redact_report",
     "redacted",
     "render_html",
     "render_junit",
     "render_markdown",
+    "render_sarif",
     "resolve_mode",
     "write_html",
     "write_json",
     "write_junit",
     "write_markdown",
     "write_reports",
+    "write_sarif",
 ]

@@ -55,6 +55,11 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Added
 
+- **SARIF output**, `eval --format sarif` (`docs/sarif.md`). Failing checks and failed gates are
+  results at the line declaring the case. Unmeasured checks are notes, with one warning naming
+  the total. This repository's `eval` job uploads it to code scanning. No absolute path is
+  written, and the output is checked against the OASIS schema.
+
 - **JUnit XML output**, `eval --format junit` (`docs/junit.md`). Unmeasured cases and checks,
   and results from a degraded judge, are `skipped` entries, never passes; a filtered run is
   named PARTIAL. Every gate is a testcase, the baseline comparison included, so a run that

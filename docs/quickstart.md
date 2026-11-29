@@ -166,5 +166,6 @@ pip install -e ".[http]"
 - Describe your own behaviour in a suite: [Writing your first suite](first-suite.md).
 - Check something the built-in evaluators do not: [Writing an evaluator](writing-an-evaluator.md).
 - Show results in a CI test view: [JUnit XML](junit.md).
+- Show findings in code scanning: [SARIF](sarif.md).
 - Decide whether to trust a model judge: [Calibrating the judge](calibration.md).
 - Know what a bill looks like before you turn one on: [Cost](cost.md).

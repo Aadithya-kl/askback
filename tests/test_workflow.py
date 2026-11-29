@@ -122,6 +122,23 @@ def test_the_eval_job_uploads_the_junit_file(workflow: dict[str, Any]) -> None:
     assert "--name eval" in run and upload["with"]["path"] == "reports/eval.*"
 
 
+def test_the_eval_job_uploads_sarif_and_only_it_may_write(workflow: dict[str, Any]) -> None:
+    job = workflow["jobs"]["eval"]
+    (run,) = (s["run"] for s in job["steps"] if s.get("name") == "Evaluate")
+    (upload,) = (s for s in job["steps"] if "upload-sarif@" in s.get("uses", ""))
+    assert "sarif" in run.split("--format", 1)[1].split()[0].split(",")
+    assert upload["with"] == {"sarif_file": "reports/eval.sarif", "category": "askback-eval"}
+    assert upload["if"] == "${{ !cancelled() }}", "a missing file must fail the step"
+    assert "'push'" in job["if"], "without an upload from main there is no base to compare with"
+    writers = [
+        name for name, each in workflow["jobs"].items()
+        if "write" in each.get("permissions", {}).values()
+    ]
+    assert writers == ["eval"]
+    assert job["permissions"] == {"contents": "read", "security-events": "write"}
+    assert "head.repo.full_name == github.repository" in job["if"], "forks stay out"
+
+
 def test_the_plain_install_is_checked_from_an_empty_directory(workflow: dict[str, Any]) -> None:
     commands = " ".join(s.get("run", "") for s in workflow["jobs"]["wheel"]["steps"])
     assert "build --wheel" in commands and "mkdir" in commands and "askback\" eval" in commands

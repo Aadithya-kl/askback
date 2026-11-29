@@ -94,7 +94,7 @@ Phase 3 — where the users already are
 - [x] `3.1` A stable programmatic API — `4d0fb88`
 - [ ] `3.2` `pytest-askback`
 - [x] `3.3` JUnit XML output — `e21d2ab` and the gates commit after it. Done-when amended 2026-11-29, see the step
-- [ ] `3.4` SARIF output
+- [~] `3.4` SARIF output — writer, mapping, tests and upload step landed. Waiting on: a push, then a throwaway pull request adding a broken case that shows as an annotation
 - [ ] `3.5` The GitHub Action (separate repository)
 - [ ] `3.6` The pull-request comment
 - [ ] `3.7` Evaluator plugin discovery (entry points)

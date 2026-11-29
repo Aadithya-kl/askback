@@ -149,6 +149,11 @@ jobs:
        github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # `security-events: write` uploads the SARIF file to code scanning, and only this job has it.
+    # A fork's run would get a read-only token; this job does not run for forks at all.
+    permissions:
+      contents: read
+      security-events: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -163,8 +168,16 @@ jobs:
         # heuristic judge. It passes on a clean checkout, so a red result here is a regression
         # in the framework or in the suite, not a known finding.
         run: |
-          python -m askback eval --quiet --format json,html,md,junit --redaction ci \
+          python -m askback eval --quiet --format json,html,md,junit,sarif --redaction ci \
             --reports-dir reports --name eval | tee eval.log
+      - name: Upload findings to code scanning
+        # Pushes to main upload too: a pull request's alerts are the ones its base does not have.
+        # Not conditional on the file existing, so a run that wrote none fails here, not silently.
+        if: ${{ !cancelled() }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: reports/eval.sarif
+          category: askback-eval
       - name: Job summary
         if: ${{ !cancelled() }}
         run: |
@@ -191,7 +204,8 @@ jobs:
         with:
           name: eval-report-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
           # Written at `ci` redaction above; `full` is refused while CI is set. The glob takes
-          # the JUnit file, eval.junit.xml, with the others.
+          # the JUnit file, eval.junit.xml, and eval.sarif
+          # with the others.
           path: reports/eval.*
           retention-days: 7
           if-no-files-found: warn

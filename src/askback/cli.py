@@ -45,7 +45,7 @@ from .evaluation.llm_judge import DEFAULT_PASS_THRESHOLD, build_judge
 from .evaluation.regression import CaseDelta, SuiteDelta, save_baseline
 from .evaluation.results import CaseResult, RunReport
 from .harness import Decision, RunPlan, evaluate, gate
-from .reporting import MODES, resolve_mode, write_reports
+from .reporting import MODES, locate_cases, resolve_mode, write_reports
 
 if TYPE_CHECKING:
     from askback_sim.engine import ConversationEngine
@@ -195,9 +195,17 @@ def cmd_eval(args: argparse.Namespace) -> int:
     if report.incomplete is None:
         _print_summary(report)
 
-    # Decided before the reports are written, because the JUnit file carries the gates.
+    formats = [f.strip() for f in args.format.split(",") if f.strip()]
+    # Only SARIF points at suite files; the same path `evaluate` loaded.
+    locations = (
+        locate_cases(resolve_path(args.dataset or settings.get("dataset_dir", "suites")))
+        if "sarif" in formats
+        else None
+    )
+
+    # Decided before the reports are written, because JUnit and SARIF carry the gates.
     # Written whatever happens in there: a gate that raises must not cost the run its
-    # report, and the file then says it has no verdict.
+    # report, and those files then say they have no verdict.
     decision = None
     try:
         decision = gate(
@@ -211,10 +219,11 @@ def cmd_eval(args: argparse.Namespace) -> int:
         written = write_reports(
             report,
             resolve_path(args.reports_dir or settings.get("reports_dir", "reports")),
-            formats=[f.strip() for f in args.format.split(",") if f.strip()],
+            formats=formats,
             stem=args.name,
             redaction=redaction,
             gates=decision.verdicts if decision is not None else None,
+            locations=locations,
         )
         for fmt, path in written.items():
             print(f"  {fmt:<5} {path}")
@@ -526,7 +535,8 @@ def build_parser() -> argparse.ArgumentParser:
     ev.add_argument("--suite", action="append", help="Suite to run (repeatable)")
     ev.add_argument("--tag", action="append", help="Only cases with this tag (repeatable)")
     ev.add_argument("--case", action="append", help="Only this case id (repeatable)")
-    ev.add_argument("--format", default="json,html", help="json,html,xlsx,md,junit (md: a one-page summary; junit: XML for CI)")
+    ev.add_argument("--format", default="json,html", help="json,html,xlsx,md,junit,sarif (md: a one-page summary; junit: XML for CI; "
+                    "sarif: for code scanning)")
     ev.add_argument("--reports-dir", help="Where to write reports")
     ev.add_argument("--name", help="Report file stem (default: run id)")
     ev.add_argument(
