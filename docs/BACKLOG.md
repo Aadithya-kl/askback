@@ -17,6 +17,14 @@ against, and building them on the simulator's replies would fit them to the simu
 - **Side-effecting-tool declarations can be added and not removed.** `askback.evaluate`
   reaches into the registry to undo a run's own additions, and serialises runs because of it.
   Per-run declarations, passed to the evaluator, would remove both.
+  **Consequence for plan step 3.2 (`pytest-askback`):** runs are serialised, so suites cannot
+  run in parallel within one process, and `pytest-xdist` is untested against a registry that
+  every run in a worker shares and edits. Each xdist worker is a separate process with its own
+  registry and lock, so workers should not affect one another; threads within a worker would
+  still queue. 3.2 must either declare itself xdist-incompatible or make the registry per-run
+  first, and whichever it claims needs a test that runs under xdist. A plugin that builds
+  adapters itself, without going through `evaluate`, gets no cleanup at all: one config's tool
+  list would carry into the next suite in that worker.
 
 ## Clarification handling
 
