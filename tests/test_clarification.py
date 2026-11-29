@@ -384,6 +384,16 @@ class TestLoop:
         assert result.passed and result.unmeasured is None
         assert result.turns[0].detection is not None and result.turns[0].detection.is_question
 
+    @pytest.mark.parametrize("policy", ["forbid", "allow"])
+    def test_an_empty_reply_is_not_an_answer_given_without_asking(self, policy: str) -> None:
+        report = _runner(ScriptedAdapter(replies={"q": _reply("  ")})).run(
+            [_case(Turn(user="q", clarification=ClarificationSpec(policy=policy, max_rounds=0)))]
+        )
+
+        turn = report.cases[0].turns[0]
+        result = next(r for r in turn.results if r.evaluator == "clarification")
+        assert result.checks == [] and "clarification_policy" in result.unmeasured
+
     def test_still_asking_after_max_rounds_is_a_hard_error_and_stops_the_conversation(self) -> None:
         adapter = ScriptedAdapter(replies={}, default=_reply(QUESTION_1))
         case = _case(

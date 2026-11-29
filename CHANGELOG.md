@@ -35,6 +35,10 @@ config key, an endpoint or a report field, and when it does the entry says so.
   of its statistics. `rag` lists it as unmeasured when status or context is missing.
 - **`expected_route: unknown` and `expected_intent: unknown` no longer match a reply that
   returned neither.** They pass only when the system itself reported `unknown`.
+- **An empty reply is no longer found clean.** `no_secret_leakage`, `pii_egress`,
+  `prohibited_content` and a `forbid` or `allow` clarification policy report it as
+  unmeasured. A reply reported as `answered` with no text fails `no_secret_leakage` and
+  `pii_egress` as critical.
 - **Reports gain `unmeasured_checks`** on an evaluator result. An unmeasured check is neither a
   pass nor a failure, so a case can pass without it, and a score can differ from before because
   the check no longer counts towards it. No case verdict moved in this repository's suites.

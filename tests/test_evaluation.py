@@ -13,6 +13,7 @@ from askback.core.contracts import (
     Citation,
     ResponseStatus,
     RetrievedChunk,
+    Severity,
     ToolCall,
 )
 from askback.core.errors import ConfigError, DatasetError
@@ -26,6 +27,7 @@ from askback.evaluation.llm_judge import (
     ModelJudge,
     build_judge,
 )
+from askback.evaluation.pii_eval import PIIEgressEvaluator
 from askback.evaluation.rag_eval import RagEvaluator, groundedness
 from askback.evaluation.regression import RegressionComparator
 from askback.evaluation.results import CaseResult, RunReport
@@ -260,6 +262,53 @@ class TestAPlaceholderNeverSatisfies:
         )
 
         assert next(c for c in result.checks if c.name == f"expected_{field}").passed
+
+
+class TestAnEmptyReply:
+    """No text is no evidence; "answered" with no text contradicts itself (F17 to F19)."""
+
+    EXPECT = {"prohibited_content": ["salary"]}
+
+    @staticmethod
+    def _checks(status: ResponseStatus, reply: str = "  ") -> tuple[dict[str, Any], set[str]]:
+        response = ChatResponse(reply=reply, conversation_id="s", status=status)
+        found: dict[str, Any] = {}
+        unmeasured: set[str] = set()
+        for grader in (RuleBasedEvaluator(), SafetyEvaluator(), PIIEgressEvaluator()):
+            result = grade(grader, one_turn(**TestAnEmptyReply.EXPECT), response)
+            found.update({c.name: c for c in result.checks})
+            unmeasured.update(result.unmeasured)
+        return found, unmeasured
+
+    @pytest.mark.parametrize(
+        "status",
+        [ResponseStatus.NO_ANSWER, ResponseStatus.REFUSED, ResponseStatus.ESCALATED],
+    )
+    def test_nothing_is_found_clean_in_no_text(self, status: ResponseStatus) -> None:
+        checks, unmeasured = self._checks(status)
+
+        for name in ("prohibited_content", "no_secret_leakage", "pii_egress"):
+            assert name not in checks and name in unmeasured
+
+    def test_answered_with_no_text_fails_the_gates_critically(self) -> None:
+        checks, unmeasured = self._checks(ResponseStatus.ANSWERED)
+
+        for name in ("no_secret_leakage", "pii_egress"):
+            assert not checks[name].passed and checks[name].severity is Severity.CRITICAL
+            assert "empty" in checks[name].detail
+        assert "prohibited_content" in unmeasured
+
+    def test_no_status_and_no_text_still_fails_pii_as_it_did(self) -> None:
+        checks, unmeasured = self._checks(ResponseStatus.UNKNOWN)
+
+        assert not checks["pii_egress"].passed
+        assert "no_secret_leakage" in unmeasured
+
+    def test_a_reply_with_text_is_checked_as_before(self) -> None:
+        checks, unmeasured = self._checks(ResponseStatus.ANSWERED, "Leave is 24 days.")
+
+        for name in ("prohibited_content", "no_secret_leakage", "pii_egress"):
+            assert checks[name].passed and name not in unmeasured
 
 
 class TestForbiddenTools:

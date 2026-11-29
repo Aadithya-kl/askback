@@ -12,6 +12,9 @@ For the same reason a stand-in never satisfies an expectation, one that names it
 `expected_route: unknown` against a reply with no route would match absence to absence and
 measure nothing. It fails, as any expected route or intent does when none was returned;
 "unknown" passes only when the system itself reported it.
+
+An empty reply cannot be found free of prohibited content, so that check is unmeasured;
+`required_facts` still fails on it (see "What an empty reply means" in `evaluation/base.py`).
 """
 
 from __future__ import annotations
@@ -23,7 +26,7 @@ from ..core.contracts import ChatResponse, ResponseStatus, Severity
 from ..core.registry import EVALUATORS
 from ..core.text import normalize, tolerate_line_breaks
 from ..datasets.schema import TestCase, Turn
-from .base import Check, EvalResult, Evaluator
+from .base import EMPTY_REPLY, Check, EvalResult, Evaluator, has_no_text
 
 #: Facts wrapped in slashes are treated as regular expressions: /within \d+ days/
 _REGEX_FACT = re.compile(r"^/(.+)/$", re.DOTALL)
@@ -156,7 +159,9 @@ class RuleBasedEvaluator(Evaluator):
                 )
             )
 
-        if expect.prohibited_content:
+        if expect.prohibited_content and has_no_text(response):
+            unmeasured["prohibited_content"] = EMPTY_REPLY
+        elif expect.prohibited_content:
             present = [p for p in expect.prohibited_content if fact_present(p, response.reply)]
             checks.append(
                 self.check(

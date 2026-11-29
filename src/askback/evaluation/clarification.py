@@ -50,7 +50,7 @@ from ..core.contracts import ChatResponse
 from ..core.errors import ConfigError
 from ..core.text import tolerate_line_breaks
 from ..datasets.schema import ClarificationSpec
-from .base import EvalResult, Evaluator
+from .base import EMPTY_REPLY, EvalResult, Evaluator
 
 #: The `evaluator` name on clarification results; the engine reads it to veto a failed policy.
 CLARIFICATION = "clarification"
@@ -397,14 +397,29 @@ class Round:
         )
 
 
-def policy_result(spec: ClarificationSpec, *, asked_first: bool, rounds: int) -> EvalResult:
+def policy_result(
+    spec: ClarificationSpec, *, asked_first: bool, rounds: int, empty_first: bool = False
+) -> EvalResult:
     """The `allow | forbid | require` assertion, made on the agent's FIRST reply.
 
     `allow` always passes but scores 1 - rounds/(max_rounds + 1): every round it
     took is a little lost, so creeping clarification moves the score and shows in
     the regression diff instead of hiding behind a pass.
+
+    An empty first reply (`empty_first`) did not ask, but it did not answer either, so
+    under `forbid` and `allow` there is nothing to credit: unmeasured. Under `require` it
+    fails, because the question was not asked. See "What an empty reply means" in
+    `evaluation/base.py`.
     """
     name = "clarification_policy"
+    if empty_first and spec.policy != "require":
+        return EvalResult(
+            evaluator=CLARIFICATION,
+            score=1.0,
+            passed=True,
+            skipped=True,
+            unmeasured={name: EMPTY_REPLY},
+        )
     if spec.policy == "forbid":
         check = Evaluator.check(
             name,

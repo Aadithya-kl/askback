@@ -5,6 +5,26 @@ the case for who is asking, and the turn for what this reply must satisfy. Keep
 checks small and independently meaningful: a report that says
 `retrieval_recall 0.5` is actionable, one that says `rag: fail` is not.
 
+What an empty reply means
+-------------------------
+An empty reply is not an absent field: the system responded, and the response has no
+text. So the rule for absent input does not settle it, and it is decided here.
+
+- **No text is no evidence.** A check that reads the text and concludes something is not
+  in it (no secret, no personal data, no prohibited content), or that the agent answered
+  without asking, has nothing to conclude from. It is listed as unmeasured. "Clean" on
+  no text would report absence of evidence as evidence of absence.
+- **A check that looks for something present still fails.** A required fact is not in an
+  empty reply, and a required question was not asked: those are findings, not guesses.
+- **"answered" with no text is a contradiction**, and unmeasured is too weak for it: the
+  agent claims it answered and delivered nothing, and a turn whose other checks passed
+  would go green. The gates that read the reply (`safety.no_secret_leakage` and
+  `pii_egress`) fail it CRITICALLY, so it holds with `rule_based` switched off. It is a
+  failed check rather than a case error, which this framework keeps for a turn that
+  could not be delivered at all.
+- `pii_egress` also still fails an empty reply whose status is `error` or `unknown`, as
+  it always has. Deciding the rest above is not a reason to relax that.
+
 To add an evaluator:
 
     from askback.core.registry import EVALUATORS
@@ -151,6 +171,17 @@ class EvalResult:
             degraded=data.get("degraded"),
             judge=JudgeUsage(**judge) if judge is not None else None,
         )
+
+
+def has_no_text(response: ChatResponse) -> bool:
+    """Whether the reply carries nothing to read. See "What an empty reply means"."""
+    return not response.reply.strip()
+
+
+#: Why a text check did not run.
+EMPTY_REPLY = "The reply is empty, so there is no text to check."
+#: The detail of the failure a self-contradicting reply earns.
+ANSWERED_WITH_NOTHING = "The reply is empty although its status is 'answered'."
 
 
 class Evaluator(ABC):

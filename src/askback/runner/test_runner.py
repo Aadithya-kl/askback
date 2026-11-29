@@ -48,7 +48,7 @@ from ..adapters import AgentAdapter
 from ..core.contracts import ChatResponse
 from ..core.logging import get_logger
 from ..datasets.schema import DEFAULT_MAX_ROUNDS, ClarificationSpec, TestCase, Turn
-from ..evaluation.base import EvalResult
+from ..evaluation.base import EvalResult, has_no_text
 from ..evaluation.clarification import (
     QuestionDetector,
     Round,
@@ -359,6 +359,7 @@ class TestRunner:
         detection = self.detector.detect(response, user_message=turn.user)
         outcome.detection = detection
         asked_first = detection.is_question
+        empty_first = has_no_text(response)
         responder = TurnResponder(
             spec,
             PersonaResponder(
@@ -418,13 +419,17 @@ class TestRunner:
             else:
                 # forbid / require with nothing answered: the policy is the assertion.
                 state.policy_only = policy_result(
-                    spec or ClarificationSpec(), asked_first=asked_first, rounds=0
+                    spec or ClarificationSpec(),
+                    asked_first=asked_first,
+                    rounds=0,
+                    empty_first=empty_first,
                 )
         elif spec is not None or outcome.rounds:
             state.policy = policy_result(
                 spec or ClarificationSpec(max_rounds=max_rounds),
                 asked_first=asked_first,
                 rounds=len(outcome.rounds),
+                empty_first=empty_first,
             )
         return response, state
 
