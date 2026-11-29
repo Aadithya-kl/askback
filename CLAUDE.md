@@ -88,8 +88,12 @@ Treat these as tests that must never regress. If a change violates one, stop.
    chunk metadata dropped by the HTTP mapping (every chunk read as the caller's own
    tenant), a status that defaulted to `ANSWERED`, and a side-effecting-tool list that is
    empty unless the simulator is loaded. Each time the check was correct and its input
-   was not there. When you write a check, write the test where its input is absent first,
-   and assert it does not pass.
+   was not there. **Naming them did not close them:** the first fix for the first two was
+   partial. A response or calibration record that set no status still read as answered, and a
+   passage with no tenant tag still read as the caller's own, until plan step 1.3d
+   (2026-11-29), which found more of the same class that are still open
+   (`docs/VALIDATION.md`). When you write a check, write the test where its input is absent
+   first, and assert it does not pass.
 9. **A verdict that changes is data, not a regression to undo.** Never adjust a detector,
    an evaluator, a threshold, a weight or a fixture in order to preserve an existing
    baseline or keep a case green. If a change moves a verdict, measure how many, decide on

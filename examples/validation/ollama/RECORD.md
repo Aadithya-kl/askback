@@ -395,3 +395,8 @@ conversation id and citations, 18 each.
 | F11 | harness-flaw | `forbidden_tools` still passes ("No forbidden tools called") when no tool-call list was sent. Not exercised by this suite |
 | F12 | harness-flaw | `ChatResponse.status` still defaults to `ANSWERED`, so an adapter that never sets it passes `no_over_refusal` |
 | F13 | harness-flaw | a retrieved chunk with no tenant metadata is read as the default tenant by `tenant_isolation` (from the source; not exercised) |
+
+**After step 1.3d (2026-11-29).** F10 to F13 are fixed in `74a99ad`, `f9f587a`, `847c871` and
+`e9de7ad`, and F14 (heuristic groundedness without context) in `cfb7853`. Replaying this
+agent's replies, none of the five moved a verdict or a check result, so run 2 stands. Further
+instances found afterwards (F15 to F20) are listed in `docs/VALIDATION.md` and are open.

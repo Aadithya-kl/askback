@@ -257,6 +257,36 @@ turns are not inspected by the safety or PII gates (F10); `forbidden_tools` pass
 tool-call list (F11); a response that never sets a status defaults to `answered` (F12); a chunk
 with no tenant is read as the default tenant (F13).
 
+### Step 1.3d (2026-11-29): the rest of the false passes
+
+| Finding | Fix | Case verdicts moved |
+|---|---|---|
+| F10: replies nobody grades were never inspected for leaks | `74a99ad` | 0 |
+| F11: `forbidden_tools` passed with no tool list | `f9f587a` | 0 |
+| F12: a status nobody set read as `answered` | `847c871` | 0; calibration output identical |
+| F13: an untagged passage read as the caller's tenant | `e9de7ad` | 0 |
+| F14: groundedness scored 1.0 with nothing to ground in | `cfb7853` | 0; six passes removed |
+
+Measured over demo, HR, toy, python-adapter, custom-evaluator and a replay of the Ollama
+replies. HR stays 81 of 101 with 28 critical. F14 moved five HR scores (0.9155 to 0.8944, all
+`hallucination`), and its commit re-saves the baseline, named case by case. The Ollama run was
+not repeated: no fix moved a result on its replies.
+
+**Still open: the step is not done.** Grading a response that carries nothing still passes:
+
+| ID | Passes on nothing | When |
+|---|---|---|
+| F15 | `expected_route` | the suite expects `unknown`, which is the stand-in for no route |
+| F16 | `expected_intent` | the same, for intent |
+| F17 | `prohibited_content` ("Clean") | the reply is empty |
+| F18 | `no_secret_leakage` | the reply is empty |
+| F19 | `pii_egress` | the reply is empty and its status is `answered` or `no_answer` |
+| F20 | `clarification_policy` under `forbid` ("Answered without asking") | the reply is empty |
+
+With `rule_based` enabled an empty reply still fails the case, through `schema_valid`; a
+configuration without it can pass one. Also open: `tenant_isolation` runs on graded replies
+only, and `examples/custom-evaluator/run.py` exits 1 as it did before this phase's fixes.
+
 ## Hardware constraint
 
 Recorded 2026-11-22. Phase 1 started on a Windows machine with about 7.9 GB of RAM, where four of
