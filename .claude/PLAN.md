@@ -91,7 +91,7 @@ Phase 2 — a finding in sixty seconds
 - [ ] `2.5` The thirty-second cast in the README
 
 Phase 3 — where the users already are
-- [ ] `3.1` A stable programmatic API
+- [x] `3.1` A stable programmatic API — `4d0fb88`
 - [ ] `3.2` `pytest-askback`
 - [ ] `3.3` JUnit XML output
 - [ ] `3.4` SARIF output
