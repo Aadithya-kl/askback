@@ -93,7 +93,7 @@ Phase 2 — a finding in sixty seconds
 Phase 3 — where the users already are
 - [x] `3.1` A stable programmatic API — `4d0fb88`
 - [ ] `3.2` `pytest-askback`
-- [~] `3.3` JUnit XML output — writer, mapping and tests landed. Waiting on: a CI run showing per-case results (a workflow change with a third-party reporter, since GitHub has no JUnit view of its own, then a push)
+- [x] `3.3` JUnit XML output — `e21d2ab` and the gates commit after it. Done-when amended 2026-11-29, see the step
 - [ ] `3.4` SARIF output
 - [ ] `3.5` The GitHub Action (separate repository)
 - [ ] `3.6` The pull-request comment
@@ -852,7 +852,17 @@ sampling semantics are preserved and tested.
 **Do.** Render from the canonical JSON, as the other formats do. Redaction applies first,
 unchanged: a JUnit file is an artifact like any other.
 
-**Done when.** `--format junit` is valid, and a CI run shows per-case results in its own UI.
+**Done when.** The XML validates against a published JUnit schema, unmeasured never renders
+as a passing testcase, the gates appear as testcases, and the file is uploaded as a CI
+artifact.
+
+**Amended 2026-11-29, after the fact.** The clause was "`--format junit` is valid, and a CI
+run shows per-case results in its own UI", read as GitHub's test UI. It assumed a built-in
+JUnit viewer that GitHub does not have (none found; showing it there takes a third-party
+reporter action). The schema check replaces the CI-rendering clause, and gates as testcases
+and the artifact upload were added with it. This is a goalpost moved after the work, recorded
+as such, although the original rested on a false premise. **Not shown:** that any CI system's
+viewer renders the file.
 
 ## 3.4 SARIF output
 

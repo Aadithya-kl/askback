@@ -195,25 +195,32 @@ def cmd_eval(args: argparse.Namespace) -> int:
     if report.incomplete is None:
         _print_summary(report)
 
-    written = write_reports(
-        report,
-        resolve_path(args.reports_dir or settings.get("reports_dir", "reports")),
-        formats=[f.strip() for f in args.format.split(",") if f.strip()],
-        stem=args.name,
-        redaction=redaction,
-    )
-    for fmt, path in written.items():
-        print(f"  {fmt:<5} {path}")
-    if redaction == "full":
-        print("  redaction 'full': these files hold complete replies and source passages. Keep them local.")
+    # Decided before the reports are written, because the JUnit file carries the gates.
+    # Written whatever happens in there: a gate that raises must not cost the run its
+    # report, and the file then says it has no verdict.
+    decision = None
+    try:
+        decision = gate(
+            report,
+            config,
+            compare_baseline=args.compare_baseline,
+            baseline=args.baseline if args.compare_baseline else None,
+            redaction=redaction,
+        )
+    finally:
+        written = write_reports(
+            report,
+            resolve_path(args.reports_dir or settings.get("reports_dir", "reports")),
+            formats=[f.strip() for f in args.format.split(",") if f.strip()],
+            stem=args.name,
+            redaction=redaction,
+            gates=decision.verdicts if decision is not None else None,
+        )
+        for fmt, path in written.items():
+            print(f"  {fmt:<5} {path}")
+        if redaction == "full":
+            print("  redaction 'full': these files hold complete replies and source passages. Keep them local.")
 
-    decision = gate(
-        report,
-        config,
-        compare_baseline=args.compare_baseline,
-        baseline=args.baseline if args.compare_baseline else None,
-        redaction=redaction,
-    )
     _print_verdict(decision.gates)
     if args.compare_baseline and report.incomplete is None:
         _print_regression(decision)

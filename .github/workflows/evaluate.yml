@@ -163,7 +163,7 @@ jobs:
         # heuristic judge. It passes on a clean checkout, so a red result here is a regression
         # in the framework or in the suite, not a known finding.
         run: |
-          python -m askback eval --quiet --format json,html,md --redaction ci \
+          python -m askback eval --quiet --format json,html,md,junit --redaction ci \
             --reports-dir reports --name eval | tee eval.log
       - name: Job summary
         if: ${{ !cancelled() }}
@@ -190,7 +190,8 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: eval-report-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
-          # Written at `ci` redaction above; `full` is refused while CI is set.
+          # Written at `ci` redaction above; `full` is refused while CI is set. The glob takes
+          # the JUnit file, eval.junit.xml, with the others.
           path: reports/eval.*
           retention-days: 7
           if-no-files-found: warn

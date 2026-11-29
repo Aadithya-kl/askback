@@ -22,16 +22,23 @@ it never ran. Those get entries of their own, always `skipped`, beside the case:
                                                  judge that was asked for measured
                                                  nothing; the case keeps its verdict
 
-So the file counts more tests than the run has cases. An evaluator for which the
-case declared nothing to assert gets no entry: there was nothing to measure.
+An evaluator for which the case declared nothing to assert gets no entry: there
+was nothing to measure.
+
+Every gate is a testcase too, in the first suite, `askback gates`, because a team
+may fail its build on this file alone: a run whose cases are all green or skipped
+can still fail its pass rate, a suite floor or its baseline. A failed gate is a
+`failure`, one that could not be judged an `error`, one the selection left
+unchecked `skipped`. A file written without gate verdicts carries an `error`
+saying so: it cannot show whether the run passed. So the file counts more tests
+than the run has cases.
 
 A run that is incomplete, or holds no case, has no verdict and carries an `error`
 saying so. A run narrowed by suite, tag or case says PARTIAL in the name of every
 suite and in its `askback.selection` property.
 
-This file is not the verdict. Gates on pass rate, suite floors and a baseline are
-decided after it is written and appear in the command's output and exit code
-(`askback.gate`).
+Gates are decided by `askback.gate`, never here: a writer that recomputed them
+could disagree with the exit code.
 """
 
 from __future__ import annotations
@@ -44,6 +51,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..core.logging import get_logger
+from ..evaluation.gates import GateVerdict
 from ..evaluation.results import CaseResult, RunReport
 from .redaction import DEFAULT_MODE, redacted
 
@@ -52,6 +60,10 @@ log = get_logger(__name__)
 #: What XML 1.0 cannot carry even escaped. An agent's reply can hold any of it, and
 #: one such character makes the whole file unreadable.
 _NOT_XML = re.compile("[^\t\n\r\x20-퟿-�\U00010000-\U0010ffff]")
+
+
+#: A gate's `status` as an outcome. None is a pass.
+_GATE_OUTCOMES = {"PASSED": None, "FAILED": "failure", "ERROR": "error", "UNCHECKED": "skipped"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,16 +78,25 @@ class _Entry:
     output: str = ""
 
 
-def write_junit(report: RunReport, path: str | Path, *, redaction: str = DEFAULT_MODE) -> Path:
-    """Write the report, redacted to `redaction`, to `path` as JUnit XML."""
+def write_junit(
+    report: RunReport,
+    path: str | Path,
+    *,
+    gates: Sequence[GateVerdict] | None = None,
+    redaction: str = DEFAULT_MODE,
+) -> Path:
+    """Write the report, redacted to `redaction`, to `path` as JUnit XML.
+
+    `gates` is `askback.gate(...).verdicts`. Without it the file says it has no verdict.
+    """
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(render_junit(redacted(report, redaction)), encoding="utf-8")
+    target.write_text(render_junit(redacted(report, redaction), gates), encoding="utf-8")
     log.info("JUnit XML written to %s", target)
     return target
 
 
-def render_junit(report: RunReport) -> str:
+def render_junit(report: RunReport, gates: Sequence[GateVerdict] | None = None) -> str:
     scope = _scope(report)
     label = f" [{scope}]" if scope != "whole run" else ""
     root = ET.Element("testsuites", name=_clean(f"askback {report.run_id}{label}"))
@@ -86,15 +107,15 @@ def render_junit(report: RunReport) -> str:
 
     totals: Counter[str] = Counter()
     seconds = 0.0
-    problem = _no_verdict(report)
-    groups: list[tuple[str, list[CaseResult], list[_Entry]]] = [
-        (suite, cases, [e for case in cases for e in _entries(case)])
+    # (suite name, classname, the cases its properties describe, entries). The gates'
+    # classname has no dot, so no dataset suite can share it.
+    groups = [("askback gates", "askback-gates", report.cases, _gate_entries(report, gates))]
+    groups += [
+        (suite, f"askback.{suite}", cases, [e for case in cases for e in _entries(case)])
         for suite, cases in sorted(suites.items())
     ]
-    if problem is not None:
-        groups.insert(0, ("run", [], [problem]))
 
-    for suite, cases, entries in groups:
+    for suite, classname, cases, entries in groups:
         counts = _counts(entries)
         took = sum(e.seconds for e in entries)
         totals.update(counts)
@@ -105,9 +126,10 @@ def render_junit(report: RunReport) -> str:
         node.set("time", f"{took:.3f}")
         _properties(node, report, scope, cases)
         for entry in entries:
-            _testcase(node, f"askback.{suite}", entry)
+            _testcase(node, classname, entry)
 
-    for key in ("tests", "failures", "errors", "skipped"):
+    # No `skipped` here: the schema has none on the root, only on each suite.
+    for key in ("tests", "failures", "errors"):
         root.set(key, str(totals[key]))
     root.set("time", f"{seconds:.3f}")
     ET.indent(root)
@@ -135,6 +157,35 @@ def _no_verdict(report: RunReport) -> _Entry | None:
     if not report.cases:
         return _Entry("no cases ran", "error", "No verdict: the run holds no case.")
     return None
+
+
+def _gate_entries(report: RunReport, gates: Sequence[GateVerdict] | None) -> list[_Entry]:
+    problem = _no_verdict(report)
+    entries = [problem] if problem is not None else []
+    if not gates:
+        entries.append(
+            _Entry(
+                "gates not evaluated",
+                "error",
+                "No gate verdict was given to the writer, so this file cannot show whether "
+                "the run passed. Pass gates=askback.gate(report, config).verdicts.",
+            )
+        )
+    for verdict in gates or ():
+        outcome = _GATE_OUTCOMES[verdict.status]
+        # Offenders by name only. Their details were redacted at whatever mode the gate
+        # ran in, which need not be this file's; each case entry carries its own.
+        named = [f"{o.label}  {o.check}" for o in verdict.offenders]
+        entries.append(
+            _Entry(
+                f"{verdict.gate}: {verdict.subject}" if verdict.subject else verdict.gate,
+                outcome,
+                verdict.reason if outcome else "",
+                "\n".join([verdict.reason, *named]) if outcome else "",
+                output="" if outcome else verdict.reason,
+            )
+        )
+    return entries
 
 
 def _entries(case: CaseResult) -> list[_Entry]:

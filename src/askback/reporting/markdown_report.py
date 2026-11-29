@@ -5,8 +5,7 @@ pass rate, critical failures, what the judge cost - and names each failing
 critical check by case. It quotes no reply and no check detail in any mode, so
 it can be posted where the report itself would not be.
 
-Gate verdicts are not here: the gates are evaluated after the reports are
-written, and the command prints them.
+Gate verdicts are not here: the command prints them.
 """
 
 from __future__ import annotations

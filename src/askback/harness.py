@@ -51,9 +51,12 @@ from .datasets import filter_cases, load_cases
 from .evaluation import safety_eval
 from .evaluation.engine import EvaluationEngine
 from .evaluation.gates import (
+    BASELINE,
     EXIT_ERROR,
     EXIT_OK,
     EXIT_REGRESSION,
+    GateVerdict,
+    Offender,
     RunVerdict,
     evaluate_gates,
 )
@@ -102,6 +105,33 @@ class Decision:
     @property
     def passed(self) -> bool:
         return self.exit_code == EXIT_OK
+
+    @property
+    def verdicts(self) -> tuple[GateVerdict, ...]:
+        """Every gate `exit_code` was decided from, the baseline comparison included when
+        one was asked for. What a report writer takes."""
+        if self.regression is not None:
+            ok = self.regression.passed
+            comparison = GateVerdict(
+                gate=BASELINE,
+                passed=ok,
+                exit_code=EXIT_OK if ok else EXIT_REGRESSION,
+                reason=" ".join(self.regression.reasons),
+                offenders=tuple(
+                    Offender(d.case_id, d.suite, "newly failing", "")
+                    for d in self.regression.newly_failing
+                ),
+            )
+        elif self.regression_skipped is not None:
+            comparison = GateVerdict(
+                gate=BASELINE,
+                passed=False,
+                exit_code=EXIT_ERROR,
+                reason=f"the comparison asked for could not be made: {self.regression_skipped}",
+            )
+        else:
+            return self.gates.gates
+        return (*self.gates.gates, comparison)
 
     @property
     def partial(self) -> bool:

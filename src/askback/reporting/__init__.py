@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from ..core.logging import get_logger
+from ..evaluation.gates import GateVerdict
 from ..evaluation.results import RunReport
 from .html_report import render_html, write_html
 from .json_report import write_json
@@ -29,8 +30,12 @@ def write_reports(
     formats: Sequence[str] = ("json", "html"),
     stem: str | None = None,
     redaction: str = DEFAULT_MODE,
+    gates: Sequence[GateVerdict] | None = None,
 ) -> dict[str, Path]:
     """Write the requested formats, redacted to `redaction`, and return {format: path}.
+
+    `gates` is `askback.gate(...).verdicts`; only `junit` reads it, and without it that
+    file says it has no verdict.
 
     A format that is unavailable (openpyxl missing, say) is logged and skipped
     rather than failing the run: the JSON report is the one that must survive.
@@ -53,7 +58,7 @@ def write_reports(
             elif fmt == "junit":
                 # `.junit.xml`, so a CI glob for test results cannot pick up other XML.
                 written["junit"] = write_junit(
-                    view, base / f"{name}.junit.xml", redaction=redaction
+                    view, base / f"{name}.junit.xml", gates=gates, redaction=redaction
                 )
             elif fmt == "xlsx":
                 from .excel_report import write_excel

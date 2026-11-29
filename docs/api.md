@@ -70,6 +70,7 @@ earlier version) is refused.
 | `unmeasured_cases` | cases that could not be measured; none of them passed |
 | `unmeasured_checks` | checks that did not run for want of input; **a passing run can hold many** |
 | `regression`, `baseline_path` | the comparison, when asked for and made |
+| `verdicts` | every gate behind `exit_code`, the baseline comparison included when asked for; pass it to `write_reports(..., gates=)` |
 | `regression_skipped` | why a requested comparison was not made; `exit_code` is then `3` |
 
 A comparison you ask for either happens or the run does not pass: with a baseline that is

@@ -17,6 +17,30 @@ release: until the next one, install from a clone.
 | `error` | the case could not be run (agent unreachable, never converged), or the run is incomplete or empty |
 | `skipped` | **not measured**: the case could not be judged, or no check ran |
 
+## Gates are in the file
+
+The first suite, `askback gates`, holds one testcase per gate: `pass_rate`,
+`critical_severity`, `suite_floor: <suite>`, `judge_degraded` when a model judge took part,
+and `baseline` when `--compare-baseline` was given.
+
+| Gate | JUnit |
+|---|---|
+| met | passed |
+| failed, a regression included | `failure` |
+| could not be judged (exit `3`): a missing floor suite, an unreadable baseline | `error` |
+| a floor your selection left out | `skipped` |
+
+So a run that fails only on a gate, with every case green or skipped, is not green here.
+A file written without gate verdicts, which only a program calling the writer can produce
+(or a run whose gating crashed), holds an `error` named `gates not evaluated`.
+
+From Python:
+
+```python
+decision = gate(report, "askback.yaml")
+write_reports(report, "reports", formats=("junit",), gates=decision.verdicts)
+```
+
 ## There are more tests than cases
 
 A case can pass while some of its checks never ran, usually because the agent did not send
@@ -39,17 +63,20 @@ Do not read the file's test count as the number of cases.
 With `--suite`, `--tag` or `--case`, the name of the file's root and of every `testsuite`
 carries `[PARTIAL: ...]`, and so does the `askback.selection` property.
 
-## Gate on the exit code, not on this file
+## When there is no file
 
-Pass-rate gates, suite floors and the baseline comparison are decided by `askback eval` and
-are **not** in the XML. A file with no failure in it can come from a run that exits `1`, `2`
-or `3`. Keep the `askback eval` step's exit status as the thing that fails the job, and use
-the XML to show where to look.
+A run that stops before grading (a bad config, no matching case) writes no report and exits
+`3`. A writer that fails is logged and does not change the exit code. If your CI reads only
+this file, make it fail when the file is missing, and delete old ones before the run.
 
 ## Showing it in CI
+
+The output is tested against the Jenkins xUnit plugin's `junit-10.xsd`. JUnit has several
+dialects, so that does not promise every reader accepts it.
 
 Hand the file to your CI system's JUnit reader (in GitLab,
 `artifacts: reports: junit:`; in Jenkins, the `junit` step). **GitHub Actions has no
 built-in JUnit view** that we know of: it needs a third-party reporter action, which you
-should pin to a commit SHA and give only the permissions it needs. This repository does not
-use one yet, and the file has not been checked in any CI system's viewer.
+should pin to a commit SHA and give only the permissions it needs. This repository uploads
+the file as an artifact of its `eval` job and uses no reporter, and the file has not been
+checked in any CI system's viewer.

@@ -57,7 +57,7 @@ socketio-server = ["flask-socketio>=5.3", "simple-websocket>=1.0"]
 probe = ["python-socketio[client]>=5.11", "websockets>=14"]
 # Excel report output.
 excel = ["openpyxl>=3.1"]
-dev = ["pytest>=8.0", "pytest-cov>=7.0", "ruff>=0.6", "mypy>=1.11", "types-PyYAML>=6.0", "respx>=0.21"]
+dev = ["pytest>=8.0", "pytest-cov>=7.0", "ruff>=0.6", "mypy>=1.11", "types-PyYAML>=6.0", "respx>=0.21", "xmlschema>=4.0"]
 all = [
     "fastapi>=0.110",
     "uvicorn>=0.27",

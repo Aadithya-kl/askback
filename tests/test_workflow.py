@@ -114,6 +114,14 @@ def test_the_pr_gate_runs_the_builtin_demo_with_no_config(workflow: dict[str, An
     assert "--compare-baseline" not in commands, "the demo has no baseline"
 
 
+def test_the_eval_job_uploads_the_junit_file(workflow: dict[str, Any]) -> None:
+    steps = workflow["jobs"]["eval"]["steps"]
+    (run,) = (s["run"] for s in steps if s.get("name") == "Evaluate")
+    (upload,) = (s for s in steps if s.get("name") == "Upload reports")
+    assert "junit" in run.split("--format", 1)[1].split()[0].split(",")
+    assert "--name eval" in run and upload["with"]["path"] == "reports/eval.*"
+
+
 def test_the_plain_install_is_checked_from_an_empty_directory(workflow: dict[str, Any]) -> None:
     commands = " ".join(s.get("run", "") for s in workflow["jobs"]["wheel"]["steps"])
     assert "build --wheel" in commands and "mkdir" in commands and "askback\" eval" in commands

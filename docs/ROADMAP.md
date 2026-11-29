@@ -182,7 +182,7 @@ could not be measured, without opening an editor.
 - **A stable programmatic API.** `askback.__all__` currently exports four names and no way to
   run an evaluation. Export one: a function that takes a config and a suite and returns a
   `RunReport`. People wrap tools they can import.
-- **SARIF and JUnit XML output.** JUnit so every CI system shows per-case results natively.
+- **SARIF and JUnit XML output.** JUnit so CI systems that read it can show per-case results.
   SARIF so findings land in GitHub's code-scanning UI, annotated on the pull request. SARIF
   in particular is a disproportionate amount of polish for a day of work.
 - **A PR comment**: pass rate, new failures against baseline, and the named checks behind each

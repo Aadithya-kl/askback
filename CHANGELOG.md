@@ -57,7 +57,9 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 - **JUnit XML output**, `eval --format junit` (`docs/junit.md`). Unmeasured cases and checks,
   and results from a degraded judge, are `skipped` entries, never passes; a filtered run is
-  named PARTIAL. Gate verdicts are not in the file: use the exit code.
+  named PARTIAL. Every gate is a testcase, the baseline comparison included, so a run that
+  fails only on a gate is not green. Checked against the Jenkins `junit-10.xsd`.
+  `Decision.verdicts` and `write_reports(gates=)` do the same from Python.
 
 - **A programmatic API: `askback.evaluate` and `askback.gate`** (`docs/api.md`). `evaluate`
   returns a `RunReport`; `gate` returns a `Decision` with the exit code `askback eval` would

@@ -31,6 +31,7 @@ CRITICAL_SEVERITY = "critical_severity"
 SUITE_FLOOR = "suite_floor"
 JUDGE_DEGRADED = "judge_degraded"
 JUDGE_BUDGET = "judge_budget"
+BASELINE = "baseline"
 
 
 @dataclass(frozen=True, slots=True)
