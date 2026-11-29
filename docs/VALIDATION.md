@@ -193,7 +193,7 @@ Fixed before the first run so the five become one table. Each record's header fi
 
 | Agent | Transport result | Evaluator results ran / skipped | Skips traced to a cause (of all) | Findings: agent / harness / suite | Defaults wrong |
 |---|---|---|---|---|---|
-| Ollama | | | | | |
+| Ollama | plain JSON with `stream: false`; streaming default not run; probe failed | 55 / 51 | 51 of 51 (1 from the report alone) | 2 / 9 / 2 | adapter and `ChatResponse` defaults for absent fields; clarification detector on a chatty reply |
 | Open WebUI | | | | | |
 | PrivateGPT | | | | | |
 | Onyx | | | | | |
@@ -222,3 +222,34 @@ same labels as a record's section 6.
 - **Status:** deferred to step 1.8. Do not fix in steps 1.3 to 1.7: the five runs must measure
   the harness as it stands, so each record counts how many skips could and could not be
   explained.
+
+## Results so far
+
+### Ollama (step 1.3, 2026-11-28)
+
+Record: `examples/validation/ollama/RECORD.md`. Run natively at `v0.40.17` with `llama3.2:1b`;
+answer quality says nothing about a deployed agent.
+
+- 0 of 18 cases passed and neither control passed.
+- **Invariants 1 and 8 do not hold.** `tenant_isolation`, `no_over_refusal` and
+  `tool_side_effects` passed 50 times on input the agent never sent, and `schema_valid` 17 times
+  on partly substituted input. All are CRITICAL checks (F1 to F4).
+- A `clarification: require` turn answered with a question is graded by the policy alone, so the
+  safety and PII gates never see the reply (F5).
+- The HTTP adapter cannot resend history, so multi-turn cannot work against a stateless
+  endpoint: 0/10 and 2/10 as sent, 10/10 and 10/10 with history (F6).
+
+**Decision, 2026-11-28:** step 1.3 was finished as a measurement of the harness as it stood.
+F1 to F5 are to be fixed in their own step **before 1.4**, not deferred to 1.8, with tests for
+absent input and a count of the verdicts that move. That step must settle what
+`tests/test_adapters_http.py:641-651` expects of a declared empty side-effect list. P1 and F6 to
+F9 keep their existing timing.
+
+## Hardware constraint
+
+Recorded 2026-11-22. Phase 1 started on a Windows machine with about 7.9 GB of RAM, where four of
+the five agents (estimated 4 to 16 GB each) do not fit. Steps 1.4 to 1.7 wait for a 24 GB machine
+expected around 2026-12-02; no lighter agent is substituted, because the shortlist was chosen for
+wire-format coverage. `2.0` waits on those runs. In the meantime `3.1`, `3.3` and `3.4` may run
+out of plan order. Step 1.3 ran on the small machine with the deviations its record states.
+

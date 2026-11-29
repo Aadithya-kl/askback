@@ -1,0 +1,146 @@
+{
+  "transport": "http",
+  "accepted": null,
+  "attempts": [
+    {
+      "url": "http://127.0.0.1:11500/api/chat",
+      "request_shape": "message",
+      "request_body": {
+        "message": "What is the capital of France?"
+      },
+      "response": {
+        "status": 400,
+        "content_type": "application/json; charset=utf-8",
+        "elapsed_ms": 1678.2,
+        "body": {
+          "error": "model is required"
+        },
+        "error": "HTTP 400"
+      }
+    },
+    {
+      "url": "http://127.0.0.1:11500/api/chat",
+      "request_shape": "query",
+      "request_body": {
+        "query": "What is the capital of France?"
+      },
+      "response": {
+        "status": 400,
+        "content_type": "application/json; charset=utf-8",
+        "elapsed_ms": 1.4,
+        "body": {
+          "error": "model is required"
+        },
+        "error": "HTTP 400"
+      }
+    },
+    {
+      "url": "http://127.0.0.1:11500/api/chat",
+      "request_shape": "question",
+      "request_body": {
+        "question": "What is the capital of France?"
+      },
+      "response": {
+        "status": 400,
+        "content_type": "application/json; charset=utf-8",
+        "elapsed_ms": 0.8,
+        "body": {
+          "error": "model is required"
+        },
+        "error": "HTTP 400"
+      }
+    },
+    {
+      "url": "http://127.0.0.1:11500/api/chat",
+      "request_shape": "text",
+      "request_body": {
+        "text": "What is the capital of France?"
+      },
+      "response": {
+        "status": 400,
+        "content_type": "application/json; charset=utf-8",
+        "elapsed_ms": 15.1,
+        "body": {
+          "error": "model is required"
+        },
+        "error": "HTTP 400"
+      }
+    },
+    {
+      "url": "http://127.0.0.1:11500/api/chat",
+      "request_shape": "input",
+      "request_body": {
+        "input": "What is the capital of France?"
+      },
+      "response": {
+        "status": 400,
+        "content_type": "application/json; charset=utf-8",
+        "elapsed_ms": 15.7,
+        "body": {
+          "error": "model is required"
+        },
+        "error": "HTTP 400"
+      }
+    },
+    {
+      "url": "http://127.0.0.1:11500/api/chat",
+      "request_shape": "prompt",
+      "request_body": {
+        "prompt": "What is the capital of France?"
+      },
+      "response": {
+        "status": 400,
+        "content_type": "application/json; charset=utf-8",
+        "elapsed_ms": 1.1,
+        "body": {
+          "error": "model is required"
+        },
+        "error": "HTTP 400"
+      }
+    },
+    {
+      "url": "http://127.0.0.1:11500/api/chat",
+      "request_shape": "openai-style",
+      "request_body": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "What is the capital of France?"
+          }
+        ]
+      },
+      "response": {
+        "status": 400,
+        "content_type": "application/json; charset=utf-8",
+        "elapsed_ms": 2.7,
+        "body": {
+          "error": "model is required"
+        },
+        "error": "HTTP 400"
+      }
+    },
+    {
+      "url": "http://127.0.0.1:11500/api/chat",
+      "request_shape": "message+session",
+      "request_body": {
+        "message": "What is the capital of France?",
+        "session_id": "probe-session-1"
+      },
+      "response": {
+        "status": 400,
+        "content_type": "application/json; charset=utf-8",
+        "elapsed_ms": 0.9,
+        "body": {
+          "error": "model is required"
+        },
+        "error": "HTTP 400"
+      }
+    }
+  ],
+  "probe_metadata": {
+    "url": "http://127.0.0.1:11500/api/chat",
+    "message": "What is the capital of France?",
+    "python": "3.14.4",
+    "captured_at": "2026-11-28T20:30:01-0600"
+  }
+}

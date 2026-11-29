@@ -1,0 +1,32 @@
+# Validation config for Ollama (native v0.40.17, llama3.2:1b). See RECORD.md.
+# Run from the repository root:
+#   askback --config examples/validation/ollama/config.yaml eval --redaction ci
+agent:
+  adapter: http
+  url: ${AGENT_URL:http://127.0.0.1:11500/api/chat}
+  # Hand-written: the probe's eight shapes all failed with "model is required" (finding F1).
+  # Only the latest user message is sent: the template cannot carry history (finding F2).
+  request_template:
+    model: llama3.2:1b
+    stream: false
+    messages:
+      - {role: user, content: "{message}"}
+  # Only what the raw response carries. Every other path is left at its default, which does not
+  # exist in Ollama's reply, so the field stays empty / status UNKNOWN.
+  response_mapping:
+    text: message.content
+  timeout_s: 120
+  principal_headers:
+    default: {}
+    test_user: {}
+  # True by construction: the request sends no `tools`, so the model cannot call any.
+  side_effecting_tools: []
+
+evaluation:
+  dataset_dir: examples/validation/ollama/suites
+  reports_dir: examples/validation/ollama/report
+  redaction: ci
+  # Ollama samples at its default temperature, so one draw is not a measurement.
+  default_samples: 3
+  # One model on a 4 GB GPU, served one request at a time.
+  parallel_workers: 1

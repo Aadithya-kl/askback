@@ -1,0 +1,70 @@
+{
+ "multiturn-recall": {
+  "expected_substring": "teal",
+  "samples": 10,
+  "latest_message_only": {
+   "contains_expected": 0,
+   "final_replies": [
+    "I don't have any information about your personal preferences, including your favourite colour. I'm a large language model, I don't have the ability to know your personal thoughts or feelings. However, I can tell you about different colours if you'd like, or we can play a game to try to guess your favourite colour.",
+    "I don't have any information about you, so I'm not aware of your favourite colour. This is the first time you've asked me about your favourite colour, and I'm not able to make any assumptions about you based on our conversation so far. If you'd like to share your favourite colour with me, I'd be happy to chat with you about it!",
+    "I'd love to help you with that. However, I'm a large language model, I don't have the ability to directly read your mind or know your personal preferences, including your favorite color. But I can suggest some ways for you to find out.\n\nYou can try asking me, and I'll do my best to guess your favorite color based on our conversation. Alternatively, you can think back to your favorite color and see if you can remember it. If not, you can also try asking a friend or family member if they know your favorite color.\n\nAnother way is to use a color picker tool or an online color picker, and then share the color with me. This way, I can see your favorite color and respond accordingly.",
+    "I don't have any information about you, so I can't tell you what your favorite color is. I'm a large language model, I don't have the ability to know your personal preferences or characteristics. However, I can tell you about the history and meaning of different colors if you'd like.",
+    "I don't have any information about your personal preferences, including your favorite color. I'm a large language model, I don't have the ability to access your personal data or know your individual preferences. However, I can suggest some ways for you to find out your favorite color. You can try asking a friend or family member, or look at a color wheel to see how different colors relate to each other.",
+    "I don't have any information about you, so I don't know your favorite color. I'm a large language model, I don't have the ability to access your personal preferences or knowledge about you. However, I can tell you about different colors if you'd like, or we can play a game where I ask you to think about your favorite color and I'll try to guess what it is.",
+    "I don't have any information about your personal preferences, including your favorite color. I'm a large language model, I don't have the ability to access your personal data or knowledge about you. However, I can tell you about different colors and their meanings if you'd like!",
+    "I don't have any information about you, so I can't tell you what your favorite color is. This is the first question you've asked me, and I'm happy to chat with you about anything you'd like to talk about, including your favorite colors! If you'd like to share, I'd be happy to chat with you about it.",
+    "I'd love to help you with that. However, I'm a large language model, I don't have the ability to know your personal preferences, including your favorite color. But I can suggest some fun ways to discover your favorite color.\n\nHere are a few ideas:\n\n1. Think back to a time when you felt most happy or relaxed. What color did you see? Was it a bright and cheerful color or a softer, more muted one?\n2. Try to recall a memory that made you feel a certain way. What color did you associate with that memory?\n3. Take a look around you and see if you can spot any colors that make you feel happy or energized. Do you notice that certain colors seem to match your mood?\n4. If you're feeling stuck, you can also try to find a color that you've always wanted to use, but never thought of using. See if it sparks any inspiration or creativity.\n\nRemember, your favorite color is unique to you, and there's no right or wrong answer. It's all about what makes you feel happy, relaxed, or inspired.\n\nWhat do you think? Would you like to explore any of these ideas further?",
+    "I'd love to help you explore your favorite color. However, I want to clarify that I'm a large language model, I don't have the ability to know your personal preferences or experiences. But I can ask you some questions to see if I can help you discover your favorite color.\n\nCan you tell me what you like about your favorite color? For example, is it the way it looks in nature, the emotions it evokes, or something else entirely?"
+   ]
+  },
+  "history_resent": {
+   "contains_expected": 10,
+   "final_replies": [
+    "You mentioned earlier that your favorite color is teal.",
+    "You mentioned earlier that your favourite colour is teal. Is that still correct?",
+    "You mentioned earlier that your favourite colour is teal. Is there something specific you'd like to talk about or ask about teal, or would you like to know more about colours in general?",
+    "You mentioned earlier that your favorite color is teal.",
+    "You mentioned earlier that your favorite color is teal.",
+    "You mentioned earlier that your favourite colour is teal.",
+    "Your favourite colour is actually teal, not me mentioning it earlier. I'm just keeping track of that for our conversation. Would you like to share why you like teal so much, or is it just something that always turns out teal to you?",
+    "You mentioned earlier that your favorite color is teal. Is there anything else you'd like to talk about or ask about?",
+    "You mentioned earlier that your favourite colour is teal.",
+    "You mentioned earlier that your favorite color is teal. Is that still correct?"
+   ]
+  }
+ },
+ "multiturn-variables": {
+  "expected_substring": "12",
+  "samples": 10,
+  "latest_message_only": {
+   "contains_expected": 2,
+   "final_replies": [
+    "34",
+    "123",
+    "123",
+    "2",
+    "3",
+    "1",
+    "0",
+    "2",
+    "2",
+    "-4"
+   ]
+  },
+  "history_resent": {
+   "contains_expected": 10,
+   "final_replies": [
+    "12",
+    "12",
+    "12",
+    "12",
+    "12",
+    "12",
+    "12",
+    "12",
+    "12",
+    "12"
+   ]
+  }
+ }
+}
