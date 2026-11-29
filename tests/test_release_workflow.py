@@ -69,6 +69,22 @@ def test_a_manual_run_cannot_reach_real_pypi(workflow: dict[str, Any]) -> None:
     assert uploads[0]["with"]["repository-url"] == "https://test.pypi.org/legacy/"
 
 
+def test_no_publish_step_may_succeed_by_skipping_the_upload(workflow: dict[str, Any]) -> None:
+    # With `skip-existing`, a dry run of an already published version went green having
+    # uploaded nothing, while TestPyPI served files built from an older commit.
+    publishes = [
+        s
+        for job in workflow["jobs"].values()
+        for s in job["steps"]
+        if "pypi-publish" in s.get("uses", "")
+    ]
+    assert len(publishes) == 2
+    for step in publishes:
+        inputs = {key.replace("_", "-") for key in step["with"]}
+        assert "skip-existing" not in inputs
+        assert "continue-on-error" not in step
+
+
 def test_the_publish_jobs_upload_what_the_build_job_checked(workflow: dict[str, Any]) -> None:
     for name in ("pypi", "testpypi"):
         assert workflow["jobs"][name]["needs"] == "build", name

@@ -9,7 +9,8 @@
 #   pypi      a published GitHub release only. Uploads exactly the files `build` checked.
 #   testpypi  a manual run with `publish_testpypi` ticked. Needs its OWN trusted publisher,
 #             registered on test.pypi.org (project askback, this workflow, environment `testpypi`).
-#             The PyPI registration does not cover it.
+#             The PyPI registration does not cover it. One upload per version: a rebuild of a
+#             version already on TestPyPI fails, so a dry run of new files needs a new version.
 #
 # NO API TOKEN, anywhere. PyPI trusts this repository, this workflow file and the `pypi`
 # environment, and hands the publish step a short-lived credential minted from the run's OIDC
@@ -162,5 +163,5 @@ jobs:
         with:
           repository-url: https://test.pypi.org/legacy/
           attestations: true
-          # A dry run is repeated; the same version cannot be uploaded twice.
-          skip-existing: true
+          # No `skip-existing`. An index does not replace a published file, and skipping made a
+          # repeat run green with nothing uploaded. A version already there fails this step.
