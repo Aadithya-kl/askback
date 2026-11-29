@@ -27,7 +27,12 @@ class Document:
 
     @property
     def tenant(self) -> str:
-        return str(self.metadata.get("tenant", "default"))
+        """Whose document this is; "" when it does not say.
+
+        `default` has to be written to mean "shared". A document with no tag is visible to
+        nobody: reading it as shared would publish whatever someone forgot to label.
+        """
+        return str(self.metadata.get("tenant") or "")
 
 
 class Retriever(ABC):

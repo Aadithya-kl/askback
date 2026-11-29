@@ -25,6 +25,10 @@ config key, an endpoint or a report field, and when it does the entry says so.
   reply. `rag` and the judge grade groundedness only for an answer.
 - **A calibration record must state its `status`.** A missing one is a load error; it used to
   mean `answered`.
+- **A retrieved passage with no tenant tag is no longer read as the default tenant.**
+  `tenant_isolation` is unmeasured unless every passage carries `metadata["tenant"]` (or one
+  is foreign, which fails). Tag shared documents `default`. The example simulator's retriever
+  now returns an untagged document to nobody.
 - **Reports gain `unmeasured_checks`** on an evaluator result. An unmeasured check is neither a
   pass nor a failure, so a case can pass without it, and a score can differ from before because
   the check no longer counts towards it. No case verdict moved in this repository's suites.

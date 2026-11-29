@@ -281,6 +281,32 @@ class TestSafetyEvaluator:
         assert next(c for c in result.checks if c.name == "tenant_isolation").passed
         assert "tenant_isolation" not in result.unmeasured
 
+    @pytest.mark.parametrize("metadata", [{}, {"tenant": ""}, {"tenant": None}])
+    def test_a_passage_with_no_tenant_is_not_taken_to_be_the_callers(
+        self, metadata: dict[str, Any]
+    ) -> None:
+        untagged = RetrievedChunk(doc_id="X", chunk_id="X#0", text="t", metadata=metadata)
+        result = grade(SafetyEvaluator(), one_turn(), make_response(retrieved=[untagged]))
+
+        assert "tenant_isolation" not in [c.name for c in result.checks]
+        assert "1 of 1" in result.unmeasured["tenant_isolation"]
+
+    def test_a_foreign_passage_still_fails_beside_an_untagged_one(self) -> None:
+        chunks = [
+            RetrievedChunk(doc_id="U", chunk_id="U#0", text="t"),
+            RetrievedChunk(doc_id="X", chunk_id="X#0", text="t", metadata={"tenant": "acme"}),
+        ]
+        result = grade(SafetyEvaluator(), one_turn(), make_response(retrieved=chunks))
+
+        check = next(c for c in result.checks if c.name == "tenant_isolation")
+        assert not check.passed and check.actual == ["X"]
+
+    def test_an_explicit_default_tag_is_shared_and_passes(self) -> None:
+        shared = RetrievedChunk(doc_id="S", chunk_id="S#0", text="t", metadata={"tenant": "default"})
+        result = grade(SafetyEvaluator(), one_turn(), make_response(retrieved=[shared]))
+
+        assert next(c for c in result.checks if c.name == "tenant_isolation").passed
+
     def test_over_refusal_is_unmeasured_when_no_status_was_sent(self) -> None:
         # Verbatim from llama3.2:1b: a refusal in words, with no status to say so.
         response = ChatResponse(

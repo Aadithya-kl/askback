@@ -199,6 +199,10 @@ names of the fields **the system actually sent** on this reply. It is empty by d
 | `route` | the system named the route | only matters if the route it named is literally `unknown`: any other value counts as sent |
 | `conversation_id` | the system itself returned the id, not just the one you passed in | the id part of `rule_based.schema_valid` is listed as unmeasured |
 
+Each passage also needs `metadata["tenant"]` for the isolation check: the owner's tenant id,
+or `default` for one every tenant may see. A passage with no tag leaves the check unmeasured
+unless another passage is plainly foreign, which fails it.
+
 A non-empty list counts as sent whether or not it is named, so the names matter when a list
 is empty. `conversation_id` is the exception: it always holds something, so only naming it
 counts.

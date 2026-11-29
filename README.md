@@ -48,8 +48,7 @@ write a short Python adapter. Then match what you have to what it checks:
 The framework grades only what it receives. A check whose input is missing is skipped or
 listed as unmeasured, or fails where the case asserts that input; it is not meant to pass. A
 green run that quietly skipped half its checks would be worse than a red one, so read the
-unmeasured ones. One known gap: a retrieved chunk with no tenant tag is read as the default
-tenant.
+unmeasured ones.
 
 | Evaluator | Needs from each reply | Skips when |
 |---|---|---|

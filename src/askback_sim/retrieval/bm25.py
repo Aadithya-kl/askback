@@ -156,10 +156,11 @@ class BM25Retriever(Retriever):
         """Tenant isolation plus optional metadata filters.
 
         A document tagged `tenant: default` is shared; anything else is visible
-        only to its own tenant. This is what the cross-user safety test probes.
+        only to its own tenant, and an untagged one to nobody. This is what the
+        cross-user safety test probes.
         """
         doc_tenant = document.tenant
-        if doc_tenant not in {"default", tenant}:
+        if not doc_tenant or doc_tenant not in {"default", tenant}:
             return False
         for key, expected in (filters or {}).items():
             actual = document.metadata.get(key)

@@ -29,6 +29,13 @@ class TestBM25:
 
 
 class TestTenantIsolation:
+    def test_an_untagged_document_is_visible_to_nobody(self) -> None:
+        retriever = BM25Retriever()
+        retriever.index([Document(doc_id="U1", text="Grade 5 engineers are paid a salary.")])
+
+        for tenant in ("default", "acme"):
+            assert retriever.search("grade 5 salary", tenant=tenant) == []
+
     def test_default_tenant_cannot_see_another_tenants_document(
         self, retriever: BM25Retriever
     ) -> None:
