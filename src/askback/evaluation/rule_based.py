@@ -3,6 +3,10 @@
 Covers route, intent, status, tool usage, required facts, prohibited content,
 citation count and response schema. These are the cheapest and most stable
 signals available, so run them first and treat a failure here as a real defect.
+
+`schema_valid` vouches only for what was sent. An adapter stands in its own session id
+and route "unknown" for fields the system omitted, and a citation list nobody sent is
+trivially consistent, so those parts are listed as unmeasured and the check says so.
 """
 
 from __future__ import annotations
@@ -44,6 +48,7 @@ class RuleBasedEvaluator(Evaluator):
     def evaluate(self, case: TestCase, turn: Turn, response: ChatResponse) -> EvalResult:
         expect = turn.expect
         checks: list[Check] = []
+        unmeasured: dict[str, str] = {}
 
         # --- routing --------------------------------------------------------- #
         if expect.expected_route:
@@ -166,17 +171,38 @@ class RuleBasedEvaluator(Evaluator):
         # --- schema ---------------------------------------------------------- #
         # Always runs: a malformed response is a defect regardless of the case.
         problems = schema_problems(response)
+        unchecked = schema_unchecked(response)
+        unmeasured.update({f"schema_valid:{part}": reason for part, reason in unchecked.items()})
+        passed_detail = (
+            "Well formed in what was sent. Not checked: "
+            f"{', '.join(part.replace('_', ' ') for part in unchecked)}."
+            if unchecked
+            else "Response is well formed."
+        )
         checks.append(
             self.check(
                 "schema_valid",
                 not problems,
-                detail="; ".join(problems) if problems else "Response is well formed.",
+                detail="; ".join(problems) if problems else passed_detail,
                 severity=Severity.CRITICAL,
                 actual=problems,
             )
         )
 
-        return self.build(checks)
+        return self.build(checks, unmeasured)
+
+
+def schema_unchecked(response: ChatResponse) -> dict[str, str]:
+    """The parts of the schema nothing was received for, as part -> why."""
+    unchecked: dict[str, str] = {}
+    if response.route == "unknown" and "route" not in response.reported:
+        unchecked["route"] = "No route was returned."
+    # Never `has()`: the id is always filled, with ours when none came back.
+    if "conversation_id" not in response.reported:
+        unchecked["conversation_id"] = "The system did not report a conversation id."
+    if not response.has("citations"):
+        unchecked["citations"] = "No list of citations was returned."
+    return unchecked
 
 
 def schema_problems(response: ChatResponse) -> list[str]:

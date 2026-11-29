@@ -35,6 +35,10 @@ def adapter_name(settings: AppConfig) -> str:
     return str(_agent_section(settings).get("adapter", DEFAULT_ADAPTER))
 
 
+#: What the example simulator behind the in-process adapter always fills.
+SIMULATOR_REPORTS = frozenset({"retrieved", "tool_calls", "citations", "route", "conversation_id"})
+
+
 def build_adapter(
     settings: AppConfig, *, engine: InProcessEngine | None = None
 ) -> AgentAdapter:
@@ -63,11 +67,9 @@ def build_adapter(
                 "was passed to build_adapter(engine=...). The example simulator provides one "
                 "from a source checkout: see examples/hr."
             )
-        # The engine a config can name is the example simulator, which runs its own
-        # retrieval and tools: an empty list from it means there was nothing.
-        return InProcessAdapter(
-            engine, _principals(agent), reports=frozenset({"retrieved", "tool_calls"})
-        )
+        # The engine a config can name is the example simulator, which fills every one of
+        # these itself: an empty list from it means there was nothing.
+        return InProcessAdapter(engine, _principals(agent), reports=SIMULATOR_REPORTS)
 
     if name == "http":
         try:

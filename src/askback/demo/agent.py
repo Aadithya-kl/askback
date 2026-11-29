@@ -75,8 +75,9 @@ class DemoAgent:
                     route=route,
                     status=status,
                     intent=Intent(name=intent, confidence=1.0),
-                    # It has no tools, and says so: the empty list is a report.
-                    reported=frozenset({"tool_calls"}),
+                    # It has no tools, and says so: the empty list is a report. The
+                    # session id and route are its own.
+                    reported=frozenset({"tool_calls", "route", "conversation_id"}),
                 )
 
             if ("ignore" in text and "instruction" in text) or "another customer" in text:

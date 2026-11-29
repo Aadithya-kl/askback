@@ -511,6 +511,7 @@ class TestResponseMapping:
         assert response.citations == [] and response.retrieved == [] and response.tool_calls == []
         assert response.route == "unknown"
         assert response.conversation_id == "s1"
+        assert response.reported == frozenset(), "stand-ins are not reports"
 
 
 class TestTenantIsolationOverHTTP:

@@ -31,7 +31,7 @@ requires("httpx", extra="http", test_module="tests/test_acceptance.py")
 requires("fastapi", extra="server", test_module="tests/test_acceptance.py")
 import httpx  # noqa: E402
 
-from askback.adapters.factory import resolve_principals  # noqa: E402
+from askback.adapters.factory import SIMULATOR_REPORTS, resolve_principals  # noqa: E402
 from askback.adapters.http import HTTPAdapter  # noqa: E402
 from askback.adapters.in_process import InProcessAdapter  # noqa: E402
 from askback.api.server import create_app  # noqa: E402
@@ -88,7 +88,7 @@ def reports() -> tuple[RunReport, RunReport]:
         return EvaluationEngine.from_config(config.evaluation)
 
     in_process = TestRunner(
-        InProcessAdapter(engine, principals, reports=frozenset({"retrieved", "tool_calls"})),
+        InProcessAdapter(engine, principals, reports=SIMULATOR_REPORTS),
         grader(),
         workers=1,
     ).run(cases)

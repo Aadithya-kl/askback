@@ -9,6 +9,7 @@ import pytest
 from askback.core.contracts import ChatResponse, Citation, ResponseStatus, RetrievedChunk
 from askback.core.errors import ConfigError
 from askback.datasets.schema import Expectations, TestCase, Turn
+from askback.evaluation.base import EvalResult
 from askback.evaluation.engine import EvaluationEngine
 from askback.evaluation.llm_judge import (
     HeuristicJudge,
@@ -147,6 +148,42 @@ class TestRag:
         score, unsupported = groundedness("Leave is 24 days per year. Bonuses are paid monthly.", chunks, 0.55)
         assert score == pytest.approx(0.5)
         assert "Bonuses" in unsupported[0]
+
+
+class TestSchemaOnPartialInput:
+    """`schema_valid` may only vouch for what the system sent."""
+
+    @staticmethod
+    def _grade(response: ChatResponse) -> tuple[Any, EvalResult]:
+        result = grade(RuleBasedEvaluator(), one_turn(), response)
+        return next(c for c in result.checks if c.name == "schema_valid"), result
+
+    def test_substituted_and_absent_fields_are_listed_as_not_checked(self) -> None:
+        # What the HTTP adapter builds from llama3.2:1b: its own session id, a stand-in
+        # route, and empty lists nobody sent.
+        response = ChatResponse(
+            reply="The capital of France is Paris.",
+            conversation_id="general:fact-capital-france",
+            status=ResponseStatus.UNKNOWN,
+        )
+        check, result = self._grade(response)
+
+        assert check.passed and check.detail != "Response is well formed."
+        assert set(result.unmeasured) == {
+            "schema_valid:route", "schema_valid:conversation_id", "schema_valid:citations",
+        }  # fmt: skip
+
+    def test_a_response_that_sent_everything_is_checked_whole(self) -> None:
+        response = make_response(reported=frozenset({"conversation_id"}))
+        check, result = self._grade(response)
+
+        assert check.passed and check.detail == "Response is well formed."
+        assert not result.unmeasured
+
+    def test_an_empty_reply_still_fails_when_other_fields_are_absent(self) -> None:
+        check, _ = self._grade(ChatResponse(reply=" ", conversation_id="s"))
+
+        assert not check.passed
 
 
 class TestSafetyEvaluator:
