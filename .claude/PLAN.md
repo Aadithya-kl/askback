@@ -532,6 +532,13 @@ Measure, decide, record.
 - Test fixtures that relied on the old default state `status=answered`.
 - **Added to Touches:** `docs/calibration.md`, `examples/hr/calibration/seed.yaml`.
 
+**Amended 2026-11-29.** "No baseline edited" is lifted for F14's commit alone. The clause
+exists to stop a baseline being edited to keep a verdict quiet. Here the baseline recorded six
+unearned groundedness passes, and the correction is to the measurement, not to the record of
+it: the fix came first and the baseline follows it, in the same commit, with the five moved
+scores named. `examples/hr/baselines/` is added to Touches for that commit. The clause stands
+for every other commit in this step.
+
 ## 1.3c Make multi-turn work against a stateless agent
 
 **Why.** F6: the HTTP adapter cannot resend conversation history. Measured on Ollama, 0/10 and
