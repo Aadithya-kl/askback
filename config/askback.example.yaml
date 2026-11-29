@@ -25,6 +25,19 @@ agent:
   # message of a case is graded: later turns and clarification rounds are reported as
   # unmeasured, because their reply may never have seen what came before.
   # conversation: {state: server}
+  #
+  # An agent that keeps NO sessions and expects the conversation in each request (http
+  # adapter only): declare its shape instead. All six settings are required, none guessed.
+  # `request_template` then holds everything else, and needs {message} only when
+  # include_current is false.
+  # conversation:
+  #   history:
+  #     path: messages            # dotted path in the request body where the list goes
+  #     include_current: true     # is the message being sent the list's last entry?
+  #     role_key: role            # the key naming who spoke
+  #     content_key: content      # the key holding the text
+  #     user_role: user
+  #     agent_role: assistant
   response_mapping:
     text: reply
     # status: outcome            # answered | no_answer | refused | escalated

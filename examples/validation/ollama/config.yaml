@@ -4,13 +4,20 @@
 agent:
   adapter: http
   url: ${AGENT_URL:http://127.0.0.1:11500/api/chat}
-  # Hand-written: the probe's eight shapes all failed with "model is required" (finding F1).
-  # Only the latest user message is sent: the template cannot carry history (finding F2).
+  # Hand-written: the probe's eight shapes all failed with "model is required" (finding F8).
+  # Ollama keeps no sessions, so the adapter resends the history in the shape declared below
+  # (finding F6, fixed in plan step 1.3c). Runs 1 and 2 sent the latest message only.
   request_template:
     model: llama3.2:1b
     stream: false
-    messages:
-      - {role: user, content: "{message}"}
+  conversation:
+    history:
+      path: messages
+      include_current: true
+      role_key: role
+      content_key: content
+      user_role: user
+      agent_role: assistant
   # Only what the raw response carries. Every other path is left at its default, which does not
   # exist in Ollama's reply, so the field stays empty / status UNKNOWN.
   response_mapping:

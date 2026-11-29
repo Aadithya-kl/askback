@@ -18,6 +18,26 @@ agent sees the same message again and may record it twice in its history. For an
 agent that is not idempotent per `session_id`, set `max_attempts: 1` and accept
 transient failures as failed cases.
 
+Conversations. By default the adapter sends one message and knows nothing else, which is
+right for an agent that keeps sessions (`agent.conversation: {state: server}`). Many chat
+APIs keep none and expect the conversation in every request; for those,
+`agent.conversation.history` declares where the list goes, how an entry is written, and
+whether the message being sent is part of it. Nothing about the shape is assumed.
+
+What the history contains, and why:
+
+- **The user's messages and the agent's replies, in order.** An agent that is not shown
+  what it said cannot follow "the second one".
+- **Setup turns** (`evaluate: false`). They exist to be remembered.
+- **Clarification rounds**: the question the agent asked and the answer given. The agent
+  would have seen both, and without them the turn after arrives with context missing.
+  The adapter sees every message sent, so this needs nothing from the runner.
+- **The reply text only**, as received, an empty one included. Citations and tool calls
+  are not part of what a chat API is sent back, and inventing a place for them would be
+  inventing a protocol.
+- **Only delivered turns.** A send that failed adds nothing, so a retry carries the same
+  history. It is held in memory per `session_id` and dropped when the run ends.
+
 Honest reporting. A field the agent does not return stays empty - no citations,
 no retrieved chunks, no tool calls - so the evaluators that need it call the case
 unmeasurable. A status that is absent or not one we know becomes
@@ -30,6 +50,7 @@ from __future__ import annotations
 import copy
 import email.utils
 import random
+import threading
 import time
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
@@ -47,8 +68,10 @@ from ..core.logging import get_logger
 from .base import AdapterLifecycle
 from .payload import DEFAULT_RESPONSE_MAPPING
 from .payload import MISSING as _MISSING
+from .payload import check_history_path as _check_history_path
 from .payload import chunk as _chunk
 from .payload import citation as _citation
+from .payload import conversation_history as _conversation_history
 from .payload import declares_server_state as _server_state
 from .payload import dig as _dig
 from .payload import fill as _fill
@@ -98,7 +121,11 @@ class HTTPAdapter(AdapterLifecycle):
         conversation: Mapping[str, Any] | None = None,
     ) -> None:
         super().__init__()
-        self.keeps_conversation = _server_state(conversation)
+        self._history = _conversation_history(conversation)
+        self.keeps_conversation = self._history is not None or _server_state(conversation)
+        #: session_id -> what has been said in it, in the declared shape.
+        self._said: dict[str, list[dict[str, str]]] = {}
+        self._said_lock = threading.Lock()
         parts = urlsplit(url)
         if parts.scheme not in ("http", "https") or not parts.netloc:
             raise ConfigError(f"agent.url must be an http(s) URL, got {url!r}")
@@ -112,7 +139,18 @@ class HTTPAdapter(AdapterLifecycle):
         self._url = url
         # Credentials and query strings never reach a report: it is an artifact.
         self._endpoint = f"{parts.scheme}://{parts.hostname}{f':{parts.port}' if parts.port else ''}{parts.path}"
-        self._template = _validated_template(request_template or DEFAULT_REQUEST_TEMPLATE)
+        if self._history is not None and request_template is None:
+            raise ConfigError(
+                "agent.request_template is required with agent.conversation.history: say "
+                "what goes in the request beside the history"
+            )
+        # The current message may travel in the history instead of the template.
+        self._template = _validated_template(
+            request_template or DEFAULT_REQUEST_TEMPLATE,
+            require_message=self._history is None or not self._history.include_current,
+        )
+        if self._history is not None:
+            _check_history_path(self._history, self._template)
         self._mapping = _validated_mapping(response_mapping)
         self._headers = _validated_headers(headers or {}, "agent.headers")
         # Copied, validated, and deep enough that a caller mutating its own
@@ -121,7 +159,10 @@ class HTTPAdapter(AdapterLifecycle):
             label: _validated_headers(value, f"agent.principal_headers.{label}")
             for label, value in principal_headers.items()
         }
-        self._fields = _validated_fields(principal_fields, self._principals, self._template)
+        reserved = dict(self._template)
+        if self._history is not None:
+            reserved.setdefault(self._history.path[0], None)
+        self._fields = _validated_fields(principal_fields, self._principals, reserved)
         self._timeout_s = timeout_s
         self._max_attempts = max_attempts
         self._backoff_s = backoff_s
@@ -185,6 +226,8 @@ class HTTPAdapter(AdapterLifecycle):
         )
 
     def _close(self) -> None:
+        with self._said_lock:
+            self._said.clear()
         client, self._client = self._client, None
         if client is not None:
             client.close()
@@ -209,9 +252,22 @@ class HTTPAdapter(AdapterLifecycle):
         body = _fill(self._template, {"message": message, "session_id": session_id})
         # Disjoint from the template's keys by construction, so this only adds.
         body.update(copy.deepcopy(self._fields.get(principal, {})))
+        history = self._history
+        if history is not None:
+            # Turns within a session arrive in order, so nothing else appends between
+            # this read and the write below; the lock guards the dict across sessions.
+            with self._said_lock:
+                said = list(self._said.get(session_id, []))
+            current = history.entry(history.user_role, message)
+            history.place(body, [*said, current] if history.include_current else said)
 
         response, latency_ms = self._post_with_retry(client, body, headers, session_id)
-        return self._map(_json_object(response), session_id, latency_ms)
+        reply = self._map(_json_object(response), session_id, latency_ms)
+        if history is not None:
+            answered = history.entry(history.agent_role, reply.reply)
+            with self._said_lock:
+                self._said[session_id] = [*said, current, answered]
+        return reply
 
     def describe(self) -> dict[str, str]:
         """Provenance for the run report.
@@ -223,7 +279,7 @@ class HTTPAdapter(AdapterLifecycle):
         info = {"adapter": "http", "endpoint": self._endpoint}
         # Only when declared, so a run that declares nothing compares as it always did.
         if self.keeps_conversation:
-            info["conversation"] = "server"
+            info["conversation"] = "server" if self._history is None else "client-history"
         return info
 
     # ------------------------------------------------------------------ #

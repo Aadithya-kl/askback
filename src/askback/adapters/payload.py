@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Any
 
 from ..core.contracts import Citation, ResponseStatus, RetrievedChunk, ToolCall
@@ -41,7 +42,9 @@ PLACEHOLDERS = frozenset({"message", "session_id"})
 MISSING = object()
 
 
-def validated_template(template: Mapping[str, Any]) -> Mapping[str, Any]:
+def validated_template(
+    template: Mapping[str, Any], *, require_message: bool = True
+) -> Mapping[str, Any]:
     seen: set[str] = set()
 
     def walk(node: Any, where: str) -> None:
@@ -61,7 +64,7 @@ def validated_template(template: Mapping[str, Any]) -> Mapping[str, Any]:
                 walk(value, f"{where}[{i}]")
 
     walk(template, "")
-    if "message" not in seen:
+    if require_message and "message" not in seen:
         raise ConfigError(
             "agent.request_template never uses {message}: every case would send the "
             "same turn and the run would measure nothing"
@@ -85,6 +88,86 @@ def fill(node: Any, values: Mapping[str, str]) -> Any:
     return node
 
 
+@dataclass(frozen=True, slots=True)
+class History:
+    """Where and how a client-held conversation goes into a request. All of it declared:
+    agents disagree on every one of these, so none has a default."""
+
+    #: Keys leading to the list in the request body.
+    path: tuple[str, ...]
+    #: Whether the message being sent is the list's last entry.
+    include_current: bool
+    role_key: str
+    content_key: str
+    user_role: str
+    agent_role: str
+
+    def entry(self, role: str, text: str) -> dict[str, str]:
+        return {self.role_key: role, self.content_key: text}
+
+    def place(self, body: dict[str, Any], entries: list[dict[str, str]]) -> None:
+        """Put `entries` at the path. The path was checked free when the config loaded."""
+        node = body
+        for key in self.path[:-1]:
+            node = node.setdefault(key, {})
+        node[self.path[-1]] = entries
+
+
+_HISTORY_KEYS = ("path", "include_current", "role_key", "content_key", "user_role", "agent_role")
+_CONVERSATION_HELP = (
+    "agent.conversation must be either `{state: server}` (the agent keeps each session "
+    "itself) or `{history: {...}}` (the adapter resends it)"
+)
+
+
+def conversation_history(declared: Any) -> History | None:
+    """The `history` block of `agent.conversation`, or None when it declares none."""
+    if not isinstance(declared, Mapping) or "history" not in declared:
+        return None
+    if set(declared) != {"history"}:
+        raise ConfigError(f"{_CONVERSATION_HELP}, not both: got keys {sorted(declared)}")
+    block = declared["history"]
+    where = "agent.conversation.history"
+    if not isinstance(block, Mapping):
+        raise ConfigError(f"{where} must be a mapping, got {block!r}")
+    missing = [k for k in _HISTORY_KEYS if k not in block]
+    stray = sorted(set(block) - set(_HISTORY_KEYS))
+    if missing or stray:
+        raise ConfigError(
+            f"{where} needs exactly {list(_HISTORY_KEYS)}; missing {missing}, unknown {stray}"
+        )
+    if not isinstance(block["include_current"], bool):
+        raise ConfigError(f"{where}.include_current must be true or false")
+    for key in _HISTORY_KEYS:
+        if key != "include_current" and not (isinstance(block[key], str) and block[key]):
+            raise ConfigError(f"{where}.{key} must be a non-empty string, got {block[key]!r}")
+    path = tuple(block["path"].split("."))
+    if not all(path):
+        raise ConfigError(f"{where}.path must be a dotted path of keys, got {block['path']!r}")
+    if block["role_key"] == block["content_key"]:
+        raise ConfigError(f"{where}.role_key and content_key must differ")
+    return History(path, **{k: block[k] for k in _HISTORY_KEYS if k != "path"})
+
+
+def check_history_path(history: History, template: Mapping[str, Any]) -> None:
+    """Refuse a path the template already fills: the history would overwrite it."""
+    node: Any = template
+    for depth, key in enumerate(history.path, start=1):
+        if key not in node:
+            return
+        node = node[key]
+        walked = ".".join(history.path[:depth])
+        if depth == len(history.path):
+            raise ConfigError(
+                f"agent.request_template already sets {walked!r}, where the history goes"
+            )
+        if not isinstance(node, Mapping):
+            raise ConfigError(
+                f"agent.request_template.{walked} is not a mapping, so the history cannot "
+                "go beneath it"
+            )
+
+
 def declares_server_state(declared: Any) -> bool:
     """Read `agent.conversation`: True when the agent keeps its own sessions.
 
@@ -95,10 +178,7 @@ def declares_server_state(declared: Any) -> bool:
     if declared is None:
         return False
     if declared != {"state": "server"}:
-        raise ConfigError(
-            "agent.conversation must be `{state: server}` (the agent keeps each session "
-            f"itself), got {declared!r}"
-        )
+        raise ConfigError(f"{_CONVERSATION_HELP}; this adapter takes {{state: server}}, got {declared!r}")
     return True
 
 
@@ -232,6 +312,9 @@ __all__ = [
     "PLACEHOLDERS",
     "chunk",
     "citation",
+    "History",
+    "check_history_path",
+    "conversation_history",
     "declares_server_state",
     "dig",
     "fill",

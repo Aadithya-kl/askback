@@ -48,6 +48,12 @@ config key, an endpoint or a report field, and when it does the entry says so.
   pass nor a failure, so a case can pass without it, and a score can differ from before because
   the check no longer counts towards it. No case verdict moved in this repository's suites.
 
+### Added
+
+- **Client-held conversation history for the `http` adapter.** `agent.conversation.history`
+  declares where the message list goes and how an entry is written, so multi-turn cases and
+  clarification rounds work against an agent that keeps no sessions.
+
 ### Fixed
 
 - **Every reply is inspected for leaks, not only the graded one.** Intermediate clarifying

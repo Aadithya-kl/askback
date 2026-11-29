@@ -155,7 +155,8 @@ goes on to save a baseline and catch a regression.
 
 A multi-turn case needs the agent to see the earlier turns, and your config has to say how:
 `agent.conversation: {state: server}` if it keeps history keyed on the session id (or
-connection) the framework sends. Without a declaration only a case's first message is graded;
+connection) the framework sends, or `agent.conversation.history` to have the `http` adapter
+resend it to an agent that keeps none. Without a declaration only a case's first message is graded;
 later turns are reported as unmeasured rather than counted as the agent forgetting.
 
 ### When you don't control the agent

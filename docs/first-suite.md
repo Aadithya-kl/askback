@@ -68,7 +68,8 @@ Two of these are worth a sentence each:
 ## Multi-turn conversations
 
 A case's turns are sent in order, in one session. **The agent only sees the earlier ones if
-something carries them**, so the config has to say how (`agent.conversation`, see
+something carries them**, so the config has to say how (`agent.conversation`: the agent keeps
+sessions, or the adapter resends the history; see
 [writing an adapter](writing-an-adapter.md#conversations)). With nothing declared, the first
 message is graded and every later turn is reported as unmeasured.
 

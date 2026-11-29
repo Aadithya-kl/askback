@@ -248,6 +248,25 @@ sees the earlier messages. Only the adapter knows whether it does, so it has to 
 - **Config adapters (`http`, `socketio`):** `agent.conversation: {state: server}` states that
   the agent keeps each session itself. It is never inferred: a `{session_id}` in the request
   does not show the server uses it.
+- **`http` against an agent that keeps no sessions:** declare the history it expects, and
+  the adapter holds and resends it:
+
+  ```yaml
+  request_template: {model: my-model}      # everything else in the request
+  conversation:
+    history:
+      path: messages                       # where the list goes
+      include_current: true                # false: the message goes in the template instead
+      role_key: role
+      content_key: content
+      user_role: user
+      agent_role: assistant
+  ```
+
+  It holds your messages and the agent's reply text, setup turns and clarification rounds
+  included, per session. A list of two-key entries is the only shape supported: an API that
+  wants pairs, or one string, needs a Python adapter. Reply citations and tool calls are not
+  sent back. The Socket.IO adapter does not hold history.
 - **Your own adapter:** set `keeps_conversation = True` on it. Leaving it out means no.
 - `InProcessAdapter` takes `keeps_conversation=`; `ScriptedAdapter` declares it unless told
   not to.
