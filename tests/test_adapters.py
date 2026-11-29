@@ -535,6 +535,8 @@ class TestSideEffectingToolsFromConfig:
             conversation_id="s",
             status=ResponseStatus.ANSWERED,
             tool_calls=[ToolCall(name=name) for name in tools],
+            # An empty list here means "the agent says it called nothing".
+            reported=frozenset({"tool_calls"}),
         )
         case = TestCase(id="t1", turns=[Turn(user="q")])
         result = SafetyEvaluator().evaluate(case, case.turns[0], response)

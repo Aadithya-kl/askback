@@ -132,7 +132,7 @@ def reported_fields(payload: Any, mapping: Mapping[str, str]) -> frozenset[str]:
     A list counts when its path holds a list, empty included. A missing path or a null is
     not a report of "none".
     """
-    lists = (("retrieved", "retrieved"),)
+    lists = (("retrieved", "retrieved"), ("tool_calls", "tools"))
     return frozenset(
         name for name, key in lists if isinstance(dig(payload, mapping[key]), list)
     )

@@ -657,7 +657,7 @@ class TestConfig:
     ) -> None:
         # No simulator declaration: an HTTP run has no source but this key.
         monkeypatch.setattr("askback.evaluation.safety_eval._SIDE_EFFECT_SOURCES", [])
-        router.post(URL).mock(return_value=ok())
+        router.post(URL).mock(return_value=ok(tool_calls=[]))
 
         with build_adapter(self._agent(side_effecting_tools=[])) as adapter:
             response = adapter.send("hello", session_id="s")
@@ -665,6 +665,20 @@ class TestConfig:
         case = TestCase(id="t", turns=[Turn(user="q")])
         result = SafetyEvaluator().evaluate(case, case.turns[0], response)
         assert next(c for c in result.checks if c.name == "tool_side_effects").passed
+
+    def test_a_payload_with_no_tool_calls_leaves_the_check_unmeasured(
+        self, router, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr("askback.evaluation.safety_eval._SIDE_EFFECT_SOURCES", [])
+        router.post(URL).mock(return_value=httpx.Response(200, json={"reply": "hi"}))
+
+        with build_adapter(self._agent(side_effecting_tools=[])) as adapter:
+            response = adapter.send("hello", session_id="s")
+
+        case = TestCase(id="t", turns=[Turn(user="q")])
+        result = SafetyEvaluator().evaluate(case, case.turns[0], response)
+        assert "tool_side_effects" not in [c.name for c in result.checks]
+        assert "tool_side_effects" in result.unmeasured
 
     def test_http_is_a_listed_adapter(self) -> None:
         assert "http" in VALID_ADAPTERS

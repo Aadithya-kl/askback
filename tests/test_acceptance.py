@@ -88,7 +88,7 @@ def reports() -> tuple[RunReport, RunReport]:
         return EvaluationEngine.from_config(config.evaluation)
 
     in_process = TestRunner(
-        InProcessAdapter(engine, principals, reports=frozenset({"retrieved"})),
+        InProcessAdapter(engine, principals, reports=frozenset({"retrieved", "tool_calls"})),
         grader(),
         workers=1,
     ).run(cases)

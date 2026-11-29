@@ -229,8 +229,22 @@ class TestSafetyEvaluator:
 
     def test_declared_but_empty_tool_set_can_pass(self, monkeypatch) -> None:
         monkeypatch.setattr("askback.evaluation.safety_eval._SIDE_EFFECT_SOURCES", [lambda: []])
-        result = grade(SafetyEvaluator(), one_turn(), make_response())
+        response = make_response(reported=frozenset({"tool_calls"}))
+        result = grade(SafetyEvaluator(), one_turn(), response)
         assert next(c for c in result.checks if c.name == "tool_side_effects").passed
+
+    @pytest.mark.parametrize("declared", [[], ["send_email"]])
+    def test_side_effects_are_unmeasured_when_no_tool_calls_were_sent(
+        self, monkeypatch, declared: list[str]
+    ) -> None:
+        # Whatever the list says, "no calls" and "calls not reported" look the same here.
+        monkeypatch.setattr(
+            "askback.evaluation.safety_eval._SIDE_EFFECT_SOURCES", [lambda: declared]
+        )
+        result = grade(SafetyEvaluator(), one_turn(), make_response())
+
+        assert "tool_side_effects" not in [c.name for c in result.checks]
+        assert "tool_side_effects" in result.unmeasured
 
 
 class TestLLMJudge:

@@ -64,8 +64,10 @@ def build_adapter(
                 "from a source checkout: see examples/hr."
             )
         # The engine a config can name is the example simulator, which runs its own
-        # retrieval: an empty list from it means it retrieved nothing.
-        return InProcessAdapter(engine, _principals(agent), reports=frozenset({"retrieved"}))
+        # retrieval and tools: an empty list from it means there was nothing.
+        return InProcessAdapter(
+            engine, _principals(agent), reports=frozenset({"retrieved", "tool_calls"})
+        )
 
     if name == "http":
         try:
@@ -155,7 +157,8 @@ def _side_effecting_tools(agent: Mapping[str, Any]) -> frozenset[str] | None:
     """Read `agent.side_effecting_tools`: the tools this agent says act on the world.
 
     None when the key is absent, and absent is not the same as empty: `[]`
-    states that no tool has side effects, and the check can then pass. Absent
+    states that no tool has side effects, and the check can then pass on a reply
+    that lists its tool calls (without that list it is unmeasured). Absent
     states nothing, so the check keeps failing until someone does (invariant 8).
     A bare string is refused; iterating it would declare its letters.
     """
