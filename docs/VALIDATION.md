@@ -245,6 +245,18 @@ absent input and a count of the verdicts that move. That step must settle what
 `tests/test_adapters_http.py:641-651` expects of a declared empty side-effect list. P1 and F6 to
 F9 keep their existing timing.
 
+### Ollama, run 2 after step 1.3b (2026-11-28)
+
+F1 to F5 and F7 are fixed. On the live re-run: 0 of 18 passed, 62 checks passed, all on reply
+text, and 107 are listed as unmeasured where run 1 had passed 67 on input never or only partly
+sent. No case verdict moved in any suite for identical replies; the HR example is unchanged at
+81 of 101 with 28 critical. Both runs are kept in the record. The table above reports run 1.
+
+Still open from the same class, found while fixing: intermediate clarification replies and setup
+turns are not inspected by the safety or PII gates (F10); `forbidden_tools` passes with no
+tool-call list (F11); a response that never sets a status defaults to `answered` (F12); a chunk
+with no tenant is read as the default tenant (F13).
+
 ## Hardware constraint
 
 Recorded 2026-11-22. Phase 1 started on a Windows machine with about 7.9 GB of RAM, where four of

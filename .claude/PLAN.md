@@ -74,7 +74,7 @@ Phase 1 — first contact with a real agent
 - [x] `1.1` Pick five real agents and record the shortlist — `f766e80`
 - [x] `1.2` Validation harness and the shape of a validation record — `39d2751`
 - [x] `1.3` First real agent: Ollama — `c4a42c9`
-- [ ] `1.3b` Fix the false passes, before the second agent
+- [x] `1.3b` Fix the false passes, before the second agent — `8351b59`, `f54e2c1`, `1cb7ea3`, `fa50348`, `b1b166f`, `cde54b9`
 - [ ] `1.3c` Make multi-turn work against a stateless agent
 - [ ] `1.4`–`1.7` One real agent each (repeat the same step four more times) — hardware-blocked
 - [ ] `1.8` Fix what contact broke, measuring each verdict change
