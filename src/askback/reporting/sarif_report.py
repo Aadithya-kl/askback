@@ -43,10 +43,25 @@ path replaced by `<path>`, keeping the file name when it has an extension. A pat
 the agent itself replied with is replaced too: telling the two apart would be a
 guess, and the JSON report keeps the text.
 
-Where a path ends is clear when it is quoted. Unquoted, a last part with a dot ends
-at the next space; one without may be a directory such as `Jane Doe`, so the words
-after it go too, up to punctuation. Removing too much is the safe side. The home
-and working directories are matched whole first.
+This is a backstop. Our own messages are built without absolute paths
+(`core.paths`); what is left for this to catch is text written elsewhere: another
+library's exception, an agent's reply. Where a path ends is clear when it is quoted.
+Unquoted, a last part with a dot ends at the next space; one without may be a
+directory such as `Jane Doe`, so the words after it go too, up to punctuation. The
+home and working directories are matched whole first.
+
+What it does not recognise
+  - a home-relative path as such: `~jane/work/x.txt` keeps `~jane`, the user's
+    name, and `%USERPROFILE%\\Jane\\x.txt` is left whole;
+  - a URL-encoded path: `%2Fhome%2Fjane%2Fx.txt` and `C%3A%5CUsers%5CJane` are
+    left whole.
+
+It over-removes, on purpose where it cannot tell. The words after an unquoted path
+whose last part has no dot go with it. It has also been wrong: on the HR example it
+read the quoted pattern `'/which (policy|leave|...)|clarify|more detail/'`, a
+missing fact in a failed check, as a path and replaced the finding's whole detail
+with `<path>`. Quoted POSIX text holding pattern punctuation in its first part is
+now left alone; other text shaped like a path will still be removed.
 
 Fingerprints
 ------------

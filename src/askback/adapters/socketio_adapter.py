@@ -63,6 +63,7 @@ from urllib.parse import urlsplit
 from ..core.contracts import ChatResponse, Intent
 from ..core.errors import AgentCallError, ConfigError
 from ..core.logging import get_logger
+from ..core.paths import describe_error
 from .base import AdapterLifecycle
 from .payload import (
     MISSING,
@@ -516,7 +517,7 @@ class SocketIOAdapter(AdapterLifecycle):
             try:
                 conn.client.emit(self._events.send, body, namespace=self._namespace)
             except Exception as exc:  # noqa: BLE001 - the library raises several types; delivery is unknown either way
-                conn.lost = f"emit failed: {type(exc).__name__}: {exc}"
+                conn.lost = f"emit failed: {describe_error(exc)}"
                 raise AgentCallError(
                     f"{self._endpoint} could not take the turn for session {session_id!r} "
                     f"({type(exc).__name__}); not retried, the session is lost"
@@ -578,7 +579,7 @@ class SocketIOAdapter(AdapterLifecycle):
                 if attempt == self._max_attempts:
                     raise AgentCallError(
                         f"{self._endpoint} refused or dropped the connection for session "
-                        f"{session_id!r} after {attempt} attempt(s): {type(exc).__name__}: {exc}"
+                        f"{session_id!r} after {attempt} attempt(s): {describe_error(exc)}"
                     ) from exc
                 # A refusal may be an expired token: ask for fresh credentials next time.
                 refresh = True

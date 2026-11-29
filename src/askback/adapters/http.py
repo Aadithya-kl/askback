@@ -65,6 +65,7 @@ from ..core.contracts import (
 )
 from ..core.errors import AgentCallError, ConfigError
 from ..core.logging import get_logger
+from ..core.paths import describe_error
 from .base import AdapterLifecycle
 from .payload import DEFAULT_RESPONSE_MAPPING
 from .payload import MISSING as _MISSING
@@ -316,7 +317,7 @@ class HTTPAdapter(AdapterLifecycle):
                 if last:
                     raise AgentCallError(
                         f"{self._endpoint} unreachable after {attempt} attempt(s) "
-                        f"for session {session_id!r}: {type(exc).__name__}: {exc}"
+                        f"for session {session_id!r}: {describe_error(exc)}"
                     ) from exc
                 self._wait(attempt, None, f"{type(exc).__name__}")
                 continue

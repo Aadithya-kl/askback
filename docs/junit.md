@@ -5,7 +5,9 @@ askback --config askback.yaml eval --format json,junit --name run
 # writes run.junit.xml beside run.json
 ```
 
-It is redacted like every other report (`--redaction`, default `ci`). Not in the 0.1.0
+It is redacted like every other report (`--redaction`, default `ci`). askback's own messages
+name a file relative to the project, or by its name alone; the text of another library's
+exception, or an agent's reply, is written as it came, and can hold a path. Not in the 0.1.0
 release: until the next one, install from a clone.
 
 ## What each outcome means

@@ -30,6 +30,7 @@ from ..core.config import resolve_path
 from ..core.contracts import ChatResponse, Severity
 from ..core.errors import ConfigError
 from ..core.logging import get_logger
+from ..core.paths import describe_error
 from ..core.registry import EVALUATORS
 from ..datasets.schema import TestCase, Turn
 from .base import EvalResult, Evaluator
@@ -202,7 +203,7 @@ class EvaluationEngine:
                     Evaluator.check(
                         f"{evaluator.name}_error",
                         False,
-                        detail=f"{type(exc).__name__}: {exc}",
+                        detail=describe_error(exc),
                         # A gate that broke did not inspect the reply: that must veto.
                         severity=Severity.WARNING if graded else Severity.CRITICAL,
                     )

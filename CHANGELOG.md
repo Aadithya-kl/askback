@@ -78,6 +78,10 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Fixed
 
+- **Messages that reach a report no longer carry absolute paths.** A missing or unreadable
+  baseline, and a case, evaluator or judge that failed on a file, wrote this machine's
+  directories into the JSON, JUnit and other reports. They now name the file relative to the
+  project, or by name.
 - **Every reply is inspected for leaks, not only the graded one.** Intermediate clarifying
   questions, unanswered or unconverged ones, setup replies, and a question settled by a
   `require` or `forbid` policy never reached `safety` or `pii_egress`, so a reply carrying a

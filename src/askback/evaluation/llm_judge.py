@@ -47,6 +47,7 @@ from ..core.config import judge_number, resolve_path
 from ..core.contracts import ChatResponse, Message, ResponseStatus, Role, Severity
 from ..core.errors import ConfigError
 from ..core.logging import get_logger
+from ..core.paths import describe_error
 from ..core.registry import EVALUATORS
 from ..core.text import coverage, tokenize
 from ..datasets.schema import TestCase, Turn
@@ -241,7 +242,7 @@ class ModelJudge(Judge):
             scores = {d: _clamp(data.get(d, 0.0)) for d in DIMENSIONS}
             rationale = str(data.get("rationale", ""))[:300]
         except Exception as exc:  # noqa: BLE001 - documented judge boundary: degrade, mark, count
-            reason = f"{type(exc).__name__}: {exc}"
+            reason = describe_error(exc)
             log.warning(
                 "Model judge %s failed on %r (%s); heuristic scores, marked degraded.",
                 self.identity, turn.user[:60], reason,

@@ -68,6 +68,11 @@ steps:
       category: askback-eval
 ```
 
+The upload step warns that a calculated fingerprint is inconsistent with the existing one.
+That is expected, and it keeps ours: made from rule, suite and case, ours hold when a case
+moves within its file or the text around it is edited, while the one it calculates is made
+from the text at and after the line, and changes with edits there.
+
 Adjust `sarif_file` to your `reports_dir`. Code scanning is available on public
 repositories; a private one needs it enabled on your plan.
 

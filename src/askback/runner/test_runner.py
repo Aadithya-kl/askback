@@ -54,6 +54,7 @@ from ..adapters import AgentAdapter
 from ..adapters.base import keeps_conversation
 from ..core.contracts import ChatResponse
 from ..core.logging import get_logger
+from ..core.paths import describe_error
 from ..datasets.schema import DEFAULT_MAX_ROUNDS, ClarificationSpec, TestCase, Turn
 from ..evaluation.base import EvalResult, Evaluator, has_no_text
 from ..evaluation.clarification import (
@@ -251,7 +252,7 @@ class TestRunner:
                 response, state = self._converse(case, turn, index, session_id, outcome, seen)
             except Exception as exc:  # noqa: BLE001 - report it, do not abort the run
                 log.exception("Case %s sample %d turn %d could not be executed", case.id, number, index)
-                outcome.error = f"{type(exc).__name__}: {exc}"
+                outcome.error = describe_error(exc)
                 sample.error = (
                     outcome.error
                     if len(case.turns) == 1

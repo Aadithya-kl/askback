@@ -23,6 +23,7 @@ from typing import Any
 
 from ..core.errors import DatasetError
 from ..core.logging import get_logger
+from ..core.paths import describe_error, display_path
 from .results import CaseResult, RunReport
 
 log = get_logger(__name__)
@@ -420,14 +421,18 @@ def load_baseline(path: str | Path) -> Baseline:
     p = Path(path)
     if not p.exists():
         raise DatasetError(
-            f"No baseline at {p}. Create one with: askback baseline save"
+            f"No baseline at {display_path(p)}. Create one with: askback baseline save"
         )
     try:
         data = json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
-        raise DatasetError(f"Cannot read the baseline at {p} ({type(exc).__name__}: {exc}).") from exc
+        raise DatasetError(
+            f"Cannot read the baseline at {display_path(p)} ({describe_error(exc)})."
+        ) from exc
     if not isinstance(data, dict):
-        raise DatasetError(f"The baseline at {p} is not a mapping, so it is not a baseline.")
+        raise DatasetError(
+            f"The baseline at {display_path(p)} is not a mapping, so it is not a baseline."
+        )
     return Baseline.from_dict(data)
 
 
