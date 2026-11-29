@@ -513,6 +513,13 @@ class TestResponseMapping:
         assert response.conversation_id == "s1"
         assert response.reported == frozenset(), "stand-ins are not reports"
 
+    def test_a_returned_intent_is_reported(self, router, sleeps: Sleeps) -> None:
+        router.post(URL).mock(return_value=ok(intent={"name": "unknown"}))
+        with make(sleeps) as adapter:
+            response = adapter.send("hello", session_id="s1")
+
+        assert "intent" in response.reported
+
 
 class TestTenantIsolationOverHTTP:
     """The CRITICAL cross-tenant check must be able to FAIL through this adapter.

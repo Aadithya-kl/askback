@@ -133,7 +133,7 @@ def reported_fields(payload: Any, mapping: Mapping[str, str]) -> frozenset[str]:
     a non-empty one. A missing path or a null is not a report of "none".
     """
     lists = (("retrieved", "retrieved"), ("tool_calls", "tools"), ("citations", "citations"))
-    strings = (("route", "route"), ("conversation_id", "session"))
+    strings = (("route", "route"), ("intent", "intent"), ("conversation_id", "session"))
     return frozenset(
         [name for name, key in lists if isinstance(dig(payload, mapping[key]), list)]
         + [

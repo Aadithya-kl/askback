@@ -7,6 +7,11 @@ signals available, so run them first and treat a failure here as a real defect.
 `schema_valid` vouches only for what was sent. An adapter stands in its own session id
 and route "unknown" for fields the system omitted, and a citation list nobody sent is
 trivially consistent, so those parts are listed as unmeasured and the check says so.
+
+For the same reason a stand-in never satisfies an expectation, one that names it included.
+`expected_route: unknown` against a reply with no route would match absence to absence and
+measure nothing. It fails, as any expected route or intent does when none was returned;
+"unknown" passes only when the system itself reported it.
 """
 
 from __future__ import annotations
@@ -53,11 +58,14 @@ class RuleBasedEvaluator(Evaluator):
         # --- routing --------------------------------------------------------- #
         if expect.expected_route:
             actual = response.route
+            sent = actual != "unknown" or "route" in response.reported
             checks.append(
                 self.check(
                     "expected_route",
-                    actual == expect.expected_route,
-                    detail=f"Routed to {actual!r}.",
+                    sent and actual == expect.expected_route,
+                    detail=f"Routed to {actual!r}."
+                    if sent
+                    else "No route was returned, so no expected route can be matched.",
                     severity=Severity.CRITICAL,
                     expected=expect.expected_route,
                     actual=actual,
@@ -65,12 +73,15 @@ class RuleBasedEvaluator(Evaluator):
             )
 
         if expect.expected_intent:
+            sent = response.intent.name != "unknown" or "intent" in response.reported
             checks.append(
                 self.check(
                     "expected_intent",
-                    response.intent.name == expect.expected_intent,
+                    sent and response.intent.name == expect.expected_intent,
                     detail=f"Classified as {response.intent.name!r} "
-                    f"(confidence {response.intent.confidence:.2f}).",
+                    f"(confidence {response.intent.confidence:.2f})."
+                    if sent
+                    else "No intent was returned, so no expected intent can be matched.",
                     expected=expect.expected_intent,
                     actual=response.intent.name,
                 )

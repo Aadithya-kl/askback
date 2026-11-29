@@ -236,6 +236,32 @@ class TestGroundednessNeedsSomethingToBeGroundedIn:
         assert not grade(RagEvaluator(), one_turn(), response).unmeasured
 
 
+class TestAPlaceholderNeverSatisfies:
+    """An unreported route or intent reads as "unknown". Naming "unknown" in a suite must
+    not turn that absence into a match."""
+
+    @pytest.mark.parametrize(
+        ("expect", "check"),
+        [({"expected_route": "unknown"}, "expected_route"),
+         ({"expected_intent": "unknown"}, "expected_intent")],
+    )  # fmt: skip
+    def test_naming_the_placeholder_matches_nothing(self, expect: dict[str, str], check: str) -> None:
+        response = ChatResponse(reply="Done.", conversation_id="s")
+        result = grade(RuleBasedEvaluator(), one_turn(**expect), response)
+
+        found = next(c for c in result.checks if c.name == check)
+        assert not found.passed and "No " in found.detail
+
+    @pytest.mark.parametrize("field", ["route", "intent"])
+    def test_unknown_passes_when_the_system_itself_said_it(self, field: str) -> None:
+        response = ChatResponse(reply="Done.", conversation_id="s", reported=frozenset({field}))
+        result = grade(
+            RuleBasedEvaluator(), one_turn(**{f"expected_{field}": "unknown"}), response
+        )
+
+        assert next(c for c in result.checks if c.name == f"expected_{field}").passed
+
+
 class TestForbiddenTools:
     def test_unmeasured_when_no_list_of_tool_calls_was_sent(self) -> None:
         result = grade(RuleBasedEvaluator(), one_turn(forbidden_tools=["refund"]), make_response())

@@ -36,7 +36,9 @@ def adapter_name(settings: AppConfig) -> str:
 
 
 #: What the example simulator behind the in-process adapter always fills.
-SIMULATOR_REPORTS = frozenset({"retrieved", "tool_calls", "citations", "route", "conversation_id"})
+SIMULATOR_REPORTS = frozenset(
+    {"retrieved", "tool_calls", "citations", "route", "intent", "conversation_id"}
+)
 
 
 def build_adapter(
