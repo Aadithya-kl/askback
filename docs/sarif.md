@@ -90,4 +90,6 @@ Past 5,000 the file carries an `askback/truncated` error saying so. The HR examp
 cases, is 93 results and 73 KB (6 KB gzipped).
 
 The output is tested against the OASIS SARIF 2.1.0 JSON schema, which is not a test of
-what GitHub accepts. It has not yet been seen on a pull request.
+what GitHub accepts. GitHub has accepted this repository's demo run, and on a throwaway pull
+request adding a broken case (#6, closed unmerged, 2026-11-29) it annotated the added
+`id:` line with one error and that case's three notes. The HR run has not been uploaded.
