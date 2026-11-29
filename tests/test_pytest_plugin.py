@@ -293,3 +293,61 @@ def test_a_suite_that_does_not_load_is_a_collection_error_and_sends_nothing(
 
     assert seen == []
     result.assert_outcomes(errors=1)
+
+
+# ------------------------------------------------------ --askback-fail-on-unmeasured #
+# The alternating server sends no route and no conversation id, so a case that passes
+# still holds unmeasured checks: the situation the flag exists for.
+
+
+def test_unmeasured_checks_are_warnings_by_default(
+    pytester: pytest.Pytester, alternating: tuple[HTTPServer, list[int]]
+) -> None:
+    server, _ = alternating
+    _suite(pytester, [_sampled(1, 1)])
+    result = pytester.runpytest("--askback-config", str(_config(pytester, server)))
+    assert result.ret == pytest.ExitCode.OK
+
+
+def test_the_flag_fails_the_gates_test_naming_each_unmeasured_check(
+    pytester: pytest.Pytester, alternating: tuple[HTTPServer, list[int]]
+) -> None:
+    server, _ = alternating
+    _suite(pytester, [_sampled(1, 1)])
+    result = pytester.runpytest(
+        "--askback-config", str(_config(pytester, server)), "--askback-fail-on-unmeasured"
+    )
+    result.assert_outcomes(passed=1, failed=1)
+    result.stdout.fnmatch_lines(
+        [
+            "*FAILED] unmeasured (--askback-fail-on-unmeasured):*",
+            "*cites: rule_based.schema_valid:route (No route was returned.)",
+        ]
+    )
+
+
+def test_the_ini_option_does_the_same(
+    pytester: pytest.Pytester, alternating: tuple[HTTPServer, list[int]]
+) -> None:
+    server, _ = alternating
+    _suite(pytester, [_sampled(1, 1)])
+    pytester.makeini("[pytest]\naskback_fail_on_unmeasured = true\n")
+    result = pytester.runpytest("--askback-config", str(_config(pytester, server)))
+    result.assert_outcomes(passed=1, failed=1)
+
+
+def test_deselecting_the_gates_test_does_not_escape_the_flag(
+    pytester: pytest.Pytester, alternating: tuple[HTTPServer, list[int]]
+) -> None:
+    server, _ = alternating
+    _suite(pytester, [_sampled(1, 1)])
+    result = pytester.runpytest(
+        "--askback-config",
+        str(_config(pytester, server)),
+        "--askback-fail-on-unmeasured",
+        "-k",
+        "not gates",
+    )
+    result.assert_outcomes(passed=1)
+    assert result.ret == pytest.ExitCode.TESTS_FAILED
+    result.stdout.fnmatch_lines(["--askback-fail-on-unmeasured: the run fails, unmeasured in leave.yaml"])

@@ -51,12 +51,45 @@ Warnings, all subclasses of `askback.pytest_plugin.AskbackWarning`:
 
 - `AskbackUnmeasuredWarning`: checks on the case that did not run because the agent did not
   send what they read. **They are not passes.** A passing test can carry them, which is why
-  each case says so and the `askback` section at the end of the run counts them.
+  each case says so and the `askback` section at the end of the run counts them. See below.
 - `AskbackFlakyWarning`: the case met its `min_passing_samples` but its samples disagreed.
 - `AskbackDegradedWarning`: the judge that was asked for failed and the fallback graded.
 
 Turn any of them into failures with pytest's own filter, for example
 `-W error::askback.pytest_plugin.AskbackFlakyWarning`.
+
+### Unmeasured checks: why they are not tests, and how to fail on them
+
+The JUnit report gives each unmeasured check an entry of its own, marked skipped. pytest
+cannot: which checks go unmeasured is only known once the agent has replied, and by then
+pytest has finished collecting and will not take new tests. So the case's test carries
+them, as a warning, and a case whose measured checks all passed is a passing test.
+
+If your team will not read warnings, enforce it instead:
+
+```bash
+pytest suites/ --askback-config askback.yaml --askback-fail-on-unmeasured
+```
+
+or `askback_fail_on_unmeasured = true` in the ini. Each file's `askback gates` test then
+fails when anything in the file went unmeasured (a check, a case, or a draw of a passing
+case), listing each one with its reason:
+
+```
+  [FAILED] unmeasured (--askback-fail-on-unmeasured): 4 unmeasured, neither passed nor failed
+      cites: rule_based.schema_valid:route (No route was returned.)
+      ...
+```
+
+If the `askback gates` test was deselected (`-k "not gates"`), the session fails anyway and
+the `askback` summary says why. The case tests keep their verdicts: the case did pass on
+what was measured.
+
+It is **off by default**, because unmeasured is often expected: an agent that does not
+return retrieved passages leaves every grounding check unmeasured, and that is a fact about
+the agent's API, not a failure. Turn it on when your agent does send those fields, so that
+one going missing is a failure and not a warning. This is stricter than `askback eval`,
+which reports unmeasured checks and does not fail on them.
 
 Failure messages are built from the report redacted to the config's `redaction` mode
 (default `ci`). A CI log is as easy to download as a report file.
