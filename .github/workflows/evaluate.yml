@@ -102,8 +102,12 @@ jobs:
         # One leg only, the one the floor was measured on, so the number means one thing. The floor
         # is `fail_under` in pyproject.toml; a drop below it fails this step. Line coverage, not
         # branch coverage. Not in `addopts`: a local pytest stays fast.
+        # `coverage run`, not `pytest --cov`: pytest imports askback to load its own pytest plugin
+        # before pytest-cov starts, so every line run at import would count as missed.
         if: matrix.python == '3.14'
-        run: pytest --strict-env --cov=askback --cov-report=term-missing:skip-covered
+        run: |
+          coverage run --source=askback -m pytest --strict-env
+          coverage report --show-missing --skip-covered
 
   wheel:
     name: a plain install works

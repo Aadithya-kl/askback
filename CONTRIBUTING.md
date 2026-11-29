@@ -143,7 +143,7 @@ organisation's documents, and never a real person's name.
 CI measures **line coverage** of `src/askback` on the Python 3.14 leg and fails below the floor in
 `pyproject.toml` (`fail_under`, 90 today). Branch coverage is not measured. The floor only goes
 up: raise it in its own commit after coverage has risen, never in the commit that adds the tests.
-Check it yourself with `pytest --cov=askback --cov-report=term-missing`.
+Check it yourself with `coverage run --source=askback -m pytest && coverage report --show-missing`.
 
 The three least-covered modules are the standing good-first-issue list. Percentages are line
 coverage measured on Python 3.14 when the floor was set (90.59% overall); re-measure before you

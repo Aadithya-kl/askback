@@ -115,10 +115,15 @@ def test_coverage_is_a_ci_only_line_coverage_floor_on_the_3_14_leg_and_not_in_ad
     assert isinstance(floor, int) and floor > 0
     assert any(d.startswith("pytest-cov") for d in pyproject["project"]["optional-dependencies"]["dev"])
     steps = _named("evaluate.yml")["jobs"]["checks"]["steps"]
-    covered = [s for s in steps if "--cov" in s.get("run", "")]
+    covered = [s for s in steps if "coverage run" in s.get("run", "")]
     assert len(covered) == 1, "coverage runs in exactly one step"
-    assert covered[0]["if"] == "matrix.python == '3.14'" and "--cov=askback" in covered[0]["run"]
-    plain = [s for s in steps if s.get("run", "").startswith("pytest") and "--cov" not in s["run"]]
+    run = covered[0]["run"]
+    assert covered[0]["if"] == "matrix.python == '3.14'"
+    # Started before pytest: pytest-cov starts after the askback pytest plugin has imported the
+    # package, which read as 67% on the same tests that measure 92%.
+    assert "coverage run --source=askback -m pytest --strict-env" in run
+    assert "coverage report" in run, "the report is what enforces fail_under"
+    plain = [s for s in steps if s.get("run", "").startswith("pytest")]
     assert plain and all(s["if"] == "matrix.python != '3.14'" for s in plain), "no leg runs tests twice"
 
 
