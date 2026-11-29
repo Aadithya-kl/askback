@@ -519,7 +519,7 @@ def build_parser() -> argparse.ArgumentParser:
     ev.add_argument("--suite", action="append", help="Suite to run (repeatable)")
     ev.add_argument("--tag", action="append", help="Only cases with this tag (repeatable)")
     ev.add_argument("--case", action="append", help="Only this case id (repeatable)")
-    ev.add_argument("--format", default="json,html", help="json,html,xlsx,md (md: a one-page summary)")
+    ev.add_argument("--format", default="json,html", help="json,html,xlsx,md,junit (md: a one-page summary; junit: XML for CI)")
     ev.add_argument("--reports-dir", help="Where to write reports")
     ev.add_argument("--name", help="Report file stem (default: run id)")
     ev.add_argument(

@@ -1,0 +1,281 @@
+"""JUnit XML: the run in the shape a CI test view reads.
+
+JUnit has four outcomes: passed, `failure`, `error` and `skipped`. A passing
+`testcase` is an empty element, so anything left unsaid here shows green. The
+mapping is therefore explicit, and a case takes the first line that applies:
+
+  1. it errored (the agent could not be reached, or never converged)  error
+  2. a CRITICAL check failed, in any sample, whatever the case's
+     K-of-N verdict                                                   failure
+  3. it did not pass and a check that graded it failed                failure
+  4. it is unmeasured                                                 skipped
+  5. it did not pass                                                  failure
+  6. no check ran                                                     skipped
+  7. otherwise                                                        passed
+
+One testcase per case is not enough, because a case can pass while checks inside
+it never ran. Those get entries of their own, always `skipped`, beside the case:
+
+  `<case> :: <evaluator>.<check> (unmeasured)`   the check's input was never sent
+  `<case> :: sample <n> (unmeasured)`            a passing case's unmeasured draw
+  `<case> :: <evaluator> (judge degraded)`       graded by the fallback, so the
+                                                 judge that was asked for measured
+                                                 nothing; the case keeps its verdict
+
+So the file counts more tests than the run has cases. An evaluator for which the
+case declared nothing to assert gets no entry: there was nothing to measure.
+
+A run that is incomplete, or holds no case, has no verdict and carries an `error`
+saying so. A run narrowed by suite, tag or case says PARTIAL in the name of every
+suite and in its `askback.selection` property.
+
+This file is not the verdict. Gates on pass rate, suite floors and a baseline are
+decided after it is written and appear in the command's output and exit code
+(`askback.gate`).
+"""
+
+from __future__ import annotations
+
+import re
+import xml.etree.ElementTree as ET
+from collections import Counter
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+from ..core.logging import get_logger
+from ..evaluation.results import CaseResult, RunReport
+from .redaction import DEFAULT_MODE, redacted
+
+log = get_logger(__name__)
+
+#: What XML 1.0 cannot carry even escaped. An agent's reply can hold any of it, and
+#: one such character makes the whole file unreadable.
+_NOT_XML = re.compile("[^\t\n\r\x20-퟿-�\U00010000-\U0010ffff]")
+
+
+@dataclass(frozen=True, slots=True)
+class _Entry:
+    """One `testcase`. `outcome` is None for a pass."""
+
+    name: str
+    outcome: str | None = None
+    message: str = ""
+    body: str = ""
+    seconds: float = 0.0
+    output: str = ""
+
+
+def write_junit(report: RunReport, path: str | Path, *, redaction: str = DEFAULT_MODE) -> Path:
+    """Write the report, redacted to `redaction`, to `path` as JUnit XML."""
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(render_junit(redacted(report, redaction)), encoding="utf-8")
+    log.info("JUnit XML written to %s", target)
+    return target
+
+
+def render_junit(report: RunReport) -> str:
+    scope = _scope(report)
+    label = f" [{scope}]" if scope != "whole run" else ""
+    root = ET.Element("testsuites", name=_clean(f"askback {report.run_id}{label}"))
+
+    suites: dict[str, list[CaseResult]] = {}
+    for case in report.cases:
+        suites.setdefault(case.suite, []).append(case)
+
+    totals: Counter[str] = Counter()
+    seconds = 0.0
+    problem = _no_verdict(report)
+    groups: list[tuple[str, list[CaseResult], list[_Entry]]] = [
+        (suite, cases, [e for case in cases for e in _entries(case)])
+        for suite, cases in sorted(suites.items())
+    ]
+    if problem is not None:
+        groups.insert(0, ("run", [], [problem]))
+
+    for suite, cases, entries in groups:
+        counts = _counts(entries)
+        took = sum(e.seconds for e in entries)
+        totals.update(counts)
+        seconds += took
+        node = ET.SubElement(root, "testsuite", name=_clean(f"{suite}{label}"))
+        for key, count in counts.items():
+            node.set(key, str(count))
+        node.set("time", f"{took:.3f}")
+        _properties(node, report, scope, cases)
+        for entry in entries:
+            _testcase(node, f"askback.{suite}", entry)
+
+    for key in ("tests", "failures", "errors", "skipped"):
+        root.set(key, str(totals[key]))
+    root.set("time", f"{seconds:.3f}")
+    ET.indent(root)
+    return '<?xml version="1.0" encoding="utf-8"?>\n' + ET.tostring(root, encoding="unicode") + "\n"
+
+
+def _scope(report: RunReport) -> str:
+    if report.selection is None:
+        return "selection not recorded"
+    if not report.selection:
+        return "whole run"
+    parts = (f"{key}={','.join(values)}" for key, values in report.selection.items())
+    return f"PARTIAL: {'; '.join(parts)}"
+
+
+def _no_verdict(report: RunReport) -> _Entry | None:
+    if report.incomplete is not None:
+        stopped = report.incomplete
+        return _Entry(
+            "run incomplete",
+            "error",
+            f"No verdict: {stopped.get('cases_run')} of {stopped.get('cases_planned')} cases "
+            f"ran before the run stopped ({stopped.get('reason')}).",
+        )
+    if not report.cases:
+        return _Entry("no cases ran", "error", "No verdict: the run holds no case.")
+    return None
+
+
+def _entries(case: CaseResult) -> list[_Entry]:
+    return [_verdict(case), *_unmeasured(case), *_degraded(case)]
+
+
+def _verdict(case: CaseResult) -> _Entry:
+    outcome: str | None
+    # `skipped` results are the ones that graded nothing, even when they hold a check.
+    graded = [r for r in case.results if not r.skipped]
+    failed = [(r.evaluator, c) for r in graded for c in r.failures]
+    critical = [
+        (r.evaluator, c) for r in case.results for c in r.critical_failures
+    ]
+    named = ", ".join(dict.fromkeys(f"{e}.{c.name}" for e, c in critical or failed))
+    if case.error is not None:
+        outcome, message = "error", case.error
+    elif critical:
+        outcome, message = "failure", f"Critical check failed: {named}"
+    elif not case.passed and failed:
+        outcome, message = "failure", f"Failed: {named}"
+    elif case.unmeasured is not None:
+        outcome, message = "skipped", f"Unmeasured, neither passed nor failed: {case.unmeasured}"
+    elif not case.passed:
+        outcome, message = "failure", "The case did not pass."
+    elif not any(r.checks for r in graded):
+        outcome, message = "skipped", "No check ran, so nothing was measured."
+    else:
+        outcome, message = None, ""
+
+    lines = [
+        f"[{c.severity.value}] {r.evaluator}.{c.name}: {c.detail}"
+        for r in case.results
+        for c in r.failures
+    ]
+    if case.unmeasured is not None and outcome != "skipped":
+        lines.append(f"also unmeasured: {case.unmeasured}")
+
+    notes: list[str] = []
+    if case.sampled:
+        notes.append(
+            f"{case.passing_samples} of {len(case.samples)} samples passed; "
+            f"{case.min_passing_samples} needed."
+        )
+        notes += [f"sample {s.index} error: {s.error}" for s in case.samples if s.error]
+    # A pass has no body to put its non-gating failures in.
+    if outcome is None:
+        notes += lines
+    return _Entry(
+        case.case_id,
+        outcome,
+        message,
+        "\n".join(dict.fromkeys(lines)) if outcome is not None else "",
+        case.latency_ms / 1000,
+        "\n".join(dict.fromkeys(notes)),
+    )
+
+
+def _unmeasured(case: CaseResult) -> list[_Entry]:
+    seen: dict[tuple[str, str], list[str]] = {}
+    for result in case.results:
+        for name, reason in result.unmeasured.items():
+            seen.setdefault((result.evaluator, name), []).append(reason)
+    entries = []
+    for (evaluator, name), reasons in seen.items():
+        message = "; ".join(dict.fromkeys(reasons))
+        if len(reasons) > 1:
+            message = f"{message} ({len(reasons)} times)"
+        entries.append(
+            _Entry(f"{case.case_id} :: {evaluator}.{name} (unmeasured)", "skipped", message)
+        )
+    if case.passed:
+        # A case that did not pass already says so itself.
+        entries += [
+            _Entry(
+                f"{case.case_id} :: sample {s.index} (unmeasured)", "skipped", s.unmeasured
+            )
+            for s in case.samples
+            if s.unmeasured is not None
+        ]
+    return entries
+
+
+def _degraded(case: CaseResult) -> list[_Entry]:
+    reasons: dict[str, list[str]] = {}
+    for result in case.degraded_results:
+        reasons.setdefault(result.evaluator, []).append(str(result.degraded))
+    return [
+        _Entry(
+            f"{case.case_id} :: {evaluator} (judge degraded)",
+            "skipped",
+            f"The judge asked for did not grade this, a fallback did, {len(why)} time(s): "
+            f"{'; '.join(dict.fromkeys(why))}",
+        )
+        for evaluator, why in reasons.items()
+    ]
+
+
+def _counts(entries: Sequence[_Entry]) -> dict[str, int]:
+    by = Counter(e.outcome for e in entries)
+    return {
+        "tests": len(entries),
+        "failures": by["failure"],
+        "errors": by["error"],
+        "skipped": by["skipped"],
+    }
+
+
+def _properties(
+    node: ET.Element, report: RunReport, scope: str, cases: Sequence[CaseResult]
+) -> None:
+    values = {
+        "askback.run_id": report.run_id,
+        "askback.selection": scope,
+        "askback.redaction": report.redaction,
+        "askback.judge": str(report.context.get("judge", "not recorded")),
+        "askback.unmeasured_checks": str(
+            sum(len(r.unmeasured) for c in cases for r in c.results)
+        ),
+        "askback.degraded_results": str(sum(len(c.degraded_results) for c in cases)),
+    }
+    holder = ET.SubElement(node, "properties")
+    for name, value in values.items():
+        ET.SubElement(holder, "property", name=name, value=_clean(value))
+
+
+def _testcase(suite: ET.Element, classname: str, entry: _Entry) -> None:
+    node = ET.SubElement(
+        suite, "testcase", classname=_clean(classname), name=_clean(entry.name),
+        time=f"{entry.seconds:.3f}",
+    )
+    if entry.outcome is not None:
+        mark = ET.SubElement(node, entry.outcome, message=_clean(entry.message))
+        # Some viewers show only the element's text, others only the attribute.
+        mark.text = _clean(entry.body or entry.message)
+    if entry.output:
+        ET.SubElement(node, "system-out").text = _clean(entry.output)
+
+
+def _clean(text: str) -> str:
+    return _NOT_XML.sub("�", text)
+
+
+__all__ = ["render_junit", "write_junit"]

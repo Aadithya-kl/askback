@@ -367,7 +367,7 @@ matches, cuts replies to 200 characters and withholds retrieved passages; `metri
 verdicts and scores and no text; `full` is for your own machine and is refused when `CI` is
 set. `ci` does **not** promise that a 200-character excerpt is free of internal content: for
 anything where the answer itself is sensitive, use `metrics_only`. The JSON is canonical; HTML,
-Excel and markdown are rendered from it. `reports/` is gitignored.
+Excel, markdown and [JUnit XML](docs/junit.md) are rendered from it. `reports/` is gitignored.
 
 **CI.** [`.github/workflows/evaluate.yml`](.github/workflows/evaluate.yml) is the template:
 lint, types and tests on every pull request and every push to `main`; the built-in example suite as
@@ -434,7 +434,7 @@ suite files --> loader --> TestRunner --> AgentAdapter --> your agent
                        rule_based  rag  safety  pii_egress  escalation
                        citation_existence  llm_judge
                                |
-                     RunReport --> redaction --> JSON (canonical) --> HTML, xlsx, markdown
+                     RunReport --> redaction --> JSON (canonical) --> HTML, xlsx, markdown, junit
                                \--> gates --> exit code        \--> baseline comparison
 ```
 

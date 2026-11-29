@@ -55,6 +55,10 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Added
 
+- **JUnit XML output**, `eval --format junit` (`docs/junit.md`). Unmeasured cases and checks,
+  and results from a degraded judge, are `skipped` entries, never passes; a filtered run is
+  named PARTIAL. Gate verdicts are not in the file: use the exit code.
+
 - **A programmatic API: `askback.evaluate` and `askback.gate`** (`docs/api.md`). `evaluate`
   returns a `RunReport`; `gate` returns a `Decision` with the exit code `askback eval` would
   give, baseline comparison included. A pass rate is not a verdict: a `RunReport` raises if

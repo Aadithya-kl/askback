@@ -93,7 +93,7 @@ Phase 2 — a finding in sixty seconds
 Phase 3 — where the users already are
 - [x] `3.1` A stable programmatic API — `4d0fb88`
 - [ ] `3.2` `pytest-askback`
-- [ ] `3.3` JUnit XML output
+- [~] `3.3` JUnit XML output — writer, mapping and tests landed. Waiting on: a CI run showing per-case results (a workflow change with a third-party reporter, since GitHub has no JUnit view of its own, then a push)
 - [ ] `3.4` SARIF output
 - [ ] `3.5` The GitHub Action (separate repository)
 - [ ] `3.6` The pull-request comment

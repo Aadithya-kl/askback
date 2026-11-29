@@ -1,7 +1,7 @@
-"""Report writers: JSON, HTML, Excel, and a Markdown summary.
+"""Report writers: JSON, HTML, Excel, a Markdown summary and JUnit XML.
 
 Every writer redacts before it writes (see `redaction`), and defaults to `ci`.
-The JSON is the canonical report; the HTML and the workbook are views of it.
+The JSON is the canonical report; the others are views of it.
 """
 
 from __future__ import annotations
@@ -13,12 +13,13 @@ from ..core.logging import get_logger
 from ..evaluation.results import RunReport
 from .html_report import render_html, write_html
 from .json_report import write_json
+from .junit_report import render_junit, write_junit
 from .markdown_report import render_markdown, write_markdown
 from .redaction import DEFAULT_MODE, MODES, redact_report, redacted, resolve_mode
 
 log = get_logger(__name__)
 
-FORMATS = ("json", "html", "xlsx", "md")
+FORMATS = ("json", "html", "xlsx", "md", "junit")
 
 
 def write_reports(
@@ -49,6 +50,11 @@ def write_reports(
                 written["html"] = write_html(view, base / f"{name}.html", redaction=redaction)
             elif fmt == "md":
                 written["md"] = write_markdown(view, base / f"{name}.md", redaction=redaction)
+            elif fmt == "junit":
+                # `.junit.xml`, so a CI glob for test results cannot pick up other XML.
+                written["junit"] = write_junit(
+                    view, base / f"{name}.junit.xml", redaction=redaction
+                )
             elif fmt == "xlsx":
                 from .excel_report import write_excel
 
@@ -68,10 +74,12 @@ __all__ = [
     "redact_report",
     "redacted",
     "render_html",
+    "render_junit",
     "render_markdown",
     "resolve_mode",
     "write_html",
     "write_json",
+    "write_junit",
     "write_markdown",
     "write_reports",
 ]
