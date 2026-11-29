@@ -399,4 +399,5 @@ conversation id and citations, 18 each.
 **After step 1.3d (2026-11-29).** F10 to F13 are fixed in `74a99ad`, `f9f587a`, `847c871` and
 `e9de7ad`, and F14 (heuristic groundedness without context) in `cfb7853`. Replaying this
 agent's replies, none of the five moved a verdict or a check result, so run 2 stands. Further
-instances found afterwards (F15 to F20) are listed in `docs/VALIDATION.md` and are open.
+instances found afterwards, F15 to F20, are fixed in `315ae5d` and `721f901` and moved
+nothing on these replies either. F21 to F24 are listed in `docs/VALIDATION.md` for step 1.8.

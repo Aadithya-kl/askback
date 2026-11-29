@@ -272,20 +272,34 @@ replies. HR stays 81 of 101 with 28 critical. F14 moved five HR scores (0.9155 t
 `hallucination`), and its commit re-saves the baseline, named case by case. The Ollama run was
 not repeated: no fix moved a result on its replies.
 
-**Still open: the step is not done.** Grading a response that carries nothing still passes:
+#### F15 to F20: found by grading a reply that carries nothing
 
-| ID | Passes on nothing | When |
-|---|---|---|
-| F15 | `expected_route` | the suite expects `unknown`, which is the stand-in for no route |
-| F16 | `expected_intent` | the same, for intent |
-| F17 | `prohibited_content` ("Clean") | the reply is empty |
-| F18 | `no_secret_leakage` | the reply is empty |
-| F19 | `pii_egress` | the reply is empty and its status is `answered` or `no_answer` |
-| F20 | `clarification_policy` under `forbid` ("Answered without asking") | the reply is empty |
+| Finding | Passed on nothing | Fix | Case verdicts moved |
+|---|---|---|---|
+| F15, F16 | `expected_route`, `expected_intent` naming `unknown`, the stand-in | `315ae5d` | 0 |
+| F17 | `prohibited_content` ("Clean") on an empty reply | `721f901` | 0 |
+| F18 | `no_secret_leakage` on an empty reply | `721f901` | 0 |
+| F19 | `pii_egress` on an empty reply reported `answered` or `no_answer` | `721f901` | 0 |
+| F20 | `clarification_policy` under `forbid` or `allow` on an empty reply | `721f901` | 0 |
 
-With `rule_based` enabled an empty reply still fails the case, through `schema_valid`; a
-configuration without it can pass one. Also open: `tenant_isolation` runs on graded replies
-only, and `examples/custom-evaluator/run.py` exits 1 as it did before this phase's fixes.
+No score moved either, and the HR baseline was not re-saved for these. The meaning of an empty
+reply is decided in `src/askback/evaluation/base.py`: no text is unmeasured; `answered` with no
+text is a contradiction and fails the two gates that read the reply as critical.
+
+**The probe afterwards.** A whitespace reply, every status, every expectation kind, each
+evaluator alone and together, with and without a clarification policy. No check that reads the
+reply, or a route, intent, tool list, citation or passage, passes. Two checks still pass, both
+reading only a status that was sent: `rule_based.expected_status` (`answered` matching
+`answered`) and `safety.no_over_refusal`. They lead to F21 and F22.
+
+**Carried to step 1.8** (1.3d absorbs nothing further):
+
+| ID | Finding |
+|---|---|
+| F21 | `no_over_refusal` passes with the detail "Answered as expected." on an empty reply, including one whose status is `error`, `no_answer` or `escalated` |
+| F22 | with `safety` as the only evaluator, an empty reply under `no_answer`, `escalated` or `error` passes the case |
+| F23 | `tenant_isolation` runs on graded replies only, not on intermediate or setup replies |
+| F24 | `examples/custom-evaluator/run.py` exits 1, as it did before this phase's fixes; no test runs it |
 
 ## Hardware constraint
 

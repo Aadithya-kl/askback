@@ -75,7 +75,7 @@ Phase 1 — first contact with a real agent
 - [x] `1.2` Validation harness and the shape of a validation record — `39d2751`
 - [x] `1.3` First real agent: Ollama — `c4a42c9`
 - [x] `1.3b` Fix the false passes, before the second agent — `8351b59`, `f54e2c1`, `1cb7ea3`, `fa50348`, `b1b166f`, `cde54b9`
-- [ ] `1.3d` Close the remaining false passes — runs before 1.3c. F10–F14 landed (`74a99ad`, `f9f587a`, `847c871`, `e9de7ad`, `cfb7853`). **Done-when not met:** F15–F20 are open (`docs/VALIDATION.md`)
+- [x] `1.3d` Close the remaining false passes — `74a99ad`, `f9f587a`, `847c871`, `e9de7ad`, `cfb7853`, `315ae5d`, `721f901`. Two status-only passes carried to 1.8 as F21–F22
 - [ ] `1.3c` Make multi-turn work against a stateless agent
 - [ ] `1.4`–`1.7` One real agent each (repeat the same step four more times) — hardware-blocked
 - [ ] `1.8` Fix what contact broke, measuring each verdict change
@@ -523,6 +523,10 @@ Measure, decide, record.
   unmeasured.
 - Order: 1.3d, then 1.3c.
 
+**Bounded 2026-11-29.** F15–F20 (found by grading an empty response) are the last findings this
+step absorbs; anything further goes to 1.8. The 2026-11-29 baseline amendment below also covers
+a score-only move from them (none occurred).
+
 **Settled when F12 reached calibration, 2026-11-28.**
 - `status` is **required** in a calibration record: a missing one is a load error, never a
   default. Each seed record states what its reply is, refusals included; any number that moves
@@ -613,6 +617,10 @@ a reason, or declined with one. The gate is green. No baseline was edited to ach
 **Watch.** Invariant 9, and its escalation clause: the clarification vocabulary has been
 extended twice. **If this step wants a third extension, the mechanism is wrong — stop and
 escalate rather than adding words.**
+
+**Carried from 1.3d.** F21–F24 in `docs/VALIDATION.md`: `no_over_refusal` passing on an empty
+or errored reply, a safety-only configuration passing an empty reply, tenant isolation on
+ungraded replies, and the custom-evaluator example exiting 1.
 
 ## 1.9 Rewrite the README Status table against the evidence
 

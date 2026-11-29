@@ -91,8 +91,8 @@ Treat these as tests that must never regress. If a change violates one, stop.
    was not there. **Naming them did not close them:** the first fix for the first two was
    partial. A response or calibration record that set no status still read as answered, and a
    passage with no tenant tag still read as the caller's own, until plan step 1.3d
-   (2026-11-29), which found more of the same class that are still open
-   (`docs/VALIDATION.md`). When you write a check, write the test where its input is absent
+   (2026-11-29), which closed more of the same class; what it left open is listed in
+   `docs/VALIDATION.md`. When you write a check, write the test where its input is absent
    first, and assert it does not pass.
 9. **A verdict that changes is data, not a regression to undo.** Never adjust a detector,
    an evaluator, a threshold, a weight or a fixture in order to preserve an existing
