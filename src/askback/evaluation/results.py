@@ -369,9 +369,14 @@ class CaseResult:
         )
 
 
-@dataclass(slots=True)
+@dataclass(slots=True, repr=False)
 class RunReport:
-    """Every case in one execution, plus the context needed to reproduce it."""
+    """Every case in one execution, plus the context needed to reproduce it.
+
+    A measurement, not a verdict. A high pass rate says nothing about a critical failure,
+    a check that could not run, or whether this was the whole suite, so the report cannot
+    be used as a condition: `askback.gate` decides.
+    """
 
     run_id: str
     started_at: str = field(default_factory=_now)
@@ -388,8 +393,48 @@ class RunReport:
     #: How much of its text has been withheld: full | ci | metrics_only. A report
     #: straight from the runner is `full`; `reporting.redaction` is what changes it.
     redaction: str = "full"
+    #: What the run was narrowed to, as {"suites"|"tags"|"cases": [...]}; empty for a run
+    #: of everything loaded. None means nobody said, which is not the same as empty.
+    selection: dict[str, list[str]] | None = None
+
+    def __bool__(self) -> bool:
+        # An object is true by default, so `if report:` would read as a pass.
+        raise TypeError("a RunReport is not a verdict; call askback.gate(report, config)")
+
+    def __repr__(self) -> str:
+        passed = sum(1 for c in self.cases if c.passed)
+        scope = (
+            "selection not recorded"
+            if self.selection is None
+            else f"PARTIAL {self.selection}"
+            if self.selection
+            else "whole run"
+        )
+        stopped = ", INCOMPLETE" if self.incomplete is not None else ""
+        return (
+            f"<RunReport {self.run_id}: {passed}/{len(self.cases)} cases passed, "
+            f"{self.critical_failures} critical failures, {self.unmeasured_cases} unmeasured "
+            f"cases, {self.unmeasured_checks} unmeasured checks, {scope}{stopped}; "
+            "not a verdict: call askback.gate()>"
+        )
 
     # ------------------------------------------------------------- summaries #
+
+    @property
+    def critical_failures(self) -> int:
+        """Failed CRITICAL checks. Any one of them fails the run, whatever the pass rate."""
+        return sum(len(c.critical_checks) for c in self.cases)
+
+    @property
+    def unmeasured_cases(self) -> int:
+        """Cases that could not be measured. None of them passed."""
+        return sum(1 for c in self.cases if c.unmeasured)
+
+    @property
+    def unmeasured_checks(self) -> int:
+        """Checks that did not run for want of input. Neither passed nor failed, so a
+        passing case can hold some."""
+        return sum(len(r.unmeasured) for c in self.cases for r in c.results)
 
     @property
     def judge_usage(self) -> JudgeUsage | None:
@@ -426,13 +471,15 @@ class RunReport:
             "errors": errors,
             "pass_rate": round(passed / total, 4) if total else 0.0,
             "mean_score": round(sum(c.score for c in self.cases) / total, 4) if total else 0.0,
-            "critical_failures": sum(len(c.critical_checks) for c in self.cases),
+            "critical_failures": self.critical_failures,
+            # Stated even at zero: beside a pass rate, silence would read as "all checked".
+            "unmeasured_checks": self.unmeasured_checks,
             "mean_latency_ms": round(
                 sum(c.latency_ms for c in self.cases) / total, 2
             ) if total else 0.0,
         }
         # Absent, not zero: "0 unmeasured" would claim clarification was looked for.
-        if unmeasured := sum(1 for c in self.cases if c.unmeasured):
+        if unmeasured := self.unmeasured_cases:
             summary["unmeasured"] = unmeasured
         if (persona := self.persona_usage) is not None:
             summary.update(
@@ -513,6 +560,8 @@ class RunReport:
         }
         if self.incomplete is not None:
             data["incomplete"] = self.incomplete
+        if self.selection is not None:
+            data["selection"] = self.selection
         return data
 
     @classmethod
@@ -541,6 +590,11 @@ class RunReport:
                 incomplete=dict(data["incomplete"]) if data.get("incomplete") else None,
                 # Reports older than the redaction layer were written whole.
                 redaction=str(data.get("redaction", "full")),
+                selection={
+                    str(k): [str(v) for v in values] for k, values in data["selection"].items()
+                }
+                if data.get("selection") is not None
+                else None,
             )
         except (KeyError, TypeError, ValueError, AttributeError) as exc:
             raise DatasetError(
@@ -584,6 +638,9 @@ def response_snapshot(response: ChatResponse, *, max_chunks: int = 5) -> dict[st
 def merge_reports(reports: Sequence[RunReport], run_id: str) -> RunReport:
     """Combine several runs into one report. Used when suites run separately."""
     merged = RunReport(run_id=run_id)
+    # Whole only if every part was; anything else leaves the combination unrecorded.
+    if reports and all(r.selection == {} for r in reports):
+        merged.selection = {}
     for report in reports:
         merged.cases.extend(report.cases)
         merged.context.update(report.context)

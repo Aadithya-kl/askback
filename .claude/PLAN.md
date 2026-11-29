@@ -811,6 +811,18 @@ they can import, and 3.2, 3.5 and 5.1 all need this seam anyway.
 no `sys.exit`, no printing, no report written unless asked. Document it as the stable seam and
 say which other names are internal. The CLI becomes a caller of it.
 
+**Scope correction, 2026-11-29.** `src/askback/api.py` cannot exist beside the
+`src/askback/api/` package (the HR dashboard), so the seam is `src/askback/harness.py`,
+exported as `from askback import evaluate`. **Two functions, not one:** `evaluate` runs and
+`gate` decides, because gating is evaluation logic (invariant 2) and a report that could be
+read as a verdict is the failure this project exists to prevent. Added to Touches:
+`CHANGELOG.md`, `CLAUDE.md` §4, `docs/api.md`, and `src/askback/evaluation/results.py` (the
+report carries its selection and counts what it could not measure).
+
+**Reading of Done-when.** "Evaluation logic" means the eval path. `calibrate` measures the
+judge against human labels and `baseline save` promotes a run; neither evaluates an agent, no
+planned consumer (3.2, 3.5, 5.1) needs them, and both stay in the CLI.
+
 **Done when.** A test exercises the full path through the API with no CLI involvement, and the
 CLI has no evaluation logic the API lacks.
 

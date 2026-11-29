@@ -4,6 +4,20 @@ Work that is known, not started, and deliberately deferred. Each line says why i
 The common reason is the same: these need traffic from the real system to be built
 against, and building them on the simulator's replies would fit them to the simulator.
 
+## Naming
+
+- **`askback.api` is the HR example's dashboard, not the programmatic API.** A user who types
+  `import askback.api` expecting the library seam (`askback.evaluate`) gets a FastAPI app for
+  an example. `docs/ROADMAP.md`'s non-goals already call the dashboard the HR example's
+  viewer, which suggests it belongs under `examples/` and not in the shipped package; moving
+  it would free the name. A 1.0-era change: it breaks `uvicorn askback.api.server:app`.
+
+## Library API
+
+- **Side-effecting-tool declarations can be added and not removed.** `askback.evaluate`
+  reaches into the registry to undo a run's own additions, and serialises runs because of it.
+  Per-run declarations, passed to the evaluator, would remove both.
+
 ## Clarification handling
 
 - **Detector near-miss scores are not recorded.** A reply is written to the report only

@@ -1,0 +1,154 @@
+# Using askback from Python
+
+> **A pass rate is not a verdict.** A run can pass 95% of its cases and still fail: one
+> critical check is enough. It can pass while checks never ran because your agent did not send
+> what they read. It can pass because you only ran a subset. `report.summary()["pass_rate"]`
+> answers none of that. **Ask `gate()`.**
+
+```python
+from askback import evaluate, gate
+
+report = evaluate("askback.yaml")                 # run and measure
+decision = gate(report, "askback.yaml")           # decide
+
+if not decision:
+    for outcome in decision.gates.gates:
+        print(outcome.status, outcome.reason)
+    raise SystemExit(decision.exit_code)
+
+print(f"passed; {decision.unmeasured_checks} checks could not be measured")
+```
+
+This is what `askback eval` does: the command calls these two functions and prints.
+
+## `evaluate`
+
+```python
+evaluate(config, *, dataset=None, suites=None, tags=None, case_ids=None,
+         adapter=None, engine=None, workers=None, run_id=None,
+         on_start=None, on_case=None) -> RunReport
+```
+
+| Argument | Meaning |
+|---|---|
+| `config` | **Required.** A path, an `AppConfig`, or `None` for `ASKBACK_CONFIG` and, without that, the built-in demo |
+| `dataset` | a suite file or directory, instead of the config's `dataset_dir` |
+| `suites`, `tags`, `case_ids` | narrow the run. Recorded as `report.selection` |
+| `adapter` | your own adapter object, used instead of the one the config names. The config's `side_effecting_tools` still applies |
+| `engine` | the in-process engine, for `agent.adapter: in_process` |
+| `workers` | instead of `evaluation.parallel_workers` |
+| `on_start` | called once with a `RunPlan` (`cases`, `suites`, `workers`, `judge`) before anything is sent |
+| `on_case` | called with each finished case, **from worker threads** |
+
+It prints nothing, never exits the process and writes no file. A case the agent fails to
+answer is recorded on the report; a config, suite or selection that cannot be run raises
+`AskbackError`.
+
+**Writing a report** is separate: `askback.reporting.write_reports(report, directory,
+redaction="ci")`. The report in memory is **not redacted**: it holds whole replies, which may
+carry personal data. Do not log it or serialise it yourself.
+
+## `gate`
+
+```python
+gate(report, config, *, compare_baseline=False, baseline=None, redaction=None) -> Decision
+```
+
+Pass the same config you ran with. `gate` reads `report.selection`, so you never repeat the
+filter; a report that does not record one (built with the runner directly, or written by an
+earlier version) is refused.
+
+### `Decision`
+
+| Field | Meaning |
+|---|---|
+| `passed`, `bool(decision)` | `exit_code == 0` |
+| `exit_code` | `0` passed, `1` a gate failed, `2` regression against the baseline, `3` the run could not be judged |
+| `gates` | every gate with its `status`, `reason` and offending cases (redacted) |
+| `partial`, `selection` | this is a verdict on a selection, and which |
+| `critical_failures` | failed critical checks |
+| `unmeasured_cases` | cases that could not be measured; none of them passed |
+| `unmeasured_checks` | checks that did not run for want of input; **a passing run can hold many** |
+| `regression`, `baseline_path` | the comparison, when asked for and made |
+| `regression_skipped` | why it was not made |
+
+Two things a passing `Decision` does **not** mean:
+
+- **Check `regression_skipped`.** If you ask for a baseline comparison and the baseline cannot
+  be read, the run is not failed for it (the command behaves the same way). If the comparison
+  must happen, treat a non-empty `regression_skipped` as a failure yourself.
+- **Check `partial`.** A filtered run can pass; suite floors for suites you left out are
+  reported as unchecked, not passed.
+
+## `RunReport`
+
+A measurement. `if report:` raises `TypeError`, and printing one shows its critical failures,
+unmeasured counts and selection beside the pass count.
+
+Stable to read: `run_id`, `cases` (each with `case_id`, `suite`, `passed`, `score`, `error`,
+`unmeasured`), `selection`, `incomplete`, `critical_failures`, `unmeasured_cases`,
+`unmeasured_checks`, `summary()` and its keys `total`, `passed`, `failed`, `errors`,
+`pass_rate`, `mean_score`, `critical_failures`, `unmeasured_checks`, and `to_dict()` /
+`RunReport.from_dict()`.
+
+## What is stable, and what is not
+
+`askback` is before 1.0. "Stable" below means: it will not change incompatibly without a
+**Changed (breaking)** entry in the changelog and a new minor version. New optional arguments
+and new fields may appear.
+
+### Stable
+
+| Name | |
+|---|---|
+| `evaluate`, `gate` | the signatures above and the meaning of the exit codes |
+| `Decision`, `RunPlan` | the fields listed |
+| `RunReport` | the members listed above |
+| `AppConfig` | `AppConfig.load(path)` and `AppConfig.from_mapping(data)`. The keys a config accepts may change, with a changelog entry |
+| `AskbackError` | what the two functions raise for a run that cannot be made or judged |
+
+Also exported from `askback`, and older than this page: `ChatRequest`, `ChatResponse`,
+`ResponseStatus`, `setup_logging`, `__version__`. `ChatRequest`, `ChatResponse` and
+`ResponseStatus` are part of the adapter seam, below, and are **not** covered by the promise.
+
+### Not yet stable: writing an adapter
+
+**The adapter Protocol is the least settled part of the public surface.** It has changed what
+a correct adapter must do twice since 0.1.0:
+
+1. **`ChatResponse.reported`** (plan step 1.3b). An adapter now has to say which fields the
+   system sent. One that does not has its tool-call and passage checks reported as
+   unmeasured, where they used to pass.
+2. **`keeps_conversation`** (plan step 1.3c). An adapter now has to declare that turns see
+   each other. One that does not has only the first message of each case graded.
+
+Both broke behaviour without changing a method signature, so a type checker would not have
+told you. In the same period `ChatResponse.status` stopped defaulting to `answered`.
+
+Passing `adapter=` to `evaluate` is supported; **the shape of that object is not promised.**
+This includes `AgentAdapter`, `ScriptedAdapter`, `InProcessAdapter`, `ChatResponse` and the
+types inside it.
+
+It will be called stable when all of these are true:
+
+- all five shortlisted agents (`docs/VALIDATION.md`) have been run without a change to the
+  Protocol or to `ChatResponse`. One has been;
+- streaming has been decided (plan step 2.0), since it is the likeliest reason to change
+  `send`;
+- one released minor version has then passed with no breaking change to either.
+
+### Internal
+
+Everything else, including `TestRunner`, `EvaluationEngine`, `Evaluator` and its
+`EvalResult` (custom evaluators work, see [writing one](writing-an-evaluator.md), but that
+seam also changed in this period), the adapter factory, the gate and regression functions,
+and the module `askback.harness`: import `evaluate` and `gate` from `askback`.
+
+`askback.api` is **not** this API. It is the HTTP dashboard for the HR example.
+
+## Known limits
+
+- **One run at a time per process.** `evaluate` serialises: side-effecting-tool declarations
+  are a process-wide registry, and it removes what a run added when the run ends. Calling
+  `askback.evaluation.safety_eval.declare_side_effecting_tools` yourself is global and stays.
+- `calibrate` and `baseline save` are commands only. Neither evaluates an agent.

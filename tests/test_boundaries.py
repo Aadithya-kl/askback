@@ -31,6 +31,9 @@ FRAMEWORK = "askback"
 SIMULATOR = "askback_sim"
 SRC = Path(__file__).parent.parent / "src"
 
+#: The library seam: a top-level module, so no package above covers it.
+LIBRARY = [Path(__file__).parent.parent / "src" / "askback" / "harness.py"]
+
 #: The framework packages held to the rule.
 PACKAGES = ("core", "datasets", "adapters", "evaluation", "reporting", "runner", "providers")
 
@@ -86,8 +89,8 @@ def test_the_gate_walks_real_files_and_can_see_an_offender(tmp_path: Path) -> No
 
 def test_no_framework_module_imports_the_simulator() -> None:
     offenders: list[str] = []
-    for name in PACKAGES:
-        for path in sorted((SRC / FRAMEWORK / name).rglob("*.py")):
+    for files in [*(sorted((SRC / FRAMEWORK / n).rglob("*.py")) for n in PACKAGES), LIBRARY]:
+        for path in files:
             seen: set[tuple[int, str]] = set()
             for line, module in _imported_modules(path):
                 if not _is_simulator(module):

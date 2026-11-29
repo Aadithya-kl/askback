@@ -1,0 +1,295 @@
+"""Run a suite and decide the result from Python: what `askback eval` does, as a library.
+
+    from askback import evaluate, gate
+
+    report = evaluate("askback.yaml")
+    decision = gate(report, "askback.yaml")
+    if not decision:
+        ...
+
+Two functions, because they answer different questions. `evaluate` runs and measures.
+`gate` decides, and deciding is evaluation logic in its own right: a run with a high pass
+rate fails on one critical check. A `RunReport` therefore refuses to be used as a
+condition, and says what a pass rate leaves out when it is printed.
+
+What was run travels on the report (`RunReport.selection`). The gates treat a filtered run
+differently, and a caller made to repeat the filter would sooner or later forget it and
+read a verdict on a subset as one on the whole. A report that does not say what was
+selected is refused, never assumed whole.
+
+Nothing here prints, exits the process or writes a file. Callbacks report progress;
+`askback.reporting.write_reports` writes, redacting by default. The report held in memory
+is NOT redacted: it carries whole replies.
+
+The example simulator is never imported here. A config with `agent.adapter: in_process`
+needs its engine passed in, which is how the CLI supplies it.
+
+Runs in one process are serialised. Side-effecting-tool declarations are a process-wide
+registry, so a run removes the ones it added when it ends; without that, one config's
+`side_effecting_tools: []` would let the next, undeclared, run pass the check.
+"""
+
+from __future__ import annotations
+
+import threading
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+
+from .adapters.base import AgentAdapter
+from .adapters.factory import (
+    _agent_section,
+    _side_effecting_tools,
+    build_adapter,
+    resolve_principals,
+)
+from .adapters.in_process import InProcessEngine
+from .core.config import AppConfig, default_samples, judge_budget, max_degraded, resolve_path
+from .core.errors import AskbackError, ConfigError
+from .datasets import filter_cases, load_cases
+from .evaluation import safety_eval
+from .evaluation.engine import EvaluationEngine
+from .evaluation.gates import EXIT_OK, EXIT_REGRESSION, RunVerdict, evaluate_gates
+from .evaluation.regression import RegressionComparator, RegressionReport, load_baseline
+from .evaluation.results import CaseResult, RunReport
+from .reporting import MODES, redacted, resolve_mode
+from .runner import TestRunner
+from .runner.responders import build_clarification
+
+_ONE_RUN_AT_A_TIME = threading.RLock()
+
+
+@dataclass(frozen=True, slots=True)
+class RunPlan:
+    """What is about to run, handed to `on_start` before the first case is sent."""
+
+    cases: int
+    suites: int
+    workers: int
+    #: Which judge will grade. Never something to go looking for afterwards.
+    judge: str
+
+
+@dataclass(frozen=True, slots=True)
+class Decision:
+    """Whether a run passed, and what the answer rests on.
+
+    True as a condition exactly when `passed`.
+    """
+
+    #: 0 passed, 1 a gate failed, 2 regression against the baseline, 3 not judgeable.
+    exit_code: int
+    #: Every gate and its reason, with the offending cases. Built from the redacted report.
+    gates: RunVerdict
+    #: What was filtered to, as on the report. Empty for a run of everything loaded.
+    selection: dict[str, list[str]]
+    critical_failures: int
+    unmeasured_cases: int
+    unmeasured_checks: int
+    #: The comparison, when one was asked for and could be made.
+    regression: RegressionReport | None = None
+    #: Why a comparison that was asked for was not made. It does not fail the run.
+    regression_skipped: str | None = None
+    baseline_path: Path | None = None
+
+    @property
+    def passed(self) -> bool:
+        return self.exit_code == EXIT_OK
+
+    @property
+    def partial(self) -> bool:
+        """True when this is a verdict on a selection, not on everything loaded."""
+        return bool(self.selection)
+
+    def __bool__(self) -> bool:
+        return self.passed
+
+
+def evaluate(
+    config: AppConfig | str | Path | None,
+    *,
+    dataset: str | Path | None = None,
+    suites: Sequence[str] | None = None,
+    tags: Sequence[str] | None = None,
+    case_ids: Sequence[str] | None = None,
+    adapter: AgentAdapter | None = None,
+    engine: InProcessEngine | None = None,
+    workers: int | None = None,
+    run_id: str | None = None,
+    on_start: Callable[[RunPlan], None] | None = None,
+    on_case: Callable[[CaseResult], None] | None = None,
+) -> RunReport:
+    """Run the selected cases against the agent and return the graded report.
+
+    `config` is a path, an `AppConfig`, or None for `ASKBACK_CONFIG` and, without that,
+    the built-in demo. It has no default: grading the demo is something to ask for.
+    `dataset` replaces the config's `dataset_dir`. `suites`, `tags` and `case_ids`
+    narrow the run and are recorded on the report. `adapter` is your own `AgentAdapter`,
+    used instead of the one the config names; `engine` is what an `in_process` config
+    drives. `on_case` is called from worker threads.
+
+    A report is not a verdict: pass it to `gate`. Raises `AskbackError` for a config,
+    suite or selection that cannot be run; a case the agent fails to answer is recorded
+    on the report, not raised.
+    """
+    if adapter is not None and engine is not None:
+        raise ConfigError("pass `adapter` or `engine`, not both: the adapter would ignore the engine")
+    loaded = _loaded(config)
+    settings = loaded.evaluation
+    selection = {
+        name: list(values)
+        for name, values in (("suites", suites), ("tags", tags), ("cases", case_ids))
+        if values
+    }
+
+    with _ONE_RUN_AT_A_TIME:
+        path = resolve_path(dataset or settings.get("dataset_dir", "suites"))
+        cases = filter_cases(
+            load_cases(
+                path,
+                principals=resolve_principals(loaded),
+                default_samples=default_samples(settings),
+            ),
+            suites=selection.get("suites"),
+            tags=selection.get("tags"),
+            ids=selection.get("cases"),
+        )
+        if not cases:
+            raise AskbackError(f"No cases matched in {path}.")
+
+        with _own_declarations():
+            if adapter is None:
+                adapter = build_adapter(loaded, engine=engine)
+            else:
+                _declare_configured_tools(loaded)
+            # Read before anything runs: a bad limit found after the judge was paid is too late.
+            max_degraded(settings)
+            budget = judge_budget(settings)
+            if settings.get("redaction", "ci") not in MODES:
+                resolve_mode(settings)  # raises, naming the modes
+            grader = EvaluationEngine.from_config(settings, safety=loaded.safety)
+            clarification = build_clarification(settings.get("clarification"))
+            count = int(workers or settings.get("parallel_workers", 4))
+            if on_start is not None:
+                on_start(
+                    RunPlan(
+                        cases=len(cases),
+                        suites=len({c.suite for c in cases}),
+                        workers=count,
+                        judge=str(grader.describe().get("judge", "none")),
+                    )
+                )
+            report = TestRunner(
+                adapter,
+                grader,
+                workers=count,
+                on_case=on_case,
+                judge_budget_usd=budget,
+                detector=clarification.detector,
+                persona_llm=clarification.persona_llm,
+                persona_prices=(
+                    clarification.price_per_1k_prompt,
+                    clarification.price_per_1k_completion,
+                ),
+            ).run(cases, run_id=run_id)
+
+    report.selection = selection
+    return report
+
+
+def gate(
+    report: RunReport,
+    config: AppConfig | str | Path | None,
+    *,
+    compare_baseline: bool = False,
+    baseline: str | Path | None = None,
+    redaction: str | None = None,
+) -> Decision:
+    """Decide whether `report` passed, by the gates `config` sets.
+
+    Pass the config the report was run with: its pass rate, suite floors and baseline are
+    what is being decided against. `compare_baseline` also fails a regression; a baseline
+    that cannot be read is reported in `regression_skipped`. `redaction` is the mode the
+    gate details are built in (default: the config's, else `ci`).
+    """
+    if report.selection is None:
+        raise AskbackError(
+            "this report does not record what was selected, so it cannot be judged as a "
+            "whole run or a partial one. Get reports from askback.evaluate(); for one built "
+            "another way, call askback.evaluation.gates.evaluate_gates and say which it is."
+        )
+    if baseline is not None and not compare_baseline:
+        raise AskbackError("`baseline` is only read with compare_baseline=True")
+    settings = _loaded(config).evaluation
+    mode = resolve_mode(settings, redaction)
+
+    # Gated on the redacted view, not the run: the verdict names each offending check
+    # with its detail, and a log is as downloadable as a report file. Redaction keeps
+    # every verdict and severity, so the gates decide the same.
+    verdict = evaluate_gates(
+        redacted(report, mode), settings, selection_filtered=bool(report.selection)
+    )
+    exit_code = verdict.exit_code
+
+    comparison: RegressionReport | None = None
+    skipped: str | None = None
+    path: Path | None = None
+    if compare_baseline and report.incomplete is None:
+        path = resolve_path(baseline or settings.get("baseline_path", "baselines/baseline.json"))
+        try:
+            before = load_baseline(path)
+        except AskbackError as exc:
+            skipped = str(exc)
+        else:
+            comparator = RegressionComparator(
+                tolerance=float(settings.get("regression_tolerance", 0.05))
+            )
+            comparison = comparator.compare(before, report)
+            if not comparison.passed:
+                exit_code = max(exit_code, EXIT_REGRESSION)
+    elif compare_baseline:
+        skipped = "the run is incomplete, so there is nothing to compare"
+
+    return Decision(
+        exit_code=exit_code,
+        gates=verdict,
+        selection=dict(report.selection),
+        critical_failures=report.critical_failures,
+        unmeasured_cases=report.unmeasured_cases,
+        unmeasured_checks=report.unmeasured_checks,
+        regression=comparison,
+        regression_skipped=skipped,
+        baseline_path=path,
+    )
+
+
+def _declare_configured_tools(config: AppConfig) -> None:
+    """Register `agent.side_effecting_tools` for a caller's own adapter, as `build_adapter`
+    does for a configured one: the list is the config's statement either way."""
+    tools = _side_effecting_tools(_agent_section(config))
+    if tools is not None:
+        safety_eval.declare_side_effecting_tools(lambda: tools)
+
+
+def _loaded(config: AppConfig | str | Path | None) -> AppConfig:
+    return config if isinstance(config, AppConfig) else AppConfig.load(config)
+
+
+@contextmanager
+def _own_declarations() -> Iterator[None]:
+    """Drop whatever tool declarations were added inside the block.
+
+    Reaches into `safety_eval`'s registry, which offers a way to add a source and none to
+    remove one. Only additions are removed: a source registered at import, such as the
+    simulator's, stays.
+    """
+    sources = safety_eval._SIDE_EFFECT_SOURCES
+    before = len(sources)
+    try:
+        yield
+    finally:
+        del sources[before:]
+
+
+__all__ = ["Decision", "RunPlan", "evaluate", "gate"]

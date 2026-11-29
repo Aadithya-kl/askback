@@ -145,7 +145,9 @@ src/askback/
   runner/        TestRunner (concurrency, sampling, the clarification loop), responders
   reporting/     redaction (full / ci / metrics_only), then json (canonical), html, excel
   demo/          the built-in demo agent and its example suite (package data)
-  api/           the example dashboard + HTTP surface (imports askback_sim lazily)
+  harness.py     `evaluate` and `gate`: the programmatic seam (docs/api.md); the CLI calls it
+  api/           the example dashboard + HTTP surface (imports askback_sim lazily). NOT the
+                 library API, despite the name (docs/BACKLOG.md)
   cli.py         the `askback` command (imports askback_sim lazily)
 src/askback_sim/    HR example simulator: agents, llm, retrieval, tools, safety, engine, memory
                  (NOT in the wheel)

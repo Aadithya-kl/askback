@@ -29,46 +29,23 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from . import __version__
-from .adapters.factory import adapter_name, build_adapter, resolve_principals
-from .core.config import (
-    AppConfig,
-    default_samples,
-    judge_budget,
-    max_degraded,
-    min_kappa,
-    resolve_path,
-)
+from .adapters.factory import adapter_name
+from .core.config import AppConfig, max_degraded, min_kappa, resolve_path
 from .core.contracts import ChatRequest
 from .core.errors import AskbackError
 from .core.logging import get_logger, setup_logging
-from .datasets import filter_cases, load_cases
 from .evaluation.calibration import (
     CalibrationReport,
     calibrate,
     calibration_verdict,
     load_calibration,
 )
-from .evaluation.engine import EvaluationEngine
-from .evaluation.gates import (
-    EXIT_ERROR,
-    EXIT_FAILED,
-    EXIT_OK,
-    EXIT_REGRESSION,
-    RunVerdict,
-    evaluate_gates,
-)
+from .evaluation.gates import EXIT_ERROR, EXIT_FAILED, EXIT_OK, EXIT_REGRESSION, RunVerdict
 from .evaluation.llm_judge import DEFAULT_PASS_THRESHOLD, build_judge
-from .evaluation.regression import (
-    CaseDelta,
-    RegressionComparator,
-    SuiteDelta,
-    load_baseline,
-    save_baseline,
-)
+from .evaluation.regression import CaseDelta, SuiteDelta, save_baseline
 from .evaluation.results import CaseResult, RunReport
-from .reporting import MODES, redacted, resolve_mode, write_reports
-from .runner import TestRunner
-from .runner.responders import build_clarification
+from .harness import Decision, RunPlan, evaluate, gate
+from .reporting import MODES, resolve_mode, write_reports
 
 if TYPE_CHECKING:
     from askback_sim.engine import ConversationEngine
@@ -195,51 +172,23 @@ def cmd_eval(args: argparse.Namespace) -> int:
 
         print(f"{NOTICE}\n")
 
-    dataset_path = resolve_path(args.dataset or settings.get("dataset_dir", "suites"))
-    cases = filter_cases(
-        load_cases(
-            dataset_path,
-            principals=resolve_principals(config),
-            default_samples=default_samples(settings),
-        ),
+    # Read before anything runs: a mode that will be refused must not be found after the
+    # judge was paid.
+    redaction = resolve_mode(settings, args.redaction)
+    # The factory never imports the simulator, so the one adapter that needs its engine
+    # gets it from here. An HTTP run loads no simulator at all.
+    engine = _load_simulator(config) if adapter_name(config) == "in_process" else None
+    report = evaluate(
+        config,
+        dataset=args.dataset,
         suites=args.suite,
         tags=args.tag,
-        ids=args.case,
-    )
-    if not cases:
-        print(f"No cases matched in {dataset_path}.", file=sys.stderr)
-        return EXIT_ERROR
-
-    # The factory never imports the simulator, so the one adapter that needs
-    # its engine gets it from here. An HTTP run loads no simulator at all.
-    engine = _load_simulator(config) if adapter_name(config) == "in_process" else None
-    adapter = build_adapter(config, engine=engine)
-    # Read before anything runs: a bad limit found after the judge was paid is too late.
-    max_degraded(settings)
-    budget = judge_budget(settings)
-    redaction = resolve_mode(settings, args.redaction)
-    eval_engine = EvaluationEngine.from_config(settings, safety=config.safety)
-    clarification = build_clarification(settings.get("clarification"))
-    workers = int(args.workers or settings.get("parallel_workers", 4))
-
-    print(
-        f"Running {len(cases)} case(s) across {len({c.suite for c in cases})} suite(s) "
-        f"with {workers} worker(s)..."
-    )
-    # Printed, not only logged: the default log level hides INFO, and which
-    # judge graded a run must never be something you have to go looking for.
-    print(f"Judge: {eval_engine.describe().get('judge', 'none')}\n")
-    runner = TestRunner(
-        adapter,
-        eval_engine,
-        workers=workers,
+        case_ids=args.case,
+        engine=engine,
+        workers=args.workers,
+        on_start=_print_plan,
         on_case=_progress if not args.quiet else None,
-        judge_budget_usd=budget,
-        detector=clarification.detector,
-        persona_llm=clarification.persona_llm,
-        persona_prices=(clarification.price_per_1k_prompt, clarification.price_per_1k_completion),
     )
-    report = runner.run(cases)
 
     # An incomplete run has no pass rate worth printing: the cases that ran are
     # not a sample of the suite. The verdict below says why it stopped.
@@ -258,21 +207,18 @@ def cmd_eval(args: argparse.Namespace) -> int:
     if redaction == "full":
         print("  redaction 'full': these files hold complete replies and source passages. Keep them local.")
 
-    # Gated on the redacted view, not the run: the verdict names each offending
-    # check with its detail, and a CI log is as downloadable as the artifact.
-    # Redaction keeps every verdict and severity, so the gates decide the same.
-    verdict = evaluate_gates(
-        redacted(report, redaction),
-        settings,
-        selection_filtered=bool(args.suite or args.tag or args.case),
+    decision = gate(
+        report,
+        config,
+        compare_baseline=args.compare_baseline,
+        baseline=args.baseline if args.compare_baseline else None,
+        redaction=redaction,
     )
-    _print_verdict(verdict)
-    exit_code = verdict.exit_code
-
+    _print_verdict(decision.gates)
     if args.compare_baseline and report.incomplete is None:
-        exit_code = max(exit_code, _run_regression(report, settings, args))
+        _print_regression(decision)
 
-    return exit_code
+    return decision.exit_code
 
 
 def cmd_calibrate(args: argparse.Namespace) -> int:
@@ -366,6 +312,16 @@ def cmd_serve(args: argparse.Namespace) -> int:
 # --------------------------------------------------------------------------- #
 
 
+def _print_plan(plan: RunPlan) -> None:
+    print(
+        f"Running {plan.cases} case(s) across {plan.suites} suite(s) "
+        f"with {plan.workers} worker(s)..."
+    )
+    # Printed, not only logged: the default log level hides INFO, and which
+    # judge graded a run must never be something you have to go looking for.
+    print(f"Judge: {plan.judge}\n")
+
+
 def _progress(result: CaseResult) -> None:
     mark = "PASS" if result.passed else "FAIL"
     line = f"  [{mark}] {result.case_id:<24} {result.score:.2f}  {result.message[:58]}"
@@ -395,6 +351,11 @@ def _print_summary(report: RunReport) -> None:
         f"({summary['pass_rate'] * 100:.0f}%)  mean score {summary['mean_score']:.2f}  "
         f"critical failures {summary['critical_failures']}{flaky}{judge}  in {report.duration_s:.1f}s"
     )
+    if report.unmeasured_checks:
+        print(
+            f"{report.unmeasured_checks} check(s) could not be measured: neither passed nor "
+            "failed. The report lists them."
+        )
 
     print("\n  suite            cases  pass  rate   score")
     for suite, data in report.by_suite().items():
@@ -461,28 +422,20 @@ def _print_verdict(verdict: RunVerdict) -> None:
     the reader to the HTML report. A case failing a critical check and a floor
     appears under both gates; each answers a different question.
     """
-    for gate in verdict.gates:
-        print(f"{gate.status}: {gate.reason}")
-        for offender in gate.offenders:
+    for outcome in verdict.gates:
+        print(f"{outcome.status}: {outcome.reason}")
+        for offender in outcome.offenders:
             print(f"    {offender.label}  {offender.check}: {offender.detail}")
 
 
-def _run_regression(report: RunReport, settings: dict[str, Any], args: argparse.Namespace) -> int:
-    baseline_path = resolve_path(
-        args.baseline or settings.get("baseline_path", "baselines/baseline.json")
-    )
-    try:
-        baseline = load_baseline(baseline_path)
-    except AskbackError as exc:
-        print(f"\nRegression check skipped: {exc}")
-        return EXIT_OK
+def _print_regression(decision: Decision) -> None:
+    result = decision.regression
+    if result is None:
+        print(f"\nRegression check skipped: {decision.regression_skipped}")
+        return
+    assert decision.baseline_path is not None  # set whenever a comparison was made
 
-    comparator = RegressionComparator(
-        tolerance=float(settings.get("regression_tolerance", 0.05))
-    )
-    result = comparator.compare(baseline, report)
-
-    print(f"\nRegression vs baseline ({baseline_path.name}):")
+    print(f"\nRegression vs baseline ({decision.baseline_path.name}):")
     print(
         f"  mean {result.baseline_mean:.3f} -> {result.candidate_mean:.3f} "
         f"({result.mean_delta:+.3f})   "
@@ -504,8 +457,6 @@ def _run_regression(report: RunReport, settings: dict[str, Any], args: argparse.
             print(f"  {label}: {_case_line(delta)}")
     for reason in result.reasons:
         print(f"  {reason}")
-
-    return EXIT_OK if result.passed else EXIT_REGRESSION
 
 
 def _case_line(delta: CaseDelta) -> str:

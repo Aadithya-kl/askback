@@ -50,6 +50,12 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Added
 
+- **A programmatic API: `askback.evaluate` and `askback.gate`** (`docs/api.md`). `evaluate`
+  returns a `RunReport`; `gate` returns a `Decision` with the exit code `askback eval` would
+  give, baseline comparison included. A pass rate is not a verdict: a `RunReport` raises if
+  used as a condition. Reports record `selection` and count `unmeasured_checks`, and the
+  command prints that count. The adapter seam is explicitly not yet stable.
+
 - **Client-held conversation history for the `http` adapter.** `agent.conversation.history`
   declares where the message list goes and how an entry is written, so multi-turn cases and
   clarification rounds work against an agent that keeps no sessions.
