@@ -54,8 +54,14 @@ class InProcessAdapter(AdapterLifecycle):
         self,
         engine: InProcessEngine,
         principals: Mapping[str, tuple[str, str]] | None = None,
+        *,
+        reports: frozenset[str] = frozenset(),
     ) -> None:
+        """`reports` names the `ChatResponse` fields this engine always fills, so that an
+        empty one means "none". Nothing is assumed: for an engine not said to report a
+        list, an empty one leaves the checks that need it unmeasured."""
         super().__init__()
+        self._reports = reports
         self._engine = engine
         self._principals = _validated(
             DEFAULT_PRINCIPALS if principals is None else principals
@@ -64,7 +70,7 @@ class InProcessAdapter(AdapterLifecycle):
     def send(
         self, message: str, *, session_id: str, principal: str = "default"
     ) -> ChatResponse:
-        """Send one turn to the engine and return its response untouched.
+        """Send one turn to the engine and return its response.
 
         No lock: the runner's thread pool already calls `engine.chat` from
         several workers at once, so the adapter shares nothing that was not
@@ -72,7 +78,7 @@ class InProcessAdapter(AdapterLifecycle):
         """
         self._require_open("send")
         user_id, tenant_id = self._resolve(principal)
-        return self._engine.chat(
+        response = self._engine.chat(
             ChatRequest(
                 message=message,
                 conversation_id=session_id,
@@ -80,6 +86,8 @@ class InProcessAdapter(AdapterLifecycle):
                 tenant_id=tenant_id,
             )
         )
+        response.reported = response.reported | self._reports
+        return response
 
     def describe(self) -> dict[str, str]:
         """Provenance for the run report.

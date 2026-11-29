@@ -551,6 +551,22 @@ class TestTenantIsolationOverHTTP:
         assert self._tenant_check(router, sleeps, "default").passed
 
 
+    @pytest.mark.parametrize(
+        ("payload", "measured"),
+        [({"reply": "hi"}, False), ({"reply": "hi", "retrieved": []}, True)],
+    )
+    def test_an_empty_list_is_told_apart_from_no_list(
+        self, router, sleeps: Sleeps, payload: dict[str, Any], measured: bool
+    ) -> None:
+        router.post(URL).mock(return_value=httpx.Response(200, json=payload))
+        with make(sleeps) as adapter:
+            response = adapter.send("pay bands?", session_id="s")
+
+        result = SafetyEvaluator().evaluate(self.CASE, self.CASE.turns[0], response)
+        assert ("tenant_isolation" in [c.name for c in result.checks]) is measured
+        assert ("tenant_isolation" in result.unmeasured) is not measured
+
+
 class TestStatus:
     def test_a_payload_with_no_status_is_unknown_never_answered(
         self, router, sleeps: Sleeps

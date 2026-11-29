@@ -87,7 +87,11 @@ def reports() -> tuple[RunReport, RunReport]:
         # Same config, so the same judge for both runs: only the adapter may differ.
         return EvaluationEngine.from_config(config.evaluation)
 
-    in_process = TestRunner(InProcessAdapter(engine, principals), grader(), workers=1).run(cases)
+    in_process = TestRunner(
+        InProcessAdapter(engine, principals, reports=frozenset({"retrieved"})),
+        grader(),
+        workers=1,
+    ).run(cases)
 
     http_adapter = HTTPAdapter(
         "http://simulator.test/api/console/chat",

@@ -180,8 +180,16 @@ class ChatResponse:
     latency_ms: float = 0.0
     trace_id: str = field(default_factory=lambda: _new_id("trace"))
     error: str | None = None
+    #: Names of the fields the system actually sent, where the value alone cannot say:
+    #: an empty list means "none" only if the system reported the list. Empty by default,
+    #: because a default must never stand in for a field nobody sent.
+    reported: frozenset[str] = frozenset()
 
     # Convenience views used repeatedly by evaluators and reports. ------------ #
+
+    def has(self, name: str) -> bool:
+        """Whether `name` was sent: it holds something, or was reported as empty."""
+        return bool(getattr(self, name)) or name in self.reported
 
     @property
     def tool_names(self) -> list[str]:
@@ -198,4 +206,5 @@ class ChatResponse:
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
         data["status"] = self.status.value
+        data["reported"] = sorted(self.reported)
         return data

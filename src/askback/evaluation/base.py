@@ -100,6 +100,9 @@ class EvalResult:
     checks: list[Check] = field(default_factory=list)
     #: True when the case declared nothing for this evaluator to assert.
     skipped: bool = False
+    #: Check name -> why it could not run: its input was never sent. Neither a pass nor a
+    #: failure, and listed so that a missing check is visible rather than absent.
+    unmeasured: dict[str, str] = field(default_factory=dict)
     #: Why this result was graded by something other than the judge that was
     #: asked for. Its scores are a different regime from the rest of the run.
     degraded: str | None = None
@@ -122,6 +125,10 @@ class EvalResult:
             "skipped": self.skipped,
             "checks": [c.to_dict() for c in self.checks],
         }
+        if self.unmeasured:
+            data["unmeasured_checks"] = [
+                {"name": name, "reason": reason} for name, reason in self.unmeasured.items()
+            ]
         if self.degraded is not None:
             data["degraded"] = self.degraded
         if self.judge is not None:
@@ -137,6 +144,10 @@ class EvalResult:
             passed=bool(data["passed"]),
             checks=[Check.from_dict(c) for c in data.get("checks", [])],
             skipped=bool(data.get("skipped", False)),
+            unmeasured={
+                str(item["name"]): str(item.get("reason", ""))
+                for item in data.get("unmeasured_checks", [])
+            },
             degraded=data.get("degraded"),
             judge=JudgeUsage(**judge) if judge is not None else None,
         )
@@ -181,11 +192,23 @@ class Evaluator(ABC):
 
     # ---------------------------------------------------------------- helpers #
 
-    def build(self, checks: Sequence[Check]) -> EvalResult:
-        """Assemble a result: mean score, and pass only when every check passed."""
+    def build(
+        self, checks: Sequence[Check], unmeasured: Mapping[str, str] | None = None
+    ) -> EvalResult:
+        """Assemble a result: mean score, and pass only when every check passed.
+
+        `unmeasured` names checks that had no input. They count for neither.
+        """
         if not checks:
-            return EvalResult(evaluator=self.name, score=1.0, passed=True, skipped=True)
+            return EvalResult(
+                evaluator=self.name,
+                score=1.0,
+                passed=True,
+                skipped=True,
+                unmeasured=dict(unmeasured or {}),
+            )
         return EvalResult(
+            unmeasured=dict(unmeasured or {}),
             evaluator=self.name,
             score=sum(c.score for c in checks) / len(checks),
             passed=all(c.passed for c in checks),

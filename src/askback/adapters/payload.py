@@ -126,6 +126,18 @@ def dig(payload: Any, path: str) -> Any:
     return node
 
 
+def reported_fields(payload: Any, mapping: Mapping[str, str]) -> frozenset[str]:
+    """Which `ChatResponse.reported` fields this payload actually carried.
+
+    A list counts when its path holds a list, empty included. A missing path or a null is
+    not a report of "none".
+    """
+    lists = (("retrieved", "retrieved"),)
+    return frozenset(
+        name for name, key in lists if isinstance(dig(payload, mapping[key]), list)
+    )
+
+
 def status_from(raw: Any) -> ResponseStatus:
     """Map the agent's status string, or say we cannot. Never a success default."""
     if isinstance(raw, str):
@@ -199,6 +211,7 @@ __all__ = [
     "citation",
     "dig",
     "fill",
+    "reported_fields",
     "status_from",
     "tool",
     "validated_headers",

@@ -70,6 +70,7 @@ from .payload import (
     citation,
     dig,
     fill,
+    reported_fields,
     status_from,
     tool,
     validated_headers,
@@ -718,6 +719,7 @@ class SocketIOAdapter(AdapterLifecycle):
             retrieved=[chunk(i, c) for i, c in enumerate(self._list(merged, "retrieved"))],
             tool_calls=[tool(i, t) for i, t in enumerate(self._list(merged, "tools"))],
             latency_ms=round(latency_ms, 3),
+            reported=reported_fields(merged, m),
         )
 
     def _list(self, merged: dict[str, Any], key: str) -> list[Any]:

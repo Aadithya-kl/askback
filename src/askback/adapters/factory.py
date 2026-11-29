@@ -63,7 +63,9 @@ def build_adapter(
                 "was passed to build_adapter(engine=...). The example simulator provides one "
                 "from a source checkout: see examples/hr."
             )
-        return InProcessAdapter(engine, _principals(agent))
+        # The engine a config can name is the example simulator, which runs its own
+        # retrieval: an empty list from it means it retrieved nothing.
+        return InProcessAdapter(engine, _principals(agent), reports=frozenset({"retrieved"}))
 
     if name == "http":
         try:

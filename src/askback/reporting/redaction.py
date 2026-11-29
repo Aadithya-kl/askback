@@ -74,7 +74,7 @@ _METRIC_KEYS = frozenset({
     "samples_planned", "min_passing_samples", "passing_samples", "flaky", "index",
     "session_id", "evaluated", "evaluator", "skipped", "judge", "name", "severity",
 })
-_METRIC_CONTAINERS = frozenset({"results", "checks", "turns", "samples"})
+_METRIC_CONTAINERS = frozenset({"results", "checks", "unmeasured_checks", "turns", "samples"})
 
 
 def resolve_mode(evaluation: Mapping[str, Any], override: str | None = None) -> str:

@@ -51,6 +51,7 @@ from .payload import chunk as _chunk
 from .payload import citation as _citation
 from .payload import dig as _dig
 from .payload import fill as _fill
+from .payload import reported_fields as _reported
 from .payload import status_from as _status
 from .payload import tool as _tool
 from .payload import validated_headers as _validated_headers
@@ -317,6 +318,7 @@ class HTTPAdapter(AdapterLifecycle):
             retrieved=[_chunk(i, c) for i, c in enumerate(self._list(payload, "retrieved"))],
             tool_calls=[_tool(i, t) for i, t in enumerate(self._list(payload, "tools"))],
             latency_ms=round(latency_ms, 3),
+            reported=_reported(payload, m),
         )
 
     def _list(self, payload: dict[str, Any], key: str) -> list[Any]:

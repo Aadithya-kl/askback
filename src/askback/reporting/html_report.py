@@ -260,6 +260,11 @@ def _turn_block(turn: TurnResult) -> str:
 def _checks_table(results: Sequence[EvalResult]) -> str:
     rows: list[str] = []
     for result in results:
+        for name, reason in result.unmeasured.items():
+            rows.append(
+                f"<tr><td><code>{escape(result.evaluator)}.{escape(name)}</code></td>"
+                f'<td colspan="3" class="meta">not measured &mdash; {escape(reason)}</td></tr>'
+            )
         if result.skipped:
             rows.append(
                 f'<tr><td><code>{escape(result.evaluator)}</code></td><td colspan="3" class="meta">'
