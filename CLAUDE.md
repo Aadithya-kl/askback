@@ -48,8 +48,10 @@ the framework must still import and run, including the default `askback eval`.
   purpose**: 81 of 101 pass and 28 critical checks fail, which are the simulator's real flaws
   (`examples/hr/README.md`). Do not make it green by relaxing an expectation (invariant 9).
 
-**Never present any of these numbers as results about a real agent: this framework has never
-been run against one.**
+**Never present any of these numbers as results about a real agent.** The framework has been
+run against one real agent, and only the degenerate case: Ollama `v0.40.17` serving
+`llama3.2:1b` on a developer machine, a model server and not a deployed agent. Four more are
+pending (`docs/VALIDATION.md`).
 
 ---
 
@@ -254,8 +256,11 @@ useful guidance if you write HR suites of your own:
 reason is that it needs traffic from a real system to be built against.
 
 ### Blocked on a real agent
-The adapters' code is done and its tests pass, but only against the demo agent, the simulator
-and our own example servers. Before pointing an adapter at a real system, find out:
+The adapters' code is done and its tests pass against the demo agent, the simulator and our own
+example servers. The one real agent run so far is the degenerate case: Ollama `v0.40.17` serving
+`llama3.2:1b` on a developer machine, a model server and not a deployed agent. It used the HTTP
+adapter; Socket.IO has only met our own server. Four more agents are pending
+(`docs/VALIDATION.md`). Before pointing an adapter at a real system, find out:
 1. Does the API expose the resolved sub-agent / route per turn?
 2. Does it return the retrieved chunks and citations?
 3. Is there a stable session or conversation id for multi-turn?

@@ -10,14 +10,14 @@ why, not how.
 
 ---
 
-## Where it stands today (v0.1.0, unreleased)
+## Where it stands today (amended 2026-11-29)
 
 | | |
 |---|---|
 | Framework | 12.3k lines under `src/askback`, 7.7k lines of tests, 769 passing |
 | Gates | `ruff`, `mypy --strict` with no exemption list, `pytest --strict-env` — all clean |
-| Validated against | the built-in demo agent, the bundled HR simulator, two example servers we wrote. **No real agent.** |
-| Installable by a stranger | **No.** Not on PyPI, no tag, no release. The README's first instruction is `git clone`. |
+| Validated against | the built-in demo agent, the bundled HR simulator, two example servers we wrote, and **one real agent, the degenerate case**: Ollama `v0.40.17` serving `llama3.2:1b` on a developer machine, a model server and not a deployed agent. Four more are pending ([VALIDATION.md](VALIDATION.md)). |
+| Installable by a stranger | **Yes.** `pip install askback`: on PyPI since 0.1.0, tagged and released. |
 | Time from `pip install` to a finding about *your* agent | unbounded: you must write a config and a suite first |
 | Distribution surface | a CLI, and a workflow file to copy by hand |
 
@@ -64,8 +64,8 @@ Anything that does neither is a non-goal, listed at the bottom.
 
 *Cost: days. Blocks every other phase, including any launch.*
 
-Right now the single largest defect in this repository is that `pip install askback` does
-nothing. Nothing else is worth doing first.
+When this phase was written, the single largest defect in this repository was that
+`pip install askback` did nothing, so it came first. 0.1.0 has since been published.
 
 - Claim the `askback` name on PyPI and publish 0.1.0 through **trusted publishing** (OIDC, no
   long-lived token in the repo), with attestations.
@@ -90,9 +90,11 @@ README's first command is that, not `git clone`.
 
 *Cost: 2–3 weeks, most of it reading failures. The highest-value work in this document.*
 
-The README's first table says the framework has never been run against a real agent. That
-honesty is the right call and it is also, today, the reason a serious reader closes the tab.
-The fix is not to soften the sentence. It is to make it untrue.
+When this phase was written, the README's first table said the framework had never been run
+against a real agent. That honesty was the right call and also the reason a serious reader
+closes the tab. The fix was not to soften the sentence. It was to make it untrue. One run since,
+against the degenerate case (Ollama serving a 1B model, a model server), has only begun that;
+four agents are pending.
 
 There are a dozen conversational agents on GitHub that anyone can run in a container:
 chat-over-your-docs assistants, support-bot starters, RAG templates, open deployments of

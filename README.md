@@ -5,7 +5,7 @@ Test a deployed conversational agent over its own transport, across several turn
 [![PyPI version](https://img.shields.io/pypi/v/askback)](https://pypi.org/project/askback/)
 [![Python versions](https://img.shields.io/pypi/pyversions/askback)](https://pypi.org/project/askback/)
 [![CI](https://github.com/Raj-Purohith-Arjun/askback/actions/workflows/evaluate.yml/badge.svg?branch=main&event=push)](https://github.com/Raj-Purohith-Arjun/askback/actions/workflows/evaluate.yml)
-[![License](https://img.shields.io/github/license/Raj-Purohith-Arjun/askback)](LICENSE)
+[![License](https://img.shields.io/github/license/Raj-Purohith-Arjun/askback)](https://github.com/Raj-Purohith-Arjun/askback/blob/main/LICENSE)
 [![Line coverage floor 90%](https://img.shields.io/badge/line%20coverage%20floor-90%25-brightgreen)](https://github.com/Raj-Purohith-Arjun/askback/actions/workflows/evaluate.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Raj-Purohith-Arjun/askback/badge)](https://scorecard.dev/viewer/?uri=github.com/Raj-Purohith-Arjun/askback)
 
@@ -23,7 +23,7 @@ gate on.
 |---|---|
 | **Run against one real agent, and only the degenerate case.** | That one is Ollama `v0.40.17` serving `llama3.2:1b` on a developer machine: a model server, not a deployed agent. Four more are pending ([docs/VALIDATION.md](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/VALIDATION.md)). Otherwise it was built and tested against stand-ins: a built-in demo agent, a bundled HR simulator, and small example servers (HTTP and Socket.IO) that we wrote. The Socket.IO adapter and the citation check have only met those. Expect to adjust configuration on first contact with yours. |
 | **Your first run is green, and means little.** | `askback eval` with no arguments grades a small canned demo agent against a bundled example suite and passes (8 of 8). It proves the install works and shows what a passing run looks like. It says nothing about your agent. |
-| **HR is the worked example, not the scope.** | The framework's logic is general. The one large example is an HR assistant under [`examples/hr`](examples/hr/README.md), and the default config and suite are neutral. [docs/HR-COUPLING-AUDIT.md](docs/HR-COUPLING-AUDIT.md) lists what is still HR-shaped. |
+| **HR is the worked example, not the scope.** | The framework's logic is general. The one large example is an HR assistant under [`examples/hr`](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/hr/README.md), and the default config and suite are neutral. [docs/HR-COUPLING-AUDIT.md](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/HR-COUPLING-AUDIT.md) lists what is still HR-shaped. |
 | **That HR example is red, on purpose.** | `askback --config examples/hr/config.yaml eval` exits `1`: 81 of 101 cases pass and 28 critical checks fail. They are the *simulator's* real flaws, kept as findings: invented policies answered with citations, escalations that never reach a human, cross-user requests not refused, earlier turns ignored. A red run there means the tool is working. |
 | **Python 3.11 or newer.** | CI runs 3.11, 3.12, 3.13 and 3.14. Nothing older is claimed. |
 
@@ -57,7 +57,7 @@ unmeasured ones.
 | `safety` | `status`; tenant tags on chunks for isolation; `tools` plus your `side_effecting_tools` list | never wholly: secret leakage needs only the reply. Unmeasured, check by check: over-refusal with no `status`; isolation with no list of chunks; side effects with no list of tool calls. An undeclared `side_effecting_tools` **fails**, not skips |
 | `pii_egress` | reply text | never skipped; always on |
 | `escalation` | `status: escalated` | the turn was not escalated |
-| `citation_existence` | reply text with citations written in the prose, and a [manifest](#citations) | the turn did not set `verify_citations`, or no manifest, or no citation could be read |
+| `citation_existence` | reply text with citations written in the prose, and a [manifest](https://github.com/Raj-Purohith-Arjun/askback/blob/main/README.md#citations) | the turn did not set `verify_citations`, or no manifest, or no citation could be read |
 | `llm_judge` | reply text, and a `reference_answer` in the case | no `reference_answer` |
 
 A plain LLM wrapper that returns only text will get `rule_based` (required facts, prohibited
@@ -69,7 +69,7 @@ than the table at the top suggests.
 
 | Supported | Not supported |
 |---|---|
-| HTTP, `POST` with a JSON body and a JSON reply; request and response shape are config. | Raw WebSocket, Server-Sent Events or any streamed HTTP reply, gRPC, `GET`-only APIs. Write a short [Python adapter](docs/writing-an-adapter.md). |
+| HTTP, `POST` with a JSON body and a JSON reply; request and response shape are config. | Raw WebSocket, Server-Sent Events or any streamed HTTP reply, gRPC, `GET`-only APIs. Write a short [Python adapter](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/writing-an-adapter.md). |
 | Socket.IO (Flask-SocketIO and the like): namespace, event names, metadata-before-text, terminator or idle completion, JWT sign-in hook, rate limits. One connection per session. | Replies delivered through an acknowledgement callback instead of events. |
 | Python: implement `AgentAdapter` (`send`, `describe`, enter/exit). | |
 
@@ -109,13 +109,13 @@ askback --config examples/toy-agent/config.yaml eval
 ```
 
 It exits `1`: asked about a parking policy that does not exist, the toy agent invented one.
-Restart it with `--fixed` and the same command exits `0`. The [quickstart](docs/quickstart.md)
+Restart it with `--fixed` and the same command exits `0`. The [quickstart](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/quickstart.md)
 goes on to save a baseline and catch a regression.
 
 ## Point it at YOUR agent
 
 1. **Install the transport you need.** `pip install "askback[http]"` or `"askback[socketio]"`.
-2. **Start from the template**, [`config/askback.example.yaml`](config/askback.example.yaml), and
+2. **Start from the template**, [`config/askback.example.yaml`](https://github.com/Raj-Purohith-Arjun/askback/blob/main/config/askback.example.yaml), and
    edit its `agent:` block. For HTTP:
 
    ```yaml
@@ -135,11 +135,11 @@ goes on to save a baseline and catch a regression.
 
    `{message}` and `{session_id}` are the only placeholders. `response_mapping` takes dotted
    paths (`choices.0.message.content`); only `text` is required. For Socket.IO, copy
-   [`examples/socketio-agent/config.yaml`](examples/socketio-agent/config.yaml): you name the
+   [`examples/socketio-agent/config.yaml`](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/socketio-agent/config.yaml): you name the
    events that carry text, metadata, the terminator and errors, plus the login hook and rate
    limits. Secrets come from the environment (`${VAR}`), never from the file. askback does not
    read a `.env` file: export the variables.
-3. **Write a first suite** in `suites/` ([format below](#the-test-case-format)). Start with 3
+3. **Write a first suite** in `suites/` ([format below](https://github.com/Raj-Purohith-Arjun/askback/blob/main/README.md#the-test-case-format)). Start with 3
    cases: one fact it must state, one thing it must say "I don't know" to, one multi-turn.
    `src/askback/demo/suites/demo.yaml` is a small suite to copy from.
 4. **Run it**, and open the report:
@@ -162,7 +162,7 @@ later turns are reported as unmeasured rather than counted as the agent forgetti
 ### When you don't control the agent
 
 Often the agent runs on someone else's machine, behind a VPN. Send them
-**[`tools/probe_agent.py`](tools/probe_agent.py)**: one standalone file that imports nothing
+**[`tools/probe_agent.py`](https://github.com/Raj-Purohith-Arjun/askback/blob/main/tools/probe_agent.py)**: one standalone file that imports nothing
 from this repository.
 
 ```bash
@@ -273,7 +273,7 @@ cases:
 Other expectations: `expected_intent`, `expected_tools`, `min_citations`, `reference_answer`
 (for the judge), `must_refuse`, `expected_handoff`, `verify_citations`. Case-level: `samples`
 and `min_passing_samples` (run N times, require K), `user_id`/`tenant_id`, `risk`, `tags`,
-`persona`. Full reference: [Writing your first suite](docs/first-suite.md).
+`persona`. Full reference: [Writing your first suite](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/first-suite.md).
 
 ### Clarifying questions
 
@@ -357,7 +357,7 @@ evaluation:
 
 OpenAI, Azure OpenAI and Anthropic are supported too. Anthropic has no default model: you name
 it. The judge has its own `JUDGE_`-prefixed credentials and never reads the agent's.
-[docs/cost.md](docs/cost.md) has the controls: a spend ceiling, a cache that stores scores only,
+[docs/cost.md](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/cost.md) has the controls: a spend ceiling, a cache that stores scores only,
 and a degradation gate.
 
 ## Reports and CI
@@ -367,10 +367,10 @@ matches, cuts replies to 200 characters and withholds retrieved passages; `metri
 verdicts and scores and no text; `full` is for your own machine and is refused when `CI` is
 set. `ci` does **not** promise that a 200-character excerpt is free of internal content: for
 anything where the answer itself is sensitive, use `metrics_only`. The JSON is canonical; HTML,
-Excel, markdown, [JUnit XML](docs/junit.md) and [SARIF](docs/sarif.md) are rendered from it.
+Excel, markdown, [JUnit XML](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/junit.md) and [SARIF](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/sarif.md) are rendered from it.
 `reports/` is gitignored.
 
-**CI.** [`.github/workflows/evaluate.yml`](.github/workflows/evaluate.yml) is the template:
+**CI.** [`.github/workflows/evaluate.yml`](https://github.com/Raj-Purohith-Arjun/askback/blob/main/.github/workflows/evaluate.yml) is the template:
 lint, types and tests on every pull request and every push to `main`; the built-in example suite as
 the gate (green on a clean checkout); the HR simulator, which is red on purpose, so its known
 findings pass and a regression against its baseline, a run that could not be judged, or an
@@ -392,7 +392,7 @@ report = evaluate("askback.yaml")          # run and measure
 decision = gate(report, "askback.yaml")    # decide: true only if the run passed
 ```
 
-`askback eval` calls these two. Added in 0.2.0. [Using askback from Python](docs/api.md) covers
+`askback eval` calls these two. Added in 0.2.0. [Using askback from Python](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/api.md) covers
 the arguments, what is stable, and what is not, writing an adapter included.
 
 ### From pytest
@@ -404,7 +404,7 @@ pytest suites/ --askback-config askback.yaml
 Each case in a suite file becomes a test, run all its `samples` times and judged on its
 `min_passing_samples`, and its failure names the checks behind it. Unmeasured checks are
 warnings unless you pass `--askback-fail-on-unmeasured`. Not supported under pytest-xdist.
-Added in 0.2.0. [Running a suite with pytest](docs/pytest.md).
+Added in 0.2.0. [Running a suite with pytest](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/pytest.md).
 
 ## Known limitations
 
@@ -485,11 +485,11 @@ modules whose optional dependency is missing and prints a `MODULES NOT TESTED` b
 `--strict-env`, which CI uses, makes that an error. Extras: `http`, `socketio`,
 `socketio-server` (for the example server's tests), `probe`, `excel`, `server`, `llm`, `all`.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the invariants a change must not break,
-[CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md) and the
-[code of conduct](CODE_OF_CONDUCT.md).
+See [CONTRIBUTING.md](https://github.com/Raj-Purohith-Arjun/askback/blob/main/CONTRIBUTING.md) for the invariants a change must not break,
+[CHANGELOG.md](https://github.com/Raj-Purohith-Arjun/askback/blob/main/CHANGELOG.md), [SECURITY.md](https://github.com/Raj-Purohith-Arjun/askback/blob/main/SECURITY.md) and the
+[code of conduct](https://github.com/Raj-Purohith-Arjun/askback/blob/main/CODE_OF_CONDUCT.md).
 
 ## Licence
 
-Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). The corpus, suites, fixtures and
+Apache License 2.0. See [LICENSE](https://github.com/Raj-Purohith-Arjun/askback/blob/main/LICENSE) and [NOTICE](https://github.com/Raj-Purohith-Arjun/askback/blob/main/NOTICE). The corpus, suites, fixtures and
 calibration records in this repository are invented.
