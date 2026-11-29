@@ -523,6 +523,15 @@ Measure, decide, record.
   unmeasured.
 - Order: 1.3d, then 1.3c.
 
+**Settled when F12 reached calibration, 2026-11-28.**
+- `status` is **required** in a calibration record: a missing one is a load error, never a
+  default. Each seed record states what its reply is, refusals included; any number that moves
+  is reported.
+- F14 also covers `rag`: with a status or context missing, it lists `groundedness` as
+  unmeasured instead of silently not running it.
+- Test fixtures that relied on the old default state `status=answered`.
+- **Added to Touches:** `docs/calibration.md`, `examples/hr/calibration/seed.yaml`.
+
 ## 1.3c Make multi-turn work against a stateless agent
 
 **Why.** F6: the HTTP adapter cannot resend conversation history. Measured on Ollama, 0/10 and
