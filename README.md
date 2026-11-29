@@ -378,6 +378,23 @@ nightly run with a model judge under a spending ceiling. The nightly runs only w
 configured; with none it reports itself **skipped, with the reason**, and a nightly that cannot
 grade is red, never green. Actions are pinned by commit SHA and dev tools by `constraints.txt`.
 
+## From Python
+
+> **A pass rate is not a verdict.** A run can pass most of its cases and still fail on one
+> critical check, can pass while some checks never ran, and can pass because you ran only a
+> subset. Ask `gate()`.
+
+```python
+from askback import evaluate, gate
+
+report = evaluate("askback.yaml")          # run and measure
+decision = gate(report, "askback.yaml")    # decide: true only if the run passed
+```
+
+`askback eval` calls these two. They are not in the 0.1.0 release: until the next one,
+install from a clone. [Using askback from Python](docs/api.md) covers the arguments, what is
+stable, and what is not, writing an adapter included.
+
 ## Known limitations
 
 - **Never validated against a real agent.** See Status. Treat first runs as configuration
