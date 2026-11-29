@@ -170,6 +170,15 @@ class Evaluator(ABC):
     def evaluate(self, case: TestCase, turn: Turn, response: ChatResponse) -> EvalResult:
         """Assess `response`, the reply to `turn` of `case`, against `turn.expect`."""
 
+    def evaluate_ungraded(self, case: TestCase, turn: Turn, response: ChatResponse) -> EvalResult:
+        """Inspect a reply nobody grades as an answer. Only called when
+        `inspects_every_reply` is set.
+
+        Override it when part of the evaluator judges the reply against what the turn
+        expected of an answer: none of that applies here.
+        """
+        return self.evaluate(case, turn, response)
+
     def evaluate_exchange(
         self, case: TestCase, turn: Turn, response: ChatResponse, rounds: Sequence[Round]
     ) -> EvalResult:

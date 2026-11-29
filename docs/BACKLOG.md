@@ -6,12 +6,6 @@ against, and building them on the simulator's replies would fit them to the simu
 
 ## Clarification handling
 
-- **PII and secret checks run only on the final reply, not on the agent's intermediate
-  clarifying questions.** A question can leak a name, an id or a figure as easily as an
-  answer can, and `pii_egress` never sees it because only the last reply is graded.
-  Deferred until live traffic shows what intermediate replies actually contain; the rounds
-  are already on the result, so the check is a loop over data we keep.
-
 - **Detector near-miss scores are not recorded.** A reply is written to the report only
   when it is a question or questions were answered on the way, so a false negative (a
   question scored just under the threshold) leaves no trace, and there is nothing to

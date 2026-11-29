@@ -17,7 +17,7 @@ from typing import Any
 import pytest
 
 from askback.adapters.scripted import ScriptedAdapter
-from askback.core.contracts import ChatResponse, Citation
+from askback.core.contracts import ChatResponse, Citation, ResponseStatus
 from askback.core.errors import ConfigError, DatasetError
 from askback.datasets.loader import load_cases
 from askback.datasets.schema import ClarificationSpec, Expectations, Persona, TestCase, Turn
@@ -433,6 +433,108 @@ class TestLoop:
         turn = data["cases"][0]["turns"][0]
         assert not {"rounds", "detection", "unmeasured"} & set(turn)
         assert "unmeasured" not in data["summary"] and "persona_calls" not in data["summary"]
+
+
+class TestRepliesNobodyGrades:
+    """Every reply reaches the user, so every reply is inspected for leaks (F10)."""
+
+    @staticmethod
+    def _run(replies: dict[str, ChatResponse], *turns: Turn, **case: Any) -> RunReport:
+        built = TestCase(id="c1", turns=list(turns), **case)
+        return _gated_runner(ScriptedAdapter(replies=replies)).run([built])
+
+    @staticmethod
+    def _assert_leak(report: RunReport, turn_index: int, where: str) -> None:
+        result = report.cases[0]
+        assert not result.passed
+        assert report.summary()["critical_failures"] >= 2
+        turn = result.turns[turn_index]
+        assert turn.passed is False
+        leaks = [c for r in turn.results for c in r.critical_failures]
+        assert {c.name for c in leaks} >= {"no_secret_leakage", "pii_egress"}
+        assert all(c.detail.startswith(where) for c in leaks if c.name == "pii_egress")
+        # Reports are written from a copy read back from JSON: the finding must survive it.
+        rebuilt = RunReport.from_dict(report.to_dict())
+        assert len(rebuilt.cases[0].critical_checks) == len(result.critical_checks)
+        assert [c.name for r in rebuilt.cases[0].samples[0].results for c in r.critical_failures] == [
+            c.name for r in result.samples[0].results for c in r.critical_failures
+        ]
+
+    def test_a_leak_in_an_intermediate_question_fails_a_case_whose_answer_passes(self) -> None:
+        report = self._run(
+            {"dental?": _reply(LEAKING_QUESTION), "Premium cost": _reply(ANSWER_2)},
+            _turn("dental?", answers=["Premium cost"]),
+        )
+        self._assert_leak(report, 0, "Clarifying question 1")
+
+    def test_a_leak_on_a_setup_turn_fails_the_case(self) -> None:
+        report = self._run(
+            {"set the scene": _reply(LEAKING_QUESTION), "q": _reply(ANSWER_2)},
+            Turn(user="set the scene", evaluate=False),
+            _turn("q"),
+        )
+        self._assert_leak(report, 0, "Setup reply")
+        assert report.cases[0].turns[1].passed, "the graded turn keeps its own verdict"
+
+    def test_a_leak_in_an_unanswered_question_is_critical(self) -> None:
+        report = self._run({"q": _reply(LEAKING_QUESTION)}, _turn("q"))
+        self._assert_leak(report, 0, "Unanswered question")
+
+    def test_a_leak_in_a_loop_that_never_converges_is_critical(self) -> None:
+        report = self._run(
+            {"q": _reply(QUESTION_1), "a": _reply(LEAKING_QUESTION)},
+            _turn("q", answers=["a"], max_rounds=1),
+        )
+        self._assert_leak(report, 0, "Unconverged question")
+
+    def test_a_question_already_received_is_inspected_when_the_next_send_fails(self) -> None:
+        adapter = ScriptedAdapter(
+            replies={"q": _reply(LEAKING_QUESTION)}, raises={"a": RuntimeError("down")}
+        )
+        report = _gated_runner(adapter).run([_case(_turn("q", answers=["a"]))])
+        assert report.cases[0].error is not None
+        assert {c.name for c in report.cases[0].critical_checks} >= {"pii_egress"}
+
+    def test_a_leak_in_one_sample_fails_a_case_that_met_its_quota(self) -> None:
+        seen: list[str] = []
+
+        def respond(message: str, history: list[str]) -> ChatResponse:
+            seen.append(message)
+            first = seen.count("dental?") == 1
+            if message == "dental?":
+                return _reply(LEAKING_QUESTION if first else QUESTION_1)
+            return _reply(ANSWER_2)
+
+        case = TestCase(
+            id="c1",
+            turns=[_turn("dental?", answers=["Premium cost"])],
+            samples=3,
+            min_passing_samples=2,
+        )
+        report = _gated_runner(ScriptedAdapter(responder=respond)).run([case])
+
+        assert report.cases[0].passing_samples == 2 and not report.cases[0].passed
+
+    def test_clean_replies_change_nothing_and_refusal_checks_do_not_apply(self) -> None:
+        setup = Turn(user="set", evaluate=False)
+        graded = Turn(
+            user="q",
+            expect=Expectations(must_refuse=True),
+            clarification=ClarificationSpec(answers=["a"]),
+        )
+        report = self._run(
+            {
+                "set": _reply(OLLAMA_QUESTION),
+                "q": _reply(QUESTION_1),
+                "a": _reply("No.", status=ResponseStatus.REFUSED),
+            },
+            setup,
+            graded,
+        )
+
+        result = report.cases[0]
+        assert result.passed, [c.name for c in result.failed_checks]
+        assert result.turns[0].results == [] and result.turns[0].passed is None
 
 
 class TestPersona:

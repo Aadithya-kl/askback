@@ -13,15 +13,21 @@ an answer, but it still reached the user. Evaluators that set `inspects_every_re
 (safety, PII egress) run on it and can veto it. They cannot lift it: the score stays
 the policy's unless one of them fails critically, so a clean gate never turns a failed
 policy into partial credit.
+
+The same gates `inspect` every other reply nobody grades: intermediate clarifying
+questions, a question that went unanswered or never converged, and the reply to a setup
+turn. Only critical failures are returned, each naming the reply it came from, so a clean
+reply adds nothing to a report or a score. The runner fails the turn and the case on any.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from typing import Any
 
 from ..core.config import resolve_path
-from ..core.contracts import ChatResponse
+from ..core.contracts import ChatResponse, Severity
 from ..core.errors import ConfigError
 from ..core.logging import get_logger
 from ..core.registry import EVALUATORS
@@ -146,6 +152,29 @@ class EvaluationEngine:
             return results, min(score, self.weighted_score(results)), False
         return results, score, passed
 
+    def inspect(
+        self, case: TestCase, turn: Turn, response: ChatResponse, where: str
+    ) -> list[EvalResult]:
+        """Critical findings on a reply that is not graded. `where` names the reply."""
+        found: list[EvalResult] = []
+        for evaluator in self.evaluators:
+            if not evaluator.inspects_every_reply:
+                continue
+            result = self._apply(evaluator, case, turn, response, graded=False)
+            if result.critical_failures:
+                found.append(
+                    EvalResult(
+                        evaluator=result.evaluator,
+                        score=0.0,
+                        passed=False,
+                        checks=[
+                            replace(c, detail=f"{where}: {c.detail}")
+                            for c in result.critical_failures
+                        ],
+                    )
+                )
+        return found
+
     def _apply(
         self,
         evaluator: Evaluator,
@@ -153,9 +182,13 @@ class EvaluationEngine:
         turn: Turn,
         response: ChatResponse,
         rounds: Sequence[Round] = (),
+        *,
+        graded: bool = True,
     ) -> EvalResult:
         """One evaluator's result. A broken evaluator fails its own check, not the run."""
         try:
+            if not graded:
+                return evaluator.evaluate_ungraded(case, turn, response)
             if rounds:
                 return evaluator.evaluate_exchange(case, turn, response, rounds)
             return evaluator.evaluate(case, turn, response)
@@ -167,7 +200,11 @@ class EvaluationEngine:
                 passed=False,
                 checks=[
                     Evaluator.check(
-                        f"{evaluator.name}_error", False, detail=f"{type(exc).__name__}: {exc}"
+                        f"{evaluator.name}_error",
+                        False,
+                        detail=f"{type(exc).__name__}: {exc}",
+                        # A gate that broke did not inspect the reply: that must veto.
+                        severity=Severity.WARNING if graded else Severity.CRITICAL,
                     )
                 ],
             )

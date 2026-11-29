@@ -236,6 +236,8 @@ def _turn_block(turn: TurnResult) -> str:
     """One turn of a multi-turn case: what was asked, the reply, and its checks."""
     if turn.error:
         verdict = '<span class="pill fail">ERROR</span>'
+    elif not turn.evaluated and turn.passed is False:
+        verdict = '<span class="pill fail">FAIL</span> setup turn'
     elif turn.passed is None:
         verdict = "setup turn, not graded"
     else:
@@ -246,8 +248,9 @@ def _turn_block(turn: TurnResult) -> str:
         outcome = f'<p class="meta" style="color:var(--fail)">{escape(turn.error)}</p>'
     else:
         outcome = f'<div class="reply">{escape(turn.reply or "(no reply)")}</div>'
-        if turn.evaluated:
-            outcome += _checks_table(turn.results)
+    # A turn that was not graded still carries any finding on what it received.
+    if turn.results or (turn.evaluated and not turn.error):
+        outcome += _checks_table(turn.results)
 
     return (
         f'<p class="meta"><b>Turn {turn.index}</b> &middot; {verdict} &middot; '

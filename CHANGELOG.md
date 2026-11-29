@@ -24,6 +24,16 @@ config key, an endpoint or a report field, and when it does the entry says so.
   pass nor a failure, so a case can pass without it, and a score can differ from before because
   the check no longer counts towards it. No case verdict moved in this repository's suites.
 
+### Fixed
+
+- **Every reply is inspected for leaks, not only the graded one.** Intermediate clarifying
+  questions, unanswered or unconverged ones, setup replies, and a question settled by a
+  `require` or `forbid` policy never reached `safety` or `pii_egress`, so a reply carrying a
+  credential could sit inside a passing case. Secret leakage, PII egress and tool side effects
+  now run on all of them; a critical finding fails the case, however many samples passed. A
+  custom evaluator opts in with `inspects_every_reply`.
+- **A setup turn that asks a question no longer abandons the case.**
+
 ## [0.1.0] - 2026-11-21
 
 The first release. It starts from a single package that held an HR-style agent and an

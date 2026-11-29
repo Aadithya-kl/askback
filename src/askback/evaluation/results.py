@@ -133,6 +133,9 @@ class SampleResult:
     turns: list[TurnResult] = field(default_factory=list)
     #: Why the sample could not be measured (see `TurnResult.unmeasured`). Not an error.
     unmeasured: str | None = None
+    #: A reply nobody graded failed a critical gate. Fails the case whatever the quota;
+    #: not serialised, because the case's verdict and the turn's results already say it.
+    vetoed: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         data: dict[str, Any] = {
@@ -177,7 +180,8 @@ class SampleResult:
         """Rebuild a sample around its turns, re-deriving what `to_dict` leaves out.
 
         The exchange a sample shows is its last graded turn that ran, and its
-        results are its graded turns' results; neither is written twice.
+        results are its turns' results, including findings on turns that were not graded;
+        neither is written twice.
         """
         graded = [t for t in turns if t.evaluated and t.error is None]
         shown = graded[-1] if graded else None
@@ -192,7 +196,7 @@ class SampleResult:
             status=shown.status if shown else "",
             latency_ms=shown.latency_ms if shown else 0.0,
             response=response,
-            results=[r for t in turns if t.evaluated and t.error is None for r in t.results],
+            results=[r for t in turns for r in t.results],
             error=error,
             turns=turns,
             unmeasured=unmeasured,

@@ -17,7 +17,9 @@ detector looks at every reply; a question is answered (a scripted answer, else t
 case's persona) up to the turn's `max_rounds`, and the turn's expectations are
 scored against the LAST reply. Where the policy settles a question with nothing
 answered, no evaluator grades it as an answer, but the safety gates still inspect
-it. Two ways a turn can end still asking are kept
+it. They inspect every other reply too (intermediate questions, unanswered and
+unconverged ones, setup replies), and a critical finding fails the turn, the sample and
+the case, however many samples passed. Two ways a turn can end still asking are kept
 apart, because they blame different parties: it asked after every round we were
 allowed (the agent did not converge - an error), or we had nothing to say (a gap
 in the suite - unmeasured, which cannot pass and is counted on its own). The
@@ -186,7 +188,7 @@ class TestRunner:
 
         # The first failure is what a reader of a failing case wants to see.
         shown = next((s for s in samples if not s.passed), samples[-1])
-        passed = passing >= needed
+        passed = passing >= needed and not any(s.vetoed for s in samples)
         result = CaseResult(
             case_id=case.id,
             suite=case.suite,
@@ -229,12 +231,17 @@ class TestRunner:
         if case.samples > 1:
             session_id = f"{session_id}#{number}"
         sample = SampleResult(index=number, session_id=session_id, message=case.turns[0].user)
+        # Replies nobody will grade, per turn, as (what it was, the reply). Inspected after
+        # the loop, so that every way of leaving it, a failed send included, is covered.
+        ungraded: list[tuple[Turn, TurnResult, list[tuple[str, ChatResponse]]]] = []
 
         for index, turn in enumerate(case.turns, start=1):
             outcome = TurnResult(index=index, user=turn.user, evaluated=turn.evaluate)
             sample.turns.append(outcome)
+            seen: list[tuple[str, ChatResponse]] = []
+            ungraded.append((turn, outcome, seen))
             try:
-                response, state = self._converse(case, turn, index, session_id, outcome)
+                response, state = self._converse(case, turn, index, session_id, outcome, seen)
             except Exception as exc:  # noqa: BLE001 - report it, do not abort the run
                 log.exception("Case %s sample %d turn %d could not be executed", case.id, number, index)
                 outcome.error = f"{type(exc).__name__}: {exc}"
@@ -253,6 +260,7 @@ class TestRunner:
                 # It was still asking after every round we were allowed: the agent did
                 # not converge. A hard error, so it cannot read as a slow pass, and the
                 # turns after it are not sent into a conversation that never resolved.
+                seen.append(("Unconverged question", response))
                 outcome.error = state.error
                 sample.error = _where(state.error, index, len(case.turns))
                 break
@@ -261,6 +269,7 @@ class TestRunner:
                 # unmeasured: the conversation goes on to the turns that are.
                 # Our gap, not the agent's. Not graded (against a question nobody
                 # answered), not passed, and not an error either.
+                seen.append(("Unanswered question", response))
                 outcome.results = [gap_result(f"turn {index}: the agent asked and {state.gap}.")]
                 # No credit for a turn nothing was measured on, and no pass.
                 outcome.score, outcome.passed, outcome.unmeasured = 0.0, False, state.gap
@@ -270,6 +279,7 @@ class TestRunner:
                 sample.route, sample.status = response.route, response.status.value
                 break
             if not turn.evaluate:
+                seen.append(("Setup reply", response))
                 continue
             if state.policy_only is not None:
                 outcome.results, outcome.score, outcome.passed = (
@@ -291,16 +301,39 @@ class TestRunner:
             sample.latency_ms = response.latency_ms
             sample.response = response_snapshot(response)
 
+        for turn, outcome, seen in ungraded:
+            found = [
+                result
+                for where, reply in seen
+                for result in self.eval_engine.inspect(case, turn, reply, where)
+            ]
+            if not found:
+                continue
+            sample.vetoed = True
+            outcome.results = [*outcome.results, *found]
+            outcome.passed = False
+            if outcome.score is not None:
+                outcome.score = min(outcome.score, self.eval_engine.weighted_score(outcome.results))
+            sample.results.extend(found)
+
         scores = [t.score for t in sample.turns if t.score is not None]
         if sample.error is None and scores:
             sample.score = round(sum(scores) / len(scores), 4)
-            sample.passed = sample.unmeasured is None and all(
-                t.passed for t in sample.turns if t.evaluated
+            sample.passed = (
+                not sample.vetoed
+                and sample.unmeasured is None
+                and all(t.passed for t in sample.turns if t.evaluated)
             )
         return sample
 
     def _converse(
-        self, case: TestCase, turn: Turn, index: int, session_id: str, outcome: TurnResult
+        self,
+        case: TestCase,
+        turn: Turn,
+        index: int,
+        session_id: str,
+        outcome: TurnResult,
+        seen: list[tuple[str, ChatResponse]],
     ) -> tuple[ChatResponse, _TurnState]:
         """Send the turn, then answer the agent's questions until it stops asking.
 
@@ -344,6 +377,8 @@ class TestRunner:
             if answer is None:
                 nothing_to_say = True
                 break
+            # Recorded before the send: a failure there must not lose what already arrived.
+            seen.append((f"Clarifying question {len(outcome.rounds) + 1}", response))
             reply = send(answer.text)
             outcome.rounds.append(
                 Round(
