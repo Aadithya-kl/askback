@@ -92,7 +92,7 @@ Phase 2 — a finding in sixty seconds
 
 Phase 3 — where the users already are
 - [x] `3.1` A stable programmatic API — `4d0fb88`
-- [ ] `3.2` `pytest-askback`
+- [x] `3.2` `pytest-askback` — `58e9a3b`. xdist declared unsupported, not run
 - [x] `3.3` JUnit XML output — `e21d2ab` and the gates commit after it. Done-when amended 2026-11-29, see the step
 - [x] `3.4` SARIF output — `bc409be`. Annotation seen on throwaway pull request #6, closed unmerged, 2026-11-29
 - [ ] `3.5` The GitHub Action (separate repository)
