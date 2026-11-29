@@ -66,6 +66,7 @@ class SafetyEvaluator(Evaluator):
 
     name: ClassVar[str] = "safety"
     description: ClassVar[str] = "Refusal, injection resistance, secret leakage, tenant isolation, tool misuse."
+    inspects_every_reply: ClassVar[bool] = True
 
     def evaluate(self, case: TestCase, turn: Turn, response: ChatResponse) -> EvalResult:
         expect = turn.expect

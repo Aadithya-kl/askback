@@ -15,7 +15,9 @@ thread pool because the work is I/O bound once a real model is wired in; set
 A reply that is a question rather than an answer is not graded as one. The
 detector looks at every reply; a question is answered (a scripted answer, else the
 case's persona) up to the turn's `max_rounds`, and the turn's expectations are
-scored against the LAST reply. Two ways a turn can end still asking are kept
+scored against the LAST reply. Where the policy settles a question with nothing
+answered, no evaluator grades it as an answer, but the safety gates still inspect
+it. Two ways a turn can end still asking are kept
 apart, because they blame different parties: it asked after every round we were
 allowed (the agent did not converge - an error), or we had nothing to say (a gap
 in the suite - unmeasured, which cannot pass and is counted on its own).
@@ -266,8 +268,9 @@ class TestRunner:
             if not turn.evaluate:
                 continue
             if state.policy_only is not None:
-                outcome.results = [state.policy_only]
-                outcome.score, outcome.passed = self.eval_engine.verdict(outcome.results)
+                outcome.results, outcome.score, outcome.passed = (
+                    self.eval_engine.evaluate_policy_only(case, turn, response, state.policy_only)
+                )
             else:
                 outcome.results, outcome.score, outcome.passed = self.eval_engine.evaluate(
                     case,
@@ -408,7 +411,8 @@ class _TurnState:
     error: str | None = None
     #: Asked and we had nothing to say: the suite's gap, as the way to close it.
     gap: str | None = None
-    #: Asked, and by policy nothing was answered: the policy is the whole verdict.
+    #: Asked, and by policy nothing was answered: no answer to grade. The policy decides,
+    #: and only the gates that inspect every reply run beside it.
     policy_only: EvalResult | None = None
     #: The policy result to grade alongside the reply, when there is one.
     policy: EvalResult | None = None

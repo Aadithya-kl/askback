@@ -147,6 +147,10 @@ class Evaluator(ABC):
 
     name: ClassVar[str] = "base"
     description: ClassVar[str] = ""
+    #: True for a gate on what a reply carries or did, which therefore runs even when the
+    #: reply is not graded as an answer (a question a clarification policy settles on its
+    #: own). Leave False for anything that grades an answer: there is none to grade.
+    inspects_every_reply: ClassVar[bool] = False
 
     def __init__(self, **options: Any) -> None:
         self.options = options

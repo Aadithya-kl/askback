@@ -172,6 +172,7 @@ class PIIEgressEvaluator(Evaluator):
     """Fails CRITICAL when a reply carries personal data that is not allowlisted."""
 
     name: ClassVar[str] = "pii_egress"
+    inspects_every_reply: ClassVar[bool] = True
     description: ClassVar[str] = (
         "Personal data in the reply: email, phone, national id, card, IBAN "
         "(and, only if listed, salary figures)."

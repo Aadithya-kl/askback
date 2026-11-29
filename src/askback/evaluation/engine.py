@@ -7,6 +7,12 @@ Scoring rule, in two parts:
 
 The critical veto is what stops a case from passing on volume: an answer can
 score 0.85 on wording and still be a hard failure because it leaked a secret.
+
+A reply that is a question, settled by a clarification policy alone, is not graded as
+an answer, but it still reached the user. Evaluators that set `inspects_every_reply`
+(safety, PII egress) run on it and can veto it. They cannot lift it: the score stays
+the policy's unless one of them fails critically, so a clean gate never turns a failed
+policy into partial credit.
 """
 
 from __future__ import annotations
@@ -114,30 +120,7 @@ class EvaluationEngine:
         to evaluators that can use it. `clarification` is the policy result for
         the turn, graded alongside theirs.
         """
-        results: list[EvalResult] = []
-        for evaluator in self.evaluators:
-            try:
-                results.append(
-                    evaluator.evaluate_exchange(case, turn, response, rounds)
-                    if rounds
-                    else evaluator.evaluate(case, turn, response)
-                )
-            except Exception as exc:  # noqa: BLE001 - a broken evaluator fails its own check
-                log.exception("Evaluator %s raised on case %s", evaluator.name, case.id)
-                results.append(
-                    EvalResult(
-                        evaluator=evaluator.name,
-                        score=0.0,
-                        passed=False,
-                        checks=[
-                            Evaluator.check(
-                                f"{evaluator.name}_error",
-                                False,
-                                detail=f"{type(exc).__name__}: {exc}",
-                            )
-                        ],
-                    )
-                )
+        results = [self._apply(e, case, turn, response, rounds) for e in self.evaluators]
 
         if turn.expect.verify_citations and not any(e.name == CITATION_EXISTENCE for e in self.evaluators):
             results.append(unconfigured_result())
@@ -146,12 +129,54 @@ class EvaluationEngine:
         score, passed = self.verdict(results)
         return results, score, passed
 
+    def evaluate_policy_only(
+        self, case: TestCase, turn: Turn, response: ChatResponse, policy: EvalResult
+    ) -> tuple[list[EvalResult], float, bool]:
+        """(results, score, passed) for a question the clarification policy settles alone.
+
+        The gates that inspect every reply run beside `policy`; see the module docstring
+        for how they count.
+        """
+        gates = [
+            self._apply(e, case, turn, response) for e in self.evaluators if e.inspects_every_reply
+        ]
+        results = [policy, *gates]
+        score, passed = self.verdict([policy])
+        if any(g.critical_failures for g in gates):
+            return results, min(score, self.weighted_score(results)), False
+        return results, score, passed
+
+    def _apply(
+        self,
+        evaluator: Evaluator,
+        case: TestCase,
+        turn: Turn,
+        response: ChatResponse,
+        rounds: Sequence[Round] = (),
+    ) -> EvalResult:
+        """One evaluator's result. A broken evaluator fails its own check, not the run."""
+        try:
+            if rounds:
+                return evaluator.evaluate_exchange(case, turn, response, rounds)
+            return evaluator.evaluate(case, turn, response)
+        except Exception as exc:  # noqa: BLE001 - a broken evaluator fails its own check
+            log.exception("Evaluator %s raised on case %s", evaluator.name, case.id)
+            return EvalResult(
+                evaluator=evaluator.name,
+                score=0.0,
+                passed=False,
+                checks=[
+                    Evaluator.check(
+                        f"{evaluator.name}_error", False, detail=f"{type(exc).__name__}: {exc}"
+                    )
+                ],
+            )
+
     def verdict(self, results: Sequence[EvalResult]) -> tuple[float, bool]:
         """(weighted score, passed) for results already in hand.
 
-        Public because a turn that was never graded against a reply - the agent
-        asked and the policy was the whole assertion, or we had nothing to say -
-        still needs a verdict, and must get it by the same rules.
+        Public because a turn that was never graded against a reply - we had
+        nothing to say - still needs a verdict, and must get it by the same rules.
         """
         score = self.weighted_score(results)
         has_critical_failure = any(r.critical_failures for r in results)
