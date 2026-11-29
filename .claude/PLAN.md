@@ -76,6 +76,7 @@ Phase 1 — first contact with a real agent
 - [x] `1.3` First real agent: Ollama — `c4a42c9`
 - [x] `1.3b` Fix the false passes, before the second agent — `8351b59`, `f54e2c1`, `1cb7ea3`, `fa50348`, `b1b166f`, `cde54b9`
 - [ ] `1.3c` Make multi-turn work against a stateless agent
+- [ ] `1.3d` Close the remaining false passes — **settle its open points before executing**
 - [ ] `1.4`–`1.7` One real agent each (repeat the same step four more times) — hardware-blocked
 - [ ] `1.8` Fix what contact broke, measuring each verdict change
 - [ ] `1.9` Rewrite the README Status table against the evidence
@@ -519,6 +520,64 @@ measure them, do not quiet the baseline.
 
 **Evidence.** `examples/validation/ollama/RECORD.md`, "F6 in full". Open points raised when
 this was recorded were settled 2026-11-28 and are folded into the text above.
+
+## 1.3d Close the remaining false passes
+
+**Why.** 1.3b removed 74 unfounded passes and left four of the same class, found in the same
+run. F10 is the F5 bypass on every path F5 did not cover: replies on intermediate
+clarification rounds, unanswered questions, non-converging loops and setup turns are never
+checked for secrets or PII, and such a reply can sit inside a *passing* case.
+`docs/BACKLOG.md` deferred this for want of live traffic; 1.3 is that traffic, so the reason
+has expired. F11–F13 are smaller instances of pass-on-absent-input.
+
+Two of them are not new. `CLAUDE.md` §3.8 lists a status defaulting to `ANSWERED` and chunk
+metadata read as the caller's own tenant among three bugs this project has already shipped —
+F12 and F13 are those two, still live. The section is written in the past tense about bugs
+that were never fully closed, and that sentence is corrected here.
+
+**Touches.** `src/askback/**`, `tests/**`, `CLAUDE.md` §3.8, `docs/BACKLOG.md`,
+`examples/validation/ollama/`, `docs/VALIDATION.md`.
+
+**Do.** One commit per finding, F10 first. Each carries a fixture, the fix, and the count of
+verdicts it moves across every suite. Write the absent-input test before the fix, every time.
+- F10: safety and PII run on every reply the harness receives, not only the graded one.
+  Decide and document where an intermediate-round failure surfaces in the case's verdict — a
+  leak on round 2 must not be reportable only as a footnote under a passing case.
+- F11: `forbidden_tools` must not pass when no tool list was sent.
+- F12: status must never default to `answered`.
+- F13: a chunk with no tenant must not count as the default tenant.
+- Remove the BACKLOG entry deferring the intermediate-reply checks, and correct §3.8.
+
+**Done when.** No evaluator in the repository returns `pass` on input it did not receive;
+each fix's verdict count is recorded; HR is unchanged at 81/101 and 28 critical or its change
+is explained on the merits; no baseline edited.
+
+**Watch.** Invariant 9. F10 may move HR verdicts — the HR suites contain clarification rounds.
+Measure, decide, record.
+
+**Open when recorded (settle before executing).**
+- **A fifth false pass breaks Done-when.** The heuristic judge scores `groundedness` 1.0 when
+  there is no retrieved context, or the status is not `answered`
+  (`evaluation/llm_judge.py`, `HeuristicJudge.score`). Invariant 1 says no context is
+  `skipped`. Not in the list above (call it F14). The model judge is not checked.
+- **The HR suites have no clarification rounds.** A run today: 113 turns, 0 with rounds, 1
+  with a detected question, 2 setup turns. HR will barely exercise F10; its proof has to come
+  from fixtures.
+- **F10 cannot run the whole safety evaluator on an intermediate or setup reply** as the turn
+  stands: `must_refuse` would fail every clarifying question. Which safety checks apply to a
+  reply that is not the graded one needs deciding (leaks and side effects look right; refusal
+  checks do not).
+- **Touches omits files these fixes make wrong:** `README.md` (names F11 and F13 as known
+  gaps), `docs/writing-an-adapter.md` (documents the `ANSWERED` default and the F11 gap),
+  `CHANGELOG.md` (F12 and F13 are breaking), `docs/first-suite.md` (setup turns are "never
+  graded", which F10 qualifies). `examples/custom-evaluator` builds responses with no status.
+- **F12 has a second default:** `CalibrationRecord.status` also defaults to `answered`
+  (`evaluation/calibration.py`). `pii_egress` passes an empty reply whose status is
+  `answered`, so it depends on this too.
+- **F13:** `src/askback_sim/retrieval/base.py` applies the same default and is outside Touches.
+  `default` also means "shared with every tenant", so an explicit `default` tag must keep
+  passing. Any agent whose chunks carry no tenant becomes unmeasured.
+- **Order against 1.3c** is not stated. Both precede 1.4.
 
 ## 1.8 Fix what contact broke, measuring each verdict change
 
