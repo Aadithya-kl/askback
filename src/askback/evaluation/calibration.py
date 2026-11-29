@@ -37,10 +37,13 @@ from typing import Any
 
 from ..core.contracts import ChatResponse, ResponseStatus, RetrievedChunk
 from ..core.errors import AskbackError, DatasetError
+from ..core.logging import get_logger
 from ..datasets.schema import Expectations, Turn
 from .base import JudgeUsage
 from .gates import EXIT_ERROR, EXIT_FAILED, EXIT_OK
 from .llm_judge import DIMENSIONS, Judge
+
+log = get_logger(__name__)
 
 ACCEPTABLE = "acceptable"
 UNACCEPTABLE = "unacceptable"
@@ -334,6 +337,13 @@ def calibrate(calibration: CalibrationSet, judge: Judge, *, threshold: float) ->
             continue
 
         for dimension, human_ok in record.labels.items():
+            if dimension in verdict.unmeasured:
+                # Left out of the statistics, which show fewer for that dimension.
+                log.warning(
+                    "Calibration record %r: %s is labelled but could not be judged: %s",
+                    record.id, dimension, verdict.unmeasured[dimension],
+                )
+                continue
             if dimension not in verdict.scores:
                 raise AskbackError(f"judge {judge.identity!r} returned no score for {dimension!r}")
             score = verdict.scores[dimension]

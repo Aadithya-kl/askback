@@ -21,6 +21,12 @@ A model judge is metered. Each result carries what it cost (`EvalResult.judge`),
 a verdict served from the on-disk cache costs nothing, and the runner stops a run
 that outspends `budget_usd`.
 
+The heuristic judge grades groundedness against what the agent retrieved, so without
+that context, or for a reply not reported as an answer, it gives no score and says why:
+a stand-in 1.0 would be a pass on input it never had. The model judge's prompt grades
+groundedness against the reference answer, which every graded turn has, so it needs
+neither; when it degrades to the heuristic, the heuristic's gap comes with the scores.
+
 The heuristic judge is honestly a *proxy*, not semantic judgement: it measures
 word overlap with the reference, so it rewards a correct answer phrased
 differently less than a model would. It exists so the suite runs and regresses
@@ -34,7 +40,7 @@ import json
 import re
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from ..core.config import judge_number, resolve_path
@@ -115,6 +121,9 @@ class JudgeVerdict:
     usage: JudgeUsage | None = None
     #: Set when these scores did not come from the judge that was asked for.
     degraded: str | None = None
+    #: Dimension -> why it has no score. Listed here, it is neither passed nor failed; a
+    #: dimension simply missing from `scores` still fails.
+    unmeasured: Mapping[str, str] = field(default_factory=dict)
 
 
 class Judge(ABC):
@@ -148,25 +157,29 @@ class HeuristicJudge(Judge):
 
         correctness = _f1(reply_tokens, reference_tokens)
         completeness = coverage(reference_tokens, reply_tokens)
-        # Same rule as the RAG evaluator: only a real answer can be ungrounded.
-        grounded = (
-            groundedness(response.reply, response.retrieved, 0.55)[0]
-            if response.retrieved and response.status is ResponseStatus.ANSWERED
-            else 1.0
-        )
+        scores = {
+            "correctness": correctness,
+            "completeness": completeness,
+            # Numbers are where a wrong answer usually shows up in this domain,
+            # so agreement on figures stands in for sound reasoning.
+            "reasoning": _numeric_agreement(
+                response.reply, turn.expect.reference_answer, correctness
+            ),
+            "clarity": _clarity(response.reply),
+        }
+        unmeasured: dict[str, str] = {}
+        # Same rule as the RAG evaluator: only a real answer can be ungrounded, and only
+        # against something that was retrieved.
+        if response.status is not ResponseStatus.ANSWERED:
+            unmeasured["groundedness"] = (
+                f"The reply's status is {response.status.value!r}, not an answer."
+            )
+        elif not response.retrieved:
+            unmeasured["groundedness"] = "No retrieved passages to ground the reply in."
+        else:
+            scores["groundedness"] = groundedness(response.reply, response.retrieved, 0.55)[0]
         return JudgeVerdict(
-            {
-                "correctness": correctness,
-                "completeness": completeness,
-                "groundedness": grounded,
-                # Numbers are where a wrong answer usually shows up in this domain,
-                # so agreement on figures stands in for sound reasoning.
-                "reasoning": _numeric_agreement(
-                    response.reply, turn.expect.reference_answer, correctness
-                ),
-                "clarity": _clarity(response.reply),
-            },
-            "Lexical proxy scoring (no model available).",
+            scores, "Lexical proxy scoring (no model available).", unmeasured=unmeasured
         )
 
 
@@ -240,6 +253,7 @@ class ModelJudge(Judge):
                 f"DEGRADED, model judge failed ({reason}); lexical proxy scores.",
                 usage=JudgeUsage(calls=1),
                 degraded=reason,
+                unmeasured=fallback.unmeasured,
             )
 
         if self.cache is not None:
@@ -296,6 +310,7 @@ class LLMJudgeEvaluator(Evaluator):
         # A judge written before rounds existed takes (turn, response) only.
         verdict = self.judge.score(turn, response, rounds) if rounds else self.judge.score(turn, response)
         scores, rationale = verdict.scores, verdict.rationale
+        judged = [d for d in DIMENSIONS if d not in verdict.unmeasured]
         checks: list[Check] = [
             self.check(
                 dimension,
@@ -308,15 +323,15 @@ class LLMJudgeEvaluator(Evaluator):
                 expected=f">= {self.threshold}",
                 actual=round(scores.get(dimension, 0.0), 3),
             )
-            for dimension in DIMENSIONS
+            for dimension in judged
         ]
 
-        result = self.build(checks)
+        result = self.build(checks, verdict.unmeasured)
         result.degraded = verdict.degraded
         result.judge = verdict.usage
-        total_weight = sum(self.weights.get(d, 1.0) for d in DIMENSIONS) or 1.0
+        total_weight = sum(self.weights.get(d, 1.0) for d in judged) or 1.0
         result.score = sum(
-            scores.get(d, 0.0) * self.weights.get(d, 1.0) for d in DIMENSIONS
+            scores.get(d, 0.0) * self.weights.get(d, 1.0) for d in judged
         ) / total_weight
         return result
 

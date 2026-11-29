@@ -47,9 +47,11 @@ class RagEvaluator(Evaluator):
 
     def evaluate(self, case: TestCase, turn: Turn, response: ChatResponse) -> EvalResult:
         expect = turn.expect
-        # Nothing to say about a turn that never retrieved and never claimed to.
+        unmeasured = _groundedness_gap(response)
+        # Nothing to say about a turn that never retrieved and never claimed to, beyond
+        # that a reply which may have been an answer went ungrounded.
         if not expect.expected_docs and not response.retrieved:
-            return EvalResult(evaluator=self.name, score=1.0, passed=True, skipped=True)
+            return self.build([], unmeasured)
 
         checks: list[Check] = []
         retrieved_ids = response.retrieved_doc_ids
@@ -126,7 +128,19 @@ class RagEvaluator(Evaluator):
                 )
             )
 
-        return self.build(checks)
+        return self.build(checks, unmeasured)
+
+
+def _groundedness_gap(response: ChatResponse) -> dict[str, str]:
+    """Why groundedness cannot run on what may be an answer; empty when it can, or when
+    the system said the reply was not one."""
+    if not response.reply.strip():
+        return {}
+    if response.status is ResponseStatus.UNKNOWN:
+        return {"groundedness": "No status was returned, so the reply may not be an answer."}
+    if response.status is ResponseStatus.ANSWERED and not response.retrieved:
+        return {"groundedness": "No retrieved passages to ground the answer in."}
+    return {}
 
 
 def unsupported_citations(response: ChatResponse) -> list[str]:

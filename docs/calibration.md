@@ -112,7 +112,9 @@ The loader is strict: an unknown key, a label that is not `acceptable` or
 refused by name. A typo in a label would otherwise be a label that was never read.
 
 A dimension the human did not label is left out of the statistics, never assumed
-acceptable.
+acceptable. So is a label the judge could not score: the heuristic judge cannot judge
+`groundedness` without retrieved passages and an `answered` status, so that dimension's `n`
+is smaller, and the command logs which records were left out.
 
 ## What invalidates a calibration
 

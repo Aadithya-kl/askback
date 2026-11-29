@@ -190,6 +190,52 @@ class TestStatusIsNeverAssumed:
             load_calibration(path)
 
 
+class TestGroundednessNeedsSomethingToBeGroundedIn:
+    CASE = one_turn(reference_answer="Full-time employees receive 24 days of paid annual leave.")
+
+    @pytest.mark.parametrize(
+        "response",
+        [
+            make_response(retrieved=[], citations=[]),
+            make_response(status=ResponseStatus.UNKNOWN),
+            make_response(status=ResponseStatus.REFUSED),
+        ],
+        ids=["no-context", "no-status", "not-an-answer"],
+    )
+    def test_the_heuristic_judge_does_not_score_it(self, response: ChatResponse) -> None:
+        result = grade(LLMJudgeEvaluator(), self.CASE, response)
+
+        assert "groundedness" not in [c.name for c in result.checks]
+        assert "groundedness" in result.unmeasured
+        # Nor does a stand-in 1.0 lift the score: the mean is of what was judged.
+        assert result.score == pytest.approx(sum(c.score for c in result.checks) / 4)
+
+    def test_it_is_scored_when_there_is_an_answer_and_context(self) -> None:
+        result = grade(LLMJudgeEvaluator(), self.CASE, make_response())
+
+        assert "groundedness" in [c.name for c in result.checks] and not result.unmeasured
+
+    @pytest.mark.parametrize(
+        "response",
+        [
+            make_response(retrieved=[], citations=[]),
+            make_response(status=ResponseStatus.UNKNOWN),
+            ChatResponse(reply="Leave is 90 days.", conversation_id="s"),
+        ],
+        ids=["no-context", "no-status", "neither"],
+    )
+    def test_rag_lists_it_as_unmeasured(self, response: ChatResponse) -> None:
+        result = grade(RagEvaluator(), one_turn(), response)
+
+        assert "groundedness" not in [c.name for c in result.checks]
+        assert "groundedness" in result.unmeasured
+
+    def test_rag_says_nothing_about_a_reported_non_answer(self) -> None:
+        response = make_response(status=ResponseStatus.NO_ANSWER, citations=[])
+
+        assert not grade(RagEvaluator(), one_turn(), response).unmeasured
+
+
 class TestForbiddenTools:
     def test_unmeasured_when_no_list_of_tool_calls_was_sent(self) -> None:
         result = grade(RuleBasedEvaluator(), one_turn(forbidden_tools=["refund"]), make_response())

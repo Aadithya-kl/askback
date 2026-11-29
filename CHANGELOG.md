@@ -29,6 +29,10 @@ config key, an endpoint or a report field, and when it does the entry says so.
   `tenant_isolation` is unmeasured unless every passage carries `metadata["tenant"]` (or one
   is foreign, which fails). Tag shared documents `default`. The example simulator's retriever
   now returns an untagged document to nobody.
+- **Groundedness is not scored without something to ground in.** The heuristic judge gave
+  1.0 with no retrieved passages, or for a reply not reported as an answer; it now lists the
+  dimension as unmeasured and averages the other four, and `calibrate` leaves such a label out
+  of its statistics. `rag` lists it as unmeasured when status or context is missing.
 - **Reports gain `unmeasured_checks`** on an evaluator result. An unmeasured check is neither a
   pass nor a failure, so a case can pass without it, and a score can differ from before because
   the check no longer counts towards it. No case verdict moved in this repository's suites.

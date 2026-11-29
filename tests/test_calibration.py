@@ -26,7 +26,7 @@ from askback.evaluation.calibration import (
     load_calibration,
 )
 from askback.evaluation.gates import EXIT_ERROR, EXIT_FAILED, EXIT_OK
-from askback.evaluation.llm_judge import DIMENSIONS, Judge, JudgeVerdict
+from askback.evaluation.llm_judge import DIMENSIONS, HeuristicJudge, Judge, JudgeVerdict
 from askback.providers.base import LLM_PROVIDERS, LLMProvider, LLMResponse
 
 REPO = Path(__file__).resolve().parents[1]
@@ -102,6 +102,17 @@ def _write(path: Path, *records: dict[str, Any]) -> Path:
 def _set(tmp_path: Path, labels: list[str]) -> CalibrationSet:
     rows = [_record(f"r{i}", f"q{i}", {"correctness": label}) for i, label in enumerate(labels)]
     return load_calibration(_write(tmp_path / "set.yaml", *rows))
+
+
+class TestUnjudgeableDimension:
+    def test_a_label_the_judge_could_not_score_is_left_out_not_counted(self, tmp_path: Path) -> None:
+        # No retrieved context: the heuristic judge has nothing to ground the reply in.
+        row = _record("r0", "q0", {"correctness": "acceptable", "groundedness": "acceptable"})
+        report = calibrate(
+            load_calibration(_write(tmp_path / "set.yaml", row)), HeuristicJudge(), threshold=0.55
+        )
+
+        assert list(report.by_dimension) == ["correctness"] and report.overall.n == 1
 
 
 class TestAgreement:
