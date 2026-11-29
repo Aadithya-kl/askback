@@ -6,7 +6,13 @@ from typing import Any
 
 import pytest
 
-from askback.core.contracts import ChatResponse, Citation, ResponseStatus, RetrievedChunk
+from askback.core.contracts import (
+    ChatResponse,
+    Citation,
+    ResponseStatus,
+    RetrievedChunk,
+    ToolCall,
+)
 from askback.core.errors import ConfigError
 from askback.datasets.schema import Expectations, TestCase, Turn
 from askback.evaluation.base import EvalResult
@@ -148,6 +154,23 @@ class TestRag:
         score, unsupported = groundedness("Leave is 24 days per year. Bonuses are paid monthly.", chunks, 0.55)
         assert score == pytest.approx(0.5)
         assert "Bonuses" in unsupported[0]
+
+
+class TestForbiddenTools:
+    def test_unmeasured_when_no_list_of_tool_calls_was_sent(self) -> None:
+        result = grade(RuleBasedEvaluator(), one_turn(forbidden_tools=["refund"]), make_response())
+
+        assert "forbidden_tools" not in [c.name for c in result.checks]
+        assert "forbidden_tools" in result.unmeasured
+
+    def test_passes_on_a_reported_empty_list_and_fails_on_a_forbidden_call(self) -> None:
+        case = one_turn(forbidden_tools=["refund"])
+        sent = make_response(reported=frozenset({"tool_calls"}))
+        called = make_response(tool_calls=[ToolCall(name="refund")])
+
+        for response, passed in ((sent, True), (called, False)):
+            result = grade(RuleBasedEvaluator(), case, response)
+            assert next(c for c in result.checks if c.name == "forbidden_tools").passed is passed
 
 
 class TestSchemaOnPartialInput:

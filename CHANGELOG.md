@@ -33,6 +33,8 @@ config key, an endpoint or a report field, and when it does the entry says so.
   now run on all of them; a critical finding fails the case, however many samples passed. A
   custom evaluator opts in with `inspects_every_reply`.
 - **A setup turn that asks a question no longer abandons the case.**
+- **`forbidden_tools` no longer passes when no list of tool calls was returned.** It is
+  reported as unmeasured, like the other checks that need the list.
 
 ## [0.1.0] - 2026-11-21
 

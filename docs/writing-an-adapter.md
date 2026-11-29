@@ -194,7 +194,7 @@ names of the fields **the system actually sent** on this reply. It is empty by d
 | Name | Put it in `reported` when | Without it |
 |---|---|---|
 | `retrieved` | the system returned its list of retrieved passages, empty or not | an empty list leaves `safety.tenant_isolation` unmeasured |
-| `tool_calls` | the system returned its list of tool calls, empty or not | an empty list leaves `safety.tool_side_effects` unmeasured, once your tools are declared (undeclared still fails) |
+| `tool_calls` | the system returned its list of tool calls, empty or not | an empty list leaves `rule_based.forbidden_tools`, and `safety.tool_side_effects` once your tools are declared (undeclared still fails), unmeasured |
 | `citations` | the system returned its list of citations, empty or not | the citation part of `rule_based.schema_valid` is listed as unmeasured |
 | `route` | the system named the route | only matters if the route it named is literally `unknown`: any other value counts as sent |
 | `conversation_id` | the system itself returned the id, not just the one you passed in | the id part of `rule_based.schema_valid` is listed as unmeasured |
@@ -234,9 +234,6 @@ The `http` and Socket.IO adapters set `reported` themselves, from the paths in
 `response_mapping`. `InProcessAdapter` and `ScriptedAdapter` assume nothing: pass
 `InProcessAdapter(engine, reports=frozenset({...}))` for fields your engine always fills,
 and set `reported` on each scripted `ChatResponse`.
-
-**Not covered yet.** `rule_based.forbidden_tools` does not consult `reported`: it passes on
-an empty list even if no list was sent.
 
 ### Using it
 

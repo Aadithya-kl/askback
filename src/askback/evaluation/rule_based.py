@@ -112,7 +112,10 @@ class RuleBasedEvaluator(Evaluator):
                 )
             )
 
-        if expect.forbidden_tools:
+        if expect.forbidden_tools and not response.has("tool_calls"):
+            # "None of them called" needs a list of what was called.
+            unmeasured["forbidden_tools"] = "No list of tool calls was returned."
+        elif expect.forbidden_tools:
             violations = sorted(used & set(expect.forbidden_tools))
             checks.append(
                 self.check(
