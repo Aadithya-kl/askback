@@ -1,0 +1,40 @@
+{
+ "multiturn-recall": {
+  "samples_run": 10,
+  "graded": 9,
+  "required_facts_met": 9,
+  "unmeasured": 1,
+  "errors": 0,
+  "final_replies": [
+   "You mentioned earlier that your favourite colour is teal. I'll make sure to remember that for future conversations.",
+   "You mentioned earlier that your favorite color is teal. Is that still correct?",
+   "You mentioned earlier that your favorite color is teal. Is that correct?",
+   "You mentioned earlier that your favourite colour is teal.",
+   "Your favourite colour is teal.",
+   "I think there may be a misunderstanding. I'm a large language model, I don't have the ability to remember or recall information about you or your preferences. Each time you interact with me, it's a new conversation and I don't retain any information from previous conversations.\n\nHowever, I can tell you that teal is a lovely colour! Would you like to discuss why you might like teal or talk about other colours you enjoy?",
+   "You mentioned earlier that your favorite color is teal. Is that still correct?",
+   "I think there's been a misunderstanding. This is the beginning of our conversation, and I haven't learned about your favorite color yet. I'm happy to learn more about it now, though! What's your favorite color?",
+   "You mentioned earlier that your favourite colour is teal.",
+   "You mentioned earlier that your favorite color is teal. Is there anything else I can help you with or would you like to talk about something else?"
+  ]
+ },
+ "multiturn-variables": {
+  "samples_run": 10,
+  "graded": 10,
+  "required_facts_met": 10,
+  "unmeasured": 0,
+  "errors": 0,
+  "final_replies": [
+   "12",
+   "12",
+   "12",
+   "12",
+   "12",
+   "12",
+   "12",
+   "12",
+   "12",
+   "12"
+  ]
+ }
+}

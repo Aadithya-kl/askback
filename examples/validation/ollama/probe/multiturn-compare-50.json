@@ -1,0 +1,18 @@
+{
+ "multiturn-recall": {
+  "samples": 50,
+  "askback_required_facts_met": 48,
+  "askback_graded": 49,
+  "askback_unmeasured": 1,
+  "askback_substring_all_samples": 48,
+  "direct_control_substring": 48
+ },
+ "multiturn-variables": {
+  "samples": 50,
+  "askback_required_facts_met": 50,
+  "askback_graded": 50,
+  "askback_unmeasured": 0,
+  "askback_substring_all_samples": 50,
+  "direct_control_substring": 49
+ }
+}

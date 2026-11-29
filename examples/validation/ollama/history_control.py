@@ -1,8 +1,9 @@
 """Raw replies per suite turn, and the control behind finding F6 (RECORD.md).
 
-Talks to the local Ollama directly, not through askback. It sends each turn as the HTTP
-adapter does (latest message only), then repeats the multi-turn cases with the history
-resent, so a memory failure can be attributed to the request or to the model.
+Talks to the local Ollama directly, not through askback. It sends each turn with the latest
+message only, as the HTTP adapter did before it could hold history (runs 1 and 2), then
+repeats the multi-turn cases with the history resent, so a memory failure can be attributed
+to the request or to the model.
 Needs PyYAML. Rewrites two files under probe/.
 """
 

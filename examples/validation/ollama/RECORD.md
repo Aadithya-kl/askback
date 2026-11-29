@@ -401,3 +401,32 @@ conversation id and citations, 18 each.
 agent's replies, none of the five moved a verdict or a check result, so run 2 stands. Further
 instances found afterwards, F15 to F20, are fixed in `315ae5d` and `721f901` and moved
 nothing on these replies either. F21 to F24 are listed in `docs/VALIDATION.md` for step 1.8.
+
+## 10. Run 3: client-held history (step 1.3c, 2026-11-29)
+
+Same Ollama, model and suite. `config.yaml` now declares `agent.conversation.history`; askback
+at `81f75f2`. `report/ollama-run3.json` and `.html` (redaction `ci`), exit code `1`.
+
+- 0 of 18 passed, 19 critical failures. `expected_status` still fails every case that declares
+  it (S2), so no case verdict shows the fix; the multi-turn `required_facts` checks do.
+- Both multi-turn cases met `required_facts` in the run. In run 2 neither did.
+- 57 evaluator results ran, 53 skipped; 64 passing checks, 125 listed as unmeasured
+  (`groundedness` is new in the list since step 1.3d).
+
+**Multi-turn, measured.** Through `askback` (`multiturn_measure.py`, then both arms back to
+back at a sample size fixed beforehand):
+
+| Case | 10 samples through askback | 50 through askback | 50 direct, history resent |
+|---|---|---|---|
+| `multiturn-recall` | 9 of 9 graded; 1 unmeasured (substring 9/10) | 48 of 49 graded; 1 unmeasured (substring 48/50) | 48/50 |
+| `multiturn-variables` | 10 of 10 | 50 of 50 | 49/50 |
+
+The first 10 fell one short of the 10/10 measured in step 1.3, so both arms were repeated at
+50. The two agree within a sample: the shortfall is the model, which sometimes says it cannot
+remember. The substring measure is generous: one such reply names "teal" while denying it was
+told, and counts.
+
+| Finding | Status |
+|---|---|
+| F6: history could not be resent | fixed in `81f75f2` (guard: `c3adfef`) |
+| F25, harness-flaw, new | a reply that denies any memory and ends by asking was read as a clarification, so the sample is **unmeasured** where it should fail. Same detector as F7 (audit #5). Open, step 1.8 |

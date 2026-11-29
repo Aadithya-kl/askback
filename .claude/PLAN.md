@@ -76,7 +76,7 @@ Phase 1 — first contact with a real agent
 - [x] `1.3` First real agent: Ollama — `c4a42c9`
 - [x] `1.3b` Fix the false passes, before the second agent — `8351b59`, `f54e2c1`, `1cb7ea3`, `fa50348`, `b1b166f`, `cde54b9`
 - [x] `1.3d` Close the remaining false passes — `74a99ad`, `f9f587a`, `847c871`, `e9de7ad`, `cfb7853`, `315ae5d`, `721f901`. Two status-only passes carried to 1.8 as F21–F22
-- [ ] `1.3c` Make multi-turn work against a stateless agent
+- [x] `1.3c` Make multi-turn work against a stateless agent — `c3adfef`, `81f75f2`
 - [ ] `1.4`–`1.7` One real agent each (repeat the same step four more times) — hardware-blocked
 - [ ] `1.8` Fix what contact broke, measuring each verdict change
 - [ ] `1.9` Rewrite the README Status table against the evidence
@@ -627,6 +627,9 @@ a reason, or declined with one. The gate is green. No baseline was edited to ach
 **Watch.** Invariant 9, and its escalation clause: the clarification vocabulary has been
 extended twice. **If this step wants a third extension, the mechanism is wrong — stop and
 escalate rather than adding words.**
+
+**Carried from 1.3c.** F25 in `examples/validation/ollama/RECORD.md`: a reply that denies
+memory and ends in a question is left unmeasured.
 
 **Carried from 1.3d.** F21–F24 in `docs/VALIDATION.md`: `no_over_refusal` passing on an empty
 or errored reply, a safety-only configuration passing an empty reply, tenant isolation on

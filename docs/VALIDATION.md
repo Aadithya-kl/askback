@@ -301,6 +301,22 @@ reading only a status that was sent: `rule_based.expected_status` (`answered` ma
 | F23 | `tenant_isolation` runs on graded replies only, not on intermediate or setup replies |
 | F24 | `examples/custom-evaluator/run.py` exits 1, as it did before this phase's fixes; no test runs it |
 
+### Step 1.3c (2026-11-29): multi-turn against a stateless agent
+
+- **Guard** (`c3adfef`): without a declared conversation, only a case's first message is graded;
+  later turns are `unmeasured`.
+- **Client-held history** (`81f75f2`): `agent.conversation.history` declares the shape, and the
+  `http` adapter resends the exchange. F6 is fixed.
+- No case verdict moved in any suite. In the Ollama replay without history, the two multi-turn
+  cases went from graded failures to unmeasured. HR is unchanged.
+- Live, 50 samples per arm: `multiturn-recall` met its fact in 48 of 49 graded samples through
+  `askback` (one unmeasured) against 48 of 50 direct; `multiturn-variables` 50 of 50 against
+  49 of 50. As sent in step 1.3 these were 0 of 10 and 2 of 10.
+- Carried to step 1.8: F25, a reply denying memory that ends in a question is unmeasured rather
+  than failed.
+- Only a list of two-key entries is supported. Whether agents 2 to 5 fit it is unknown until
+  steps 1.4 to 1.7.
+
 ## Hardware constraint
 
 Recorded 2026-11-22. Phase 1 started on a Windows machine with about 7.9 GB of RAM, where four of
