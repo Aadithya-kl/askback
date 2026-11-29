@@ -66,12 +66,17 @@ class FunctionAdapter:
             history.append(message)
         reply, knew = my_agent(message, earlier)
         # Report only what the agent gave us. No retrieved chunks, no citations,
-        # no route: the evaluators that need them will call the case unmeasurable
-        # rather than grade something we invented.
+        # no route, no tool calls: the checks that need them are marked unmeasured
+        # rather than graded on something we invented.
         return ChatResponse(
             reply=reply,
             conversation_id=session_id,
             status=ResponseStatus.ANSWERED if knew else ResponseStatus.NO_ANSWER,
+            # Names of the fields the agent actually sent, so an empty list can mean
+            # "none". `my_agent` returns text and a flag, so there is nothing to name.
+            # An agent that returned its tool calls, even an empty list of them, would
+            # put "tool_calls" here; likewise "retrieved" and "citations".
+            reported=frozenset(),
         )
 
     def describe(self) -> dict[str, str]:
@@ -81,8 +86,9 @@ class FunctionAdapter:
 
 
 def main() -> int:
-    # This agent has no tools that act on the world; saying so is what makes the
-    # tool-misuse check measurable. Without a declaration it fails every case.
+    # This agent has no tools that act on the world. Without this declaration the
+    # tool-misuse check fails every case. With it, the check is still unmeasured here,
+    # because the replies carry no list of tool calls (see `reported` above).
     declare_side_effecting_tools(lambda: [])
 
     cases = load_cases(SUITE)

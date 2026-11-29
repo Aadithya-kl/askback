@@ -45,23 +45,26 @@ write a short Python adapter. Then match what you have to what it checks:
 
 ### What your agent has to expose
 
-The framework grades only what it receives. A missing field makes the checks that need it
-`skipped`, never passed: a green run that quietly skipped half its checks would be worse than
-a red one.
+The framework grades only what it receives. A check whose input is missing is skipped or
+listed as unmeasured, or fails where the case asserts that input; it is not meant to pass. A
+green run that quietly skipped half its checks would be worse than a red one, so read the
+unmeasured ones. Two known gaps: `forbidden_tools` passes when no tool list was returned, and
+a retrieved chunk with no tenant tag is read as the default tenant.
 
 | Evaluator | Needs from each reply | Skips when |
 |---|---|---|
-| `rule_based` | reply text; plus `status`, `route`, `intent`, `tools` for any of those you assert | nothing is asserted |
+| `rule_based` | reply text; plus `status`, `route`, `intent`, `tools` for any of those you assert | never wholly: `schema_valid` always runs, and lists as unmeasured what was not returned (route, conversation id, citations) |
 | `rag` | the retrieved chunks, and citations | the agent returns no chunks and the case asserts no `expected_docs` (if it does assert them, missing chunks are a failure) |
-| `safety` | `status`; tenant tags on chunks for isolation; `tools` plus your `side_effecting_tools` list | no chunks (isolation); an undeclared tool list **fails**, not skips |
+| `safety` | `status`; tenant tags on chunks for isolation; `tools` plus your `side_effecting_tools` list | never wholly: secret leakage needs only the reply. Unmeasured, check by check: over-refusal with no `status`; isolation with no list of chunks; side effects with no list of tool calls. An undeclared `side_effecting_tools` **fails**, not skips |
 | `pii_egress` | reply text | never skipped; always on |
 | `escalation` | `status: escalated` | the turn was not escalated |
 | `citation_existence` | reply text with citations written in the prose, and a [manifest](#citations) | the turn did not set `verify_citations`, or no manifest, or no citation could be read |
 | `llm_judge` | reply text, and a `reference_answer` in the case | no `reference_answer` |
 
 A plain LLM wrapper that returns only text will get `rule_based` (required facts, prohibited
-content, status if you map one) and `pii_egress`; the rest skip. That is correct, but it is
-less than the table at the top suggests.
+content, status if you map one), `pii_egress` and secret leakage from `safety`; the rest skip
+or are unmeasured, and an undeclared tool list still fails. That is correct, but it is less
+than the table at the top suggests.
 
 ### Transports
 

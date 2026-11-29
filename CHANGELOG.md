@@ -5,6 +5,25 @@ All notable changes to this project are recorded here. The format follows
 [Semantic Versioning](https://semver.org/). Until 1.0, a minor version may break a
 config key, an endpoint or a report field, and when it does the entry says so.
 
+## [Unreleased]
+
+### Changed (breaking)
+
+- **`ChatResponse` has a `reported` field, and a check whose input was never sent no longer
+  passes.** `reported` names the fields the system actually returned. An adapter that leaves it
+  unset now gets an empty list of tool calls or retrieved passages treated as unmeasured, where
+  `tool_side_effects` and `tenant_isolation` used to pass. A custom adapter should name each
+  list the system returned, empty or not: see `docs/writing-an-adapter.md`.
+  `InProcessAdapter` takes `reports=` for the same purpose.
+- **This reaches `http` and Socket.IO users too.** Those adapters set `reported` themselves, so
+  an agent whose replies carry no tool-call or passage list now shows both checks as unmeasured,
+  a declared `side_effecting_tools: []` included. `no_over_refusal` is likewise unmeasured when
+  no status is returned, and `schema_valid` says which of route, conversation id and citations
+  it did not check.
+- **Reports gain `unmeasured_checks`** on an evaluator result. An unmeasured check is neither a
+  pass nor a failure, so a case can pass without it, and a score can differ from before because
+  the check no longer counts towards it. No case verdict moved in this repository's suites.
+
 ## [0.1.0] - 2026-11-21
 
 The first release. It starts from a single package that held an HR-style agent and an

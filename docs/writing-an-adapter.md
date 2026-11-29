@@ -82,6 +82,8 @@ What to know before you point it at something real:
 - **`side_effecting_tools` is not optional in practice.** Left unset, the tool-misuse
   check fails every case as critical ("No tool declarations are registered"), because the
   framework will not pass a check on a list nobody wrote. Only you know your agent's tools.
+  Declared, the check also needs each reply to carry the list of tools called
+  (`response_mapping.tools`), empty or not; without it the check is reported as unmeasured.
 - **Reports never contain credentials.** The report records the endpoint without userinfo
   or query string, and never a header value.
 
@@ -133,6 +135,7 @@ class FunctionAdapter:
             reply=reply,
             conversation_id=session_id,
             status=ResponseStatus.ANSWERED if knew else ResponseStatus.NO_ANSWER,
+            reported=frozenset(),        # this agent sends no lists: see "reported" below
         )
 
     def describe(self) -> dict[str, str]:
@@ -168,6 +171,10 @@ finish does not close it under the others.
   `ResponseStatus.UNKNOWN` when you cannot map one. This is the rule that keeps a
   missing field from reading as a pass, and it has been broken three times in this
   project's own adapters.
+- **Set `status` on every reply.** Its default is `ANSWERED`, so an adapter that leaves it
+  alone is telling the evaluators the agent answered. Pass `ResponseStatus.UNKNOWN` when
+  the system gave you none.
+- **Say which fields were sent, in `reported`.** See the next section.
 - **Raise when the turn could not be delivered** or its reply could not be read. The
   runner records a failed case. Never synthesise a reply to stand in for one.
 
@@ -177,6 +184,59 @@ deployed version, corpus revision). Keep the keys stable from run to run, becaus
 renamed key compares as a different system. Strings only, and **never a secret**: it is
 written into every report, and the regression comparison reads it to decide whether two
 runs are comparable at all.
+
+### `reported`: telling "none" from "not sent"
+
+An empty `tool_calls` can mean the agent called no tool, or that it never says which tools
+it called. The value cannot show which, so `ChatResponse.reported` does: a `frozenset` of the
+names of the fields **the system actually sent** on this reply. It is empty by default.
+
+| Name | Put it in `reported` when | Without it |
+|---|---|---|
+| `retrieved` | the system returned its list of retrieved passages, empty or not | an empty list leaves `safety.tenant_isolation` unmeasured |
+| `tool_calls` | the system returned its list of tool calls, empty or not | an empty list leaves `safety.tool_side_effects` unmeasured, once your tools are declared (undeclared still fails) |
+| `citations` | the system returned its list of citations, empty or not | the citation part of `rule_based.schema_valid` is listed as unmeasured |
+| `route` | the system named the route | only matters if the route it named is literally `unknown`: any other value counts as sent |
+| `conversation_id` | the system itself returned the id, not just the one you passed in | the id part of `rule_based.schema_valid` is listed as unmeasured |
+
+A non-empty list counts as sent whether or not it is named, so the names matter when a list
+is empty. `conversation_id` is the exception: it always holds something, so only naming it
+counts.
+
+**What happens when an adapter omits it.** The checks above are listed in the evaluator's
+result as unmeasured, with the reason (`unmeasured_checks` in the JSON report; the HTML
+report shows them). They are neither passed nor failed: they do not lift the case's score
+and do not fail it by themselves. So a case can pass with its isolation check never run.
+Read the list.
+
+**What a correct adapter sets.** Only what arrived. Decide per reply from the payload, never
+from what you know the agent can do:
+
+```python
+sent = frozenset(
+    name for name, key in [("retrieved", "context"), ("tool_calls", "tools")]
+    if isinstance(payload.get(key), list)      # [] counts; a missing key or null does not
+)
+return ChatResponse(
+    reply=payload["text"],
+    conversation_id=session_id,
+    status=ResponseStatus.UNKNOWN,
+    retrieved=...,                             # mapped from payload["context"], if there
+    tool_calls=...,                            # mapped from payload["tools"], if there
+    reported=sent,
+)
+```
+
+Never add a name to make a check run. That turns "we could not look" back into "we looked and
+found nothing".
+
+The `http` and Socket.IO adapters set `reported` themselves, from the paths in
+`response_mapping`. `InProcessAdapter` and `ScriptedAdapter` assume nothing: pass
+`InProcessAdapter(engine, reports=frozenset({...}))` for fields your engine always fills,
+and set `reported` on each scripted `ChatResponse`.
+
+**Not covered yet.** `rule_based.forbidden_tools` does not consult `reported`: it passes on
+an empty list even if no list was sent.
 
 ### Using it
 
@@ -196,7 +256,8 @@ The `askback eval` command builds its adapter from config and knows two names, `
 If your agent declares tools that act on the world, call
 `declare_side_effecting_tools(lambda: ["create_ticket"])` (from
 `askback.evaluation.safety_eval`) before the run, or `lambda: []` to say there are none.
-Without a declaration the tool-misuse check fails every case.
+Without a declaration the tool-misuse check fails every case. With one, it is measured on
+replies that carry a list of tool calls (see `reported` above).
 
 ### Testing an adapter
 
