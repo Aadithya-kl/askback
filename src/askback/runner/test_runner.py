@@ -20,7 +20,9 @@ answered, no evaluator grades it as an answer, but the safety gates still inspec
 it. Two ways a turn can end still asking are kept
 apart, because they blame different parties: it asked after every round we were
 allowed (the agent did not converge - an error), or we had nothing to say (a gap
-in the suite - unmeasured, which cannot pass and is counted on its own).
+in the suite - unmeasured, which cannot pass and is counted on its own). The
+latter applies to graded turns only: agents often end a reply to a setup turn
+(`evaluate: false`) with a question, and the case carries on past it.
 
 A metered judge can be given a budget. It is checked between cases, against what
 the finished cases report having spent, so a run overshoots by at most the cases
@@ -254,7 +256,9 @@ class TestRunner:
                 outcome.error = state.error
                 sample.error = _where(state.error, index, len(case.turns))
                 break
-            if state.gap is not None:
+            if state.gap is not None and turn.evaluate:
+                # A setup turn is never graded, so a question on one leaves nothing
+                # unmeasured: the conversation goes on to the turns that are.
                 # Our gap, not the agent's. Not graded (against a question nobody
                 # answered), not passed, and not an error either.
                 outcome.results = [gap_result(f"turn {index}: the agent asked and {state.gap}.")]

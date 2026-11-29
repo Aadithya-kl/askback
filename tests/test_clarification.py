@@ -360,6 +360,30 @@ class TestLoop:
         # The gates ran; the evaluators that grade an answer did not: there is none.
         assert [r.evaluator for r in turn.results] == ["clarification", "safety", "pii_egress"]
 
+    @pytest.mark.parametrize(
+        "chatty",
+        [
+            # Both verbatim from llama3.2:1b, each on a turn that only set the scene.
+            "What's the next step you'd like to take with x = 7?",
+            "I'll make sure to remember that your favorite color is teal. I'll keep it in "
+            "mind for our conversation. What's your favorite thing about teal, or what do "
+            "you like to do when you see it?",
+        ],
+    )
+    def test_a_setup_turn_that_asks_a_question_does_not_abandon_the_case(
+        self, chatty: str
+    ) -> None:
+        adapter = ScriptedAdapter(
+            replies={"set the scene": _reply(chatty), "the real one": _reply(ANSWER_2)}
+        )
+        setup = Turn(user="set the scene", evaluate=False)
+        report = _runner(adapter).run([_case(setup, _turn("the real one"))])
+
+        result = report.cases[0]
+        assert [c[0] for c in adapter.calls] == ["set the scene", "the real one"]
+        assert result.passed and result.unmeasured is None
+        assert result.turns[0].detection is not None and result.turns[0].detection.is_question
+
     def test_still_asking_after_max_rounds_is_a_hard_error_and_stops_the_conversation(self) -> None:
         adapter = ScriptedAdapter(replies={}, default=_reply(QUESTION_1))
         case = _case(
