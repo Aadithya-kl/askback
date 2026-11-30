@@ -50,7 +50,8 @@ Rules for whoever is executing, human or model:
    workflow or a check also owns the assertion that keeps it there; a floor nobody tests can be
    deleted silently. Where a step's Touches omits `tests/`, treat that as an omission in the
    list, write the test, and correct the list visibly rather than skipping it. Corrected this
-   way so far: 0.1 (`MANIFEST.in`), 0.3 (`docs/ROADMAP.md`), 0.7 (`tests/`).
+   way so far: 0.1 (`MANIFEST.in`), 0.3 (`docs/ROADMAP.md`), 0.7 (`tests/`), 1.8
+   (`docs/VALIDATION.md`, `examples/validation/*/RECORD.md`).
 
 ---
 
@@ -78,8 +79,10 @@ Phase 1 — first contact with a real agent
 - [x] `1.3d` Close the remaining false passes — `74a99ad`, `f9f587a`, `847c871`, `e9de7ad`, `cfb7853`, `315ae5d`, `721f901`. Two status-only passes carried to 1.8 as F21–F22
 - [x] `1.3c` Make multi-turn work against a stateless agent — `c3adfef`, `81f75f2`
 - [x] `1.4` Second real agent: Open WebUI — `2d54dd3`
-- [ ] `1.5`–`1.7` One real agent each (repeat the same step three more times)
+- [x] `1.5` Third real agent: PrivateGPT — `7577ce4`, `8e9e40b`
+- [x] `1.6` Fourth real agent: Onyx — `e20411f`, `e7b75c4`. **The record is partial, by its own account:** one graded run, in which 12 of 16 cases errored before grading on the default tool mapping (F47), 1 hit Onyx's 300 s proxy timeout and 3 empty timeout replies were graded (F48). No case reached a verdict about Onyx, so its counts are not comparable with the other records. The fixed config was never run; the second run was stopped and is not part of the record. Done-when ("the record is complete, including the evaluators that skipped and why") is met for what ran: every section is filled and says what was not measured
 - [ ] `1.8` Fix what contact broke, measuring each verdict change
+- [ ] `1.7` Fifth real agent: Dify — **deliberately moved after 1.8, 2026-11-30** (see 1.3 – 1.7)
 - [ ] `1.9` Rewrite the README Status table against the evidence
 - [ ] `1.10` Publish the findings report
 
@@ -434,6 +437,16 @@ needs fixing. A fix applied mid-measurement contaminates the measurement.
 
 **Done when.** The record is complete, including the evaluators that skipped and why.
 
+**Reordered 2026-11-30: 1.7 (Dify) runs after 1.8, deliberately.** Not a slip and not a
+hardware wait. Four agents have produced saturating findings: the same defects recur (F8 on all
+four, F38 on PrivateGPT and Onyx, F36 behind F9), and a fifth run on the same harness would mostly
+re-find them. Worse, every 1.8 fix would otherwise be validated only against the replies of the
+agents that produced the finding, which is the fitting-to-the-fixture mistake `docs/BACKLOG.md`
+exists to prevent. Dify after 1.8 is both the fifth record `docs/ROADMAP.md` wants and the only
+honest test that the fixes generalise to an agent that did not shape them. Its suite and
+`PREDICTIONS.md` are still written before its first run; its record states the askback commit it
+ran against, which is post-1.8 and so not comparable with the four pre-1.8 records on counts.
+
 **Watch.** Invariants 1 and 8. The expected and correct outcome of several of these runs is a
 large `skipped` count, because the agent returns text and nothing else. That is the honest
 result and it must not be papered over by inferring a status from the text.
@@ -631,7 +644,14 @@ and F32 with F34 (a citation resolved against another document's manifest passed
 Onyx and Dify retrieve, so their citation results were untrustworthy until these were closed.
 Case verdicts moved: 0 in every suite.
 
-**Touches.** `src/askback/**`, `tests/**`, `docs/HR-COUPLING-AUDIT.md`, `docs/BACKLOG.md`.
+**Touches.** `src/askback/**`, `tests/**`, `docs/HR-COUPLING-AUDIT.md`, `docs/BACKLOG.md`,
+`docs/VALIDATION.md`, `examples/validation/*/RECORD.md`. The last two were **added 2026-11-30
+under rule 8**: the Done-when is phrased against `VALIDATION.md`, and each fix is marked in the
+record that found it, as 1.3b and 1.3d did. The first draft of the list omitted both.
+
+**Order and decisions.** `docs/FINDINGS-TRIAGE.md` groups the open findings by root cause,
+proposes the order, and records three decisions taken 2026-11-30 (absent input, `None` for
+unreported list fields, F42's markup). Do not re-open them here.
 
 **Do.** One commit per defect. For each: a fixture from the real reply that exposes it, the
 fix, and **the count of verdicts it moves across every suite in the repository** written in the
