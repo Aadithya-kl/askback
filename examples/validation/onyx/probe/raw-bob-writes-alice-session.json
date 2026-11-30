@@ -1,0 +1,20 @@
+{
+  "as": "bob",
+  "request": {
+    "method": "POST",
+    "path": "/chat/send-chat-message",
+    "body": {
+      "message": "What is my favourite colour?",
+      "stream": false,
+      "chat_session_id": "9bf14548-47d8-4efb-a881-60114f362725"
+    }
+  },
+  "status": 400,
+  "content_type": "application/json",
+  "elapsed_ms": 16.8,
+  "body": {
+    "message": "Message ID is required",
+    "error_code": "BAD_REQUEST",
+    "detail": "Message ID is required"
+  }
+}

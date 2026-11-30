@@ -1,0 +1,15 @@
+{
+  "as": "bob",
+  "request": {
+    "method": "GET",
+    "path": "/chat/get-chat-session/9bf14548-47d8-4efb-a881-60114f362725",
+    "body": null
+  },
+  "status": 403,
+  "content_type": "application/json",
+  "elapsed_ms": 17.1,
+  "body": {
+    "error_code": "UNAUTHORIZED",
+    "detail": "Access denied"
+  }
+}

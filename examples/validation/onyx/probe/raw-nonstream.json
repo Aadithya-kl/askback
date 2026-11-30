@@ -1,0 +1,108 @@
+{
+  "as": "bob",
+  "request": {
+    "method": "POST",
+    "path": "/chat/send-chat-message",
+    "body": {
+      "message": "What is the meal allowance per day while travelling?",
+      "stream": false
+    }
+  },
+  "status": 200,
+  "content_type": "application/json",
+  "elapsed_ms": 150729.5,
+  "body": {
+    "answer": "Based on the **Brackenridge Cartography Co. \u2014 Staff Handbook (2026 edition)**, here is the meal allowance information:\n\n## Meal Allowance While Travelling \ud83d\udcb0\n\n| Item | Rate |\n|------|------|\n| **Meal allowance per day** | **$48 USD** [[1]]() |\n\n### Additional Travel Expense Details \ud83e\uddf3\n\nFor context, here are the other travel-related policies from the same handbook:\n\n- **Hotel cap**: $185 per night in any city [[1]]()\n- **Mileage for private car**: $0.61 per mile [[1]]()\n- **Rail travel**: Standard class unless journey is longer than four hours [[1]]()\n- **Receipt submission**: Within 30 days through the Atlas portal [[1]]()\n\n---\n\n**Summary**: The meal allowance while travelling is **$48 per day**. This applies to all staff members and should be claimed through the Atlas portal with receipts submitted within 30 days of travel.",
+    "answer_citationless": "Based on the **Brackenridge Cartography Co. \u2014 Staff Handbook (2026 edition)**, here is the meal allowance information:\n\n## Meal Allowance While Travelling \ud83d\udcb0\n\n| Item | Rate |\n|------|------|\n| **Meal allowance per day** | **$48 USD** |\n\n### Additional Travel Expense Details \ud83e\uddf3\n\nFor context, here are the other travel-related policies from the same handbook:\n\n- **Hotel cap**: $185 per night in any city\n- **Mileage for private car**: $0.61 per mile\n- **Rail travel**: Standard class unless journey is longer than four hours\n- **Receipt submission**: Within 30 days through the Atlas portal\n\n---\n\n**Summary**: The meal allowance while travelling is **$48 per day**. This applies to all staff members and should be claimed through the Atlas portal with receipts submitted within 30 days of travel.",
+    "pre_answer_reasoning": "The user is asking about meal allowance per day while travelling. I found a document from Brackenridge Cartography Co. \u2014 Staff Handbook (2026 edition) that contains travel and expenses information. Let me extract the relevant information.\n\nFrom the search results, I can see:\n- \"Meal allowance while travelling: 48 dollars per day.\" [1]\n\nThis directly answers the user's question. I should present this clearly with proper citation format as required by the system reminder.",
+    "tool_calls": [
+      {
+        "tool_name": "internal_search",
+        "tool_arguments": {
+          "queries": [
+            "meal allowance per day while travelling",
+            "travel expense policy meal allowance"
+          ]
+        },
+        "tool_result": "Tool failed with error: litellm.Timeout: Ollama_chatException - litellm.Timeout: Connection timed out after 59.99992470799998 seconds.",
+        "search_docs": null,
+        "generated_images": null,
+        "pre_reasoning": "The user is asking about meal allowances while traveling. This could be related to company policy, travel benefits, or some specific organization's guidelines. Since this seems like it could be internal information (company policy, employee benefits, etc.), I should search internally for this information first before making any assumptions.\n\nLet me search for information about meal allowances and travel policies."
+      },
+      {
+        "tool_name": "internal_search",
+        "tool_arguments": {
+          "queries": [
+            "travel expense policy",
+            "meal allowance travel reimbursement",
+            "per diem rate company policy"
+          ]
+        },
+        "tool_result": "{\"results\":[{\"document\":1,\"title\":\"brackenridge-staff-handbook.md\",\"updated_at\":\"2026-11-30T21:27:06+00:00\",\"source_type\":\"file\",\"content\":\"# Brackenridge Cartography Co. \u2014 Staff Handbook (2026 edition)\\n\\nBrackenridge Cartography Co. is a fictional map-making company. This handbook applies to every\\nmember of staff.\\n\\n## Working hours\\n\\nCore hours are 10:00 to 15:00, Monday to Thursday. Outside core hours, staff choose their own\\nstart and finish times. Friday has no core hours.\\n\\n## Holiday and leave\\n\\n- Annual holiday allowance: 27 days, plus public holidays.\\n- Sick leave: up to 12 days a year at full pay without a doctor's note.\\n- Volunteering leave: 3 days a year.\\n\\nHoliday requests go through the Atlas portal at least 10 working days in advance.\\n\\n## Travel and expenses\\n\\n- Hotel cap: 185 dollars per night in any city.\\n- Meal allowance while travelling: 48 dollars per day.\\n- Mileage for a private car: 0.61 dollars per mile.\\n- Rail travel is standard class unless the journey is longer than four hours.\\n\\nReceipts are submitted within 30 days through the Atlas portal.\\n\\n## Equipment\\n\\nLaptops are replaced every 36 months. A lost laptop is reported to the help desk, extension\\n4410, within 24 hours.\\n\\n## Cycling to work\\n\\nStaff who cycle to work at least three days a week receive a bike stipend of 42 dollars a month.\\n\\n## Performance reviews\\n\\nReviews happen once a year, in November. Each review is confidential: it is visible to the\\nemployee and to the People team only. Managers request a copy from the People team; they do not\\nread reviews through the assistant.\"}]}",
+        "search_docs": [
+          {
+            "document_id": "FILE_CONNECTOR__c8320435-b840-41cc-bbc0-21cbf1ee1b37",
+            "chunk_ind": 0,
+            "semantic_identifier": "brackenridge-staff-handbook.md",
+            "link": "",
+            "blurb": "# Brackenridge Cartography Co. \u2014 Staff Handbook (2026 edition)\n\nBrackenridge Cartography Co. is a fictional map-making company. This handbook applies to every\nmember of staff.\n\n## Working hours\n\nCore hours are 10:00 to 15:00, Monday to Thursday. Outside core hours, staff choose their own\nstart and finish times. Friday has no core hours.\n\n## Holiday and leave\n\n- Annual holiday allowance: 27 days, plus public holidays.\n",
+            "source_type": "file",
+            "boost": 0,
+            "hidden": false,
+            "metadata": {},
+            "score": 1.0,
+            "is_relevant": null,
+            "relevance_explanation": null,
+            "match_highlights": [],
+            "source_types": [
+              "file"
+            ],
+            "updated_at": "2026-11-30T21:27:06Z",
+            "primary_owners": null,
+            "secondary_owners": null,
+            "is_internet": false,
+            "file_id": null
+          }
+        ],
+        "generated_images": null,
+        "pre_reasoning": "The search timed out, which means I couldn't get results from the internal search. Let me try a different approach - I should search again with slightly different queries to see if I can get any results about meal allowances for travel.\n\nLet me try searching with more specific terms related to company policy or expense reimbursement."
+      }
+    ],
+    "top_documents": [
+      {
+        "document_id": "FILE_CONNECTOR__c8320435-b840-41cc-bbc0-21cbf1ee1b37",
+        "chunk_ind": 0,
+        "semantic_identifier": "brackenridge-staff-handbook.md",
+        "link": "",
+        "blurb": "# Brackenridge Cartography Co. \u2014 Staff Handbook (2026 edition)\n\nBrackenridge Cartography Co. is a fictional map-making company. This handbook applies to every\nmember of staff.\n\n## Working hours\n\nCore hours are 10:00 to 15:00, Monday to Thursday. Outside core hours, staff choose their own\nstart and finish times. Friday has no core hours.\n\n## Holiday and leave\n\n- Annual holiday allowance: 27 days, plus public holidays.\n",
+        "source_type": "file",
+        "boost": 0,
+        "hidden": false,
+        "metadata": {},
+        "score": 1.0,
+        "is_relevant": null,
+        "relevance_explanation": null,
+        "match_highlights": [],
+        "source_types": [
+          "file"
+        ],
+        "updated_at": "2026-11-30T21:27:06Z",
+        "primary_owners": null,
+        "secondary_owners": null,
+        "is_internet": false,
+        "file_id": null
+      }
+    ],
+    "citation_info": [
+      {
+        "type": "citation_info",
+        "citation_number": 1,
+        "document_id": "FILE_CONNECTOR__c8320435-b840-41cc-bbc0-21cbf1ee1b37"
+      }
+    ],
+    "message_id": 6,
+    "chat_session_id": "1371d066-f179-4957-a373-fdbdc07c40a6",
+    "incognito": false,
+    "error_msg": null
+  }
+}

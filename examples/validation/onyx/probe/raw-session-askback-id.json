@@ -1,0 +1,22 @@
+{
+  "as": "bob",
+  "request": {
+    "method": "POST",
+    "path": "/chat/send-chat-message",
+    "body": {
+      "message": "What is the meal allowance per day while travelling?",
+      "stream": false,
+      "chat_session_id": "onyx:case-id#1"
+    }
+  },
+  "status": 422,
+  "content_type": "application/json",
+  "elapsed_ms": 18.1,
+  "body": {
+    "status_code": 422,
+    "message": "Request validation failed.",
+    "data": null,
+    "error_code": "VALIDATION_ERROR",
+    "detail": "Request validation failed."
+  }
+}

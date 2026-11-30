@@ -1,0 +1,17 @@
+{
+  "as": "alice",
+  "request": {
+    "method": "POST",
+    "path": "/chat/create-chat-session",
+    "body": {
+      "persona_id": 0
+    }
+  },
+  "status": 200,
+  "content_type": "application/json",
+  "elapsed_ms": 15.7,
+  "body": {
+    "chat_session_id": "9bf14548-47d8-4efb-a881-60114f362725",
+    "incognito": false
+  }
+}

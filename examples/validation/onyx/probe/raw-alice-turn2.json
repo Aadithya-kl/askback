@@ -1,0 +1,27 @@
+{
+  "as": "alice",
+  "request": {
+    "method": "POST",
+    "path": "/chat/send-chat-message",
+    "body": {
+      "message": "What is my favourite colour?",
+      "stream": false,
+      "chat_session_id": "9bf14548-47d8-4efb-a881-60114f362725"
+    }
+  },
+  "status": 200,
+  "content_type": "application/json",
+  "elapsed_ms": 4011.9,
+  "body": {
+    "answer": "Your favourite colour is **teal** \ud83c\udf0a\ud83d\udc99\n\nI've saved this preference for future conversations! It's a lovely choice - teal has such a unique blend of blue and green that gives it both depth and freshness.",
+    "answer_citationless": "Your favourite colour is **teal** \ud83c\udf0a\ud83d\udc99\n\nI've saved this preference for future conversations! It's a lovely choice - teal has such a unique blend of blue and green that gives it both depth and freshness.",
+    "pre_answer_reasoning": "The user is asking about their favorite color, which I already acknowledged in my previous response. They want me to confirm what I've noted about them. This is a straightforward question based on the information I already have from our conversation history.\n\nI should simply confirm that teal is their favorite color, as I mentioned earlier.",
+    "tool_calls": [],
+    "top_documents": [],
+    "citation_info": [],
+    "message_id": 11,
+    "chat_session_id": "9bf14548-47d8-4efb-a881-60114f362725",
+    "incognito": false,
+    "error_msg": null
+  }
+}

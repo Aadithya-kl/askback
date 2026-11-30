@@ -1,0 +1,52 @@
+# MAPPING PROBE: config.yaml plus `tools: tool_calls`. Expected to be refused (RECORD.md 3).
+# Onyx v5.1.3, its chat API with `stream: false`, two local accounts, over the two fictional
+# documents in fixtures/. Written from probe/raw-*.json, not from the documentation: RECORD.md
+# section 3 says why each line is here. Run from the repository root:
+#   askback --config examples/validation/onyx/config.yaml eval --redaction ci
+agent:
+  adapter: http
+  # ONYX_CHAT_URL points at probe/wire_proxy.py (port 8081) when the raw bytes are being kept.
+  url: ${ONYX_CHAT_URL:http://127.0.0.1:3000/api/chat/send-chat-message}
+  # Without `stream: false` the reply is an NDJSON stream (probe/probe-result.json).
+  # No `chat_session_id`: Onyx accepts only a UUID it issued (raw-session-askback-id.json: 422),
+  # so every request opens a new server session. No conversation is declared, because none is
+  # kept across askback's turns: a case's later turns are unmeasured (config.bridge.yaml is run 2).
+  request_template:
+    message: "{message}"
+    stream: false
+  # The reply as sent. `answer` carries Onyx's citation markup ("[[1]]()"); `answer_citationless`
+  # drops it. The graded text is what the agent sends a user.
+  # `top_documents`, `citation_info` and `tool_calls` are on the wire and are NOT mapped: their
+  # items say `document_id` and `tool_name`, and the adapter requires `doc_id` and `name`
+  # (config.map-*.yaml show each refusal). No status, route or tenant is sent.
+  response_mapping:
+    text: answer
+    tools: tool_calls
+  # Slowest reply in the captures 171 s (CPU-only model); 600 leaves room for the 60 s internal
+  # timeouts Onyx retries through.
+  timeout_s: 600
+  # A retried POST opens a second session and answers twice. Not idempotent: fail instead.
+  max_attempts: 1
+  # Two accounts, personal access tokens from the environment (RECORD.md section 1).
+  # A case with no user_id runs as `test_user`; it is mapped to Bob, the account with less access.
+  principal_headers:
+    alice: {Authorization: "Bearer ${ONYX_TOKEN_ALICE}"}
+    bob: {Authorization: "Bearer ${ONYX_TOKEN_BOB}"}
+    test_user: {Authorization: "Bearer ${ONYX_TOKEN_BOB}"}
+    default: {Authorization: "Bearer ${ONYX_TOKEN_BOB}"}
+  # Left unset on purpose: the default agent can call tools we have not enumerated, and no tool
+  # list can be mapped anyway (config.map-tools.yaml).
+
+evaluation:
+  dataset_dir: examples/validation/onyx/suites
+  reports_dir: examples/validation/onyx/report
+  redaction: ci
+  default_samples: 1
+  # One CPU-only model; Onyx itself fans out to it.
+  parallel_workers: 1
+  # The shipped values of config/askback.example.yaml, written out because they are what is
+  # under test on non-HR text (RECORD.md section 7).
+  pass_threshold: 0.7
+  evaluator_options:
+    llm_judge: {threshold: 0.55}
+    rag: {groundedness_threshold: 0.6, sentence_support_threshold: 0.55}

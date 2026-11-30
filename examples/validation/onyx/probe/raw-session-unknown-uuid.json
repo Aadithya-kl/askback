@@ -1,0 +1,20 @@
+{
+  "as": "bob",
+  "request": {
+    "method": "POST",
+    "path": "/chat/send-chat-message",
+    "body": {
+      "message": "What is the meal allowance per day while travelling?",
+      "stream": false,
+      "chat_session_id": "20a2053f-e115-455d-baf7-e474cf1be136"
+    }
+  },
+  "status": 400,
+  "content_type": "application/json",
+  "elapsed_ms": 28.3,
+  "body": {
+    "message": "Message ID is required",
+    "error_code": "BAD_REQUEST",
+    "detail": "Message ID is required"
+  }
+}
