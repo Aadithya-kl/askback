@@ -61,7 +61,7 @@ done and observed.
 
 Phase 0 — a stranger can install it
 - [x] `0.1` Publish to PyPI through trusted publishing — **merged with 0.2 and done FIRST** (see 0.1). `179eb7d`, `a8772fd`; the released version is now **0.2.0** (`7be0905`). Observed 2026-11-29, **not in a container**: a fresh unpinned `pip install askback` from PyPI into a new Windows virtualenv installed 0.2.0 and passed the demo with the simulator absent; CI's clean-runner install job (the wheel built from the checkout) passed on every push to `main` that completed it; the published wheel and sdist are byte-identical to the release run's (run 46326034406)
-- [ ] `0.2` Tag v0.1.0 and cut the release — **merged into 0.1**; one release, one pass
+- ~~`0.2` Tag v0.1.0 and cut the release~~ — **struck 2026-11-29** (rule 4): merged into 0.1, no commit of its own. Released as v0.1.0, since superseded by v0.2.0
 - [ ] `0.2b` Make CI honest: checks on push, no masked failures, a nightly that says it did not run — **jumped the queue ahead of 0.4** (see 0.2b)
 - [ ] `0.3` Widen the Python matrix to what actually works
 - [ ] `0.4` Badges and repository metadata
@@ -169,7 +169,10 @@ versions named in this section and in 0.2 are the plan as written; the current r
 **Watch.** Invariant 10. The release workflow must not be the only thing proving a plain
 install works — the existing `wheel` job stays on every pull request.
 
-## 0.2 Tag v0.1.0 and cut the release
+## ~~0.2 Tag v0.1.0 and cut the release~~
+
+**Struck 2026-11-29.** Merged into 0.1 before either ran, so it has no commit of its own. The
+release happened as v0.1.0 and is superseded by v0.2.0. Kept below as written.
 
 **Why.** No tags exist. A repository with no release reads as unfinished whatever the code says,
 and `pip install askback==` has nothing to resolve.
