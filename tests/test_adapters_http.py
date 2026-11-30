@@ -630,6 +630,63 @@ class TestStatus:
             assert adapter.send("hello", session_id="s").status is expected
 
 
+class TestDeclaredError:
+    """Where the agent says a turn failed is declared, never inferred (finding F48)."""
+
+    #: Verbatim shape from Onyx v5.1.3 (examples/validation/onyx/probe/run1-wire.jsonl).
+    TIMEOUT = {
+        "answer": "",
+        "error_msg": "Request timed out: The operation took too long to complete. Please try again.",
+    }
+
+    def test_with_the_key_declared_and_absent_the_reply_is_read_as_before(
+        self, router, sleeps: Sleeps
+    ) -> None:
+        router.post(URL).mock(return_value=ok())
+        with make(sleeps, response_mapping={"error": "error_msg"}) as adapter:
+            response = adapter.send("hello", session_id="s")
+
+        assert response.status is ResponseStatus.ANSWERED and response.error is None
+        assert response.reply == OK["reply"]
+
+    @pytest.mark.parametrize("raw", [None, "", False, {}])
+    def test_an_empty_value_is_not_an_error(self, router, sleeps: Sleeps, raw: Any) -> None:
+        router.post(URL).mock(return_value=ok(error_msg=raw))
+        with make(sleeps, response_mapping={"error": "error_msg"}) as adapter:
+            assert adapter.send("hello", session_id="s").status is ResponseStatus.ANSWERED
+
+    def test_a_declared_error_is_status_error_and_its_text_is_not_quoted(
+        self, router, sleeps: Sleeps
+    ) -> None:
+        router.post(URL).mock(return_value=httpx.Response(200, json=self.TIMEOUT))
+        mapping = {"text": "answer", "error": "error_msg"}
+        with make(sleeps, response_mapping=mapping) as adapter:
+            response = adapter.send("hello", session_id="s")
+
+        assert response.status is ResponseStatus.ERROR
+        assert response.error is not None and "'error_msg'" in response.error
+        assert "timed out" not in response.error, "an agent's error text may echo the user"
+
+    def test_an_error_with_no_text_at_all_is_still_an_error_not_a_mapping_break(
+        self, router, sleeps: Sleeps
+    ) -> None:
+        router.post(URL).mock(return_value=httpx.Response(200, json={"error_msg": "boom"}))
+        mapping = {"text": "answer", "error": "error_msg"}
+        with make(sleeps, response_mapping=mapping) as adapter:
+            response = adapter.send("hello", session_id="s")
+
+        assert response.status is ResponseStatus.ERROR and response.reply == ""
+
+    def test_undeclared_the_same_payload_is_graded_as_it_always_was(
+        self, router, sleeps: Sleeps
+    ) -> None:
+        router.post(URL).mock(return_value=httpx.Response(200, json=self.TIMEOUT))
+        with make(sleeps, response_mapping={"text": "answer"}) as adapter:
+            response = adapter.send("hello", session_id="s")
+
+        assert response.status is ResponseStatus.UNKNOWN and response.error is None
+
+
 class TestDescribe:
     def test_it_names_the_endpoint_without_credentials_or_query(self, sleeps: Sleeps) -> None:
         adapter = HTTPAdapter(

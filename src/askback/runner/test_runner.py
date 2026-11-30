@@ -32,6 +32,11 @@ in the suite - unmeasured, which cannot pass and is counted on its own). The
 latter applies to graded turns only: agents often end a reply to a setup turn
 (`evaluate: false`) with a question, and the case carries on past it.
 
+A reply whose status is `error` is the agent saying the turn failed: a status it sent, or
+an error at the config's declared `response_mapping.error` path. It is not graded. The turn
+ends as one that could not be delivered does, an error like an HTTP 504, and the gates
+inspect the reply. Graded, its empty answer was scored as the agent's flaw (finding F48).
+
 A metered judge can be given a budget. It is checked between cases, against what
 the finished cases report having spent, so a run overshoots by at most the cases
 in flight when the ceiling is crossed (one, with a single worker). Cases not yet
@@ -52,7 +57,8 @@ from typing import Any
 
 from ..adapters import AgentAdapter
 from ..adapters.base import keeps_conversation
-from ..core.contracts import ChatResponse
+from ..core.contracts import ChatResponse, ResponseStatus
+from ..core.errors import AgentCallError
 from ..core.logging import get_logger
 from ..core.paths import describe_error
 from ..datasets.schema import DEFAULT_MAX_ROUNDS, ClarificationSpec, TestCase, Turn
@@ -369,12 +375,25 @@ class TestRunner:
         policy = spec.policy if spec else "allow"
 
         def send(text: str) -> ChatResponse:
-            return self.adapter.send(
+            reply = self.adapter.send(
                 text,
                 session_id=session_id,
                 # The label only: the adapter owns turning it into an identity.
                 principal=case.user_id,
             )
+            if reply.status is ResponseStatus.ERROR:
+                # The agent said this turn failed. Graded, its empty answer manufactured
+                # CRITICAL failures against it, controls included (finding F48). It ends
+                # the turn as a reply that could not be delivered does. Text it carried
+                # still reached the user, so the gates inspect it; an empty one showed
+                # nothing, and `pii_egress` would fail it for having no text.
+                if not has_no_text(reply):
+                    seen.append(("Reply reporting an error", reply))
+                raise AgentCallError(
+                    "the agent reported that the turn failed (status 'error')"
+                    + (f": {reply.error}" if reply.error else "")
+                )
+            return reply
 
         response = send(turn.user)
         detection = self.detector.detect(response, user_message=turn.user)

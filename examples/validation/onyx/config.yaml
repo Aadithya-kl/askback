@@ -25,6 +25,9 @@ agent:
     # `tool_calls`, which Onyx sends under exactly that name in a shape it cannot read: run 1
     # errored 12 of 16 cases on it (RECORD.md section 3, F47). There is no way to say "not mapped".
     tools: askback_not_mapped
+    # Onyx reports a failed turn as HTTP 200, an empty `answer` and text in `error_msg` (wire
+    # rows 13 and 15 to 17). Declared, the turn is an error, not a graded empty answer (F48).
+    error: error_msg
   # Slowest reply in the captures 171 s (CPU-only model); 600 leaves room for the 60 s internal
   # timeouts Onyx retries through.
   # Onyx's own nginx cuts a request at 300 s unless NGINX_PROXY_READ_TIMEOUT is raised (A12).

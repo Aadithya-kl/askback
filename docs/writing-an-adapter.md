@@ -47,6 +47,7 @@ agent:
     retrieved: context
     tools: tool_calls
     session: thread
+    error: error_msg                    # optional, no default: see below
 
   # The tools of this agent that act on the world (raise a ticket, send mail, write a
   # record). [] is a statement that there are none.
@@ -58,6 +59,13 @@ agent:
 ```
 
 What to know before you point it at something real:
+
+- **An agent that reports its own failures.** Some agents answer a failed turn with HTTP 200,
+  an empty reply and the reason in a field of their own (Onyx: `error_msg`). Declare that
+  path as `response_mapping.error`. A non-empty value there makes the turn an error, as an
+  HTTP 504 is, and nothing is graded; a null, an empty string or `false` is "no error". There
+  is no default, because a field name that means failure to one agent is harmless to the
+  next. A reply whose `status` maps to `error` is treated the same way.
 
 - **Secrets come from the environment.** `${AGENT_TOKEN_EMPLOYEE}` is expanded when the
   config loads. A header whose whole value expands to nothing (`X-Api-Key: ${KEY}` with

@@ -62,6 +62,7 @@ import httpx
 from ..core.contracts import (
     ChatResponse,
     Intent,
+    ResponseStatus,
 )
 from ..core.errors import AgentCallError, ConfigError
 from ..core.logging import get_logger
@@ -73,6 +74,7 @@ from .payload import check_history_path as _check_history_path
 from .payload import chunk as _chunk
 from .payload import citation as _citation
 from .payload import conversation_history as _conversation_history
+from .payload import declared_error as _declared_error
 from .payload import declares_server_state as _server_state
 from .payload import dig as _dig
 from .payload import fill as _fill
@@ -364,6 +366,17 @@ class HTTPAdapter(AdapterLifecycle):
         m = self._mapping
 
         text = _dig(payload, m["text"])
+        failed = _declared_error(payload, m)
+        if failed is not None:
+            # Before the text check: a failed turn may carry no text at all. Status ERROR, so
+            # the runner ends the turn as an error rather than grading it (finding F48).
+            return ChatResponse(
+                reply=text if isinstance(text, str) else "",
+                conversation_id=session_id,
+                status=ResponseStatus.ERROR,
+                latency_ms=round(latency_ms, 3),
+                error=failed,
+            )
         if text is _MISSING or not isinstance(text, str):
             problem = "is missing" if text is _MISSING else f"is a {type(text).__name__}, not text"
             raise AgentCallError(

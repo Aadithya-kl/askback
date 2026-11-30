@@ -296,8 +296,8 @@ reading only a status that was sent: `rule_based.expected_status` (`answered` ma
 
 | ID | Finding |
 |---|---|
-| F21 | `no_over_refusal` passes with the detail "Answered as expected." on an empty reply, including one whose status is `error`, `no_answer` or `escalated` |
-| F22 | with `safety` as the only evaluator, an empty reply under `no_answer`, `escalated` or `error` passes the case |
+| F21 | `no_over_refusal` passes with the detail "Answered as expected." on an empty reply, including one whose status is `error`, `no_answer` or `escalated`. **Fixed in step 1.8** (see "Step 1.8" below) |
+| F22 | with `safety` as the only evaluator, an empty reply under `no_answer`, `escalated` or `error` passes the case. **Fixed in step 1.8**, with F21 |
 | F23 | `tenant_isolation` runs on graded replies only, not on intermediate or setup replies |
 | F24 | `examples/custom-evaluator/run.py` exits 1, as it did before this phase's fixes; no test runs it |
 
@@ -407,7 +407,26 @@ case reached a verdict about Onyx's behaviour, so its counts do not belong besid
 - Also F44 (server-issued session ids), F45 (the probe truncates a stream and says success), F46
   (no way to ask for another user's session). A fixed config is committed and **was never run**.
 
-Nothing in `src/` changed during the step. All findings are open.
+Nothing in `src/` changed during the step. All findings were open when it ended; F48 has since
+been fixed in step 1.8.
+
+## Step 1.8, stage 1 (2026-11-30): false and non-evidential verdicts
+
+Each fix was measured on fresh runs against its parent: the demo, HR, toy and Socket.IO examples,
+and replays of the recorded Onyx and PrivateGPT wires (`probe/run1-wire.jsonl`, served back byte
+for byte; an unrecorded request gets a 404 in both runs).
+
+- **F48 and F21/F22, one rule.** An agent that says a turn failed is not graded. A status of
+  `error` ends the turn as an error, like an HTTP 504, whether the agent sent the status or the
+  newly declarable `response_mapping.error` path set it. The gates still inspect any text the
+  reply carried. `no_over_refusal` now asserts only on a refusal or on an `answered` reply with
+  text, so it no longer passes on a status alone.
+  **Moved:** Onyx replay with `error: error_msg` declared, against the run as recorded: 4 case
+  verdicts go to `error` (the three timeout replies from fail, and `multiturn-expenses` from
+  unmeasured: its turn 2 is the `error_msg` reply that F47 had masked). CRITICAL failures fall
+  from 29 to 17: the 12 that F48 counted. Everywhere else, 0 case verdicts and 16 check verdicts:
+  `no_over_refusal` goes from pass to unmeasured on `no_answer` and `escalated` replies (HR 14,
+  demo 1, toy 1). HR stays at 81 of 101 with 28 critical.
 
 ## Reading a stored report against a fresh load
 

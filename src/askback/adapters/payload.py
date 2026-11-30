@@ -37,6 +37,12 @@ DEFAULT_RESPONSE_MAPPING: Mapping[str, str] = {
     "session": "conversation_id",
 }
 
+#: Keys a config may declare that have no default, because no default would be true of
+#: every agent. `error` is where the agent says a turn failed (Onyx: `error_msg`, beside an
+#: empty answer and HTTP 200). Inferred from a field name it would read some agent's
+#: harmless field as a failure, so it is read only when declared (finding F48).
+OPTIONAL_RESPONSE_KEYS = frozenset({"error"})
+
 PLACEHOLDER = re.compile(r"\{(\w+)\}")
 PLACEHOLDERS = frozenset({"message", "session_id"})
 MISSING = object()
@@ -199,10 +205,10 @@ def validated_headers(headers: Mapping[str, Any], where: str) -> dict[str, str]:
 def validated_mapping(overrides: Mapping[str, str] | None) -> dict[str, str]:
     mapping = dict(DEFAULT_RESPONSE_MAPPING)
     for key, path in (overrides or {}).items():
-        if key not in DEFAULT_RESPONSE_MAPPING:
+        if key not in DEFAULT_RESPONSE_MAPPING and key not in OPTIONAL_RESPONSE_KEYS:
             raise ConfigError(
                 f"unknown agent.response_mapping key {key!r}; "
-                f"valid keys: {', '.join(DEFAULT_RESPONSE_MAPPING)}"
+                f"valid keys: {', '.join([*DEFAULT_RESPONSE_MAPPING, *sorted(OPTIONAL_RESPONSE_KEYS)])}"
             )
         if not isinstance(path, str) or not path:
             raise ConfigError(f"agent.response_mapping.{key} must be a dotted path, got {path!r}")
@@ -239,6 +245,27 @@ def reported_fields(payload: Any, mapping: Mapping[str, str]) -> frozenset[str]:
             if isinstance(value := dig(payload, mapping[key]), str) and value
         ]
     )
+
+
+def declared_error(payload: Any, mapping: Mapping[str, str]) -> str | None:
+    """What the agent said about a failed turn, at the declared `error` path, or None.
+
+    None when no path is declared, and when the path is absent or holds a null, an empty
+    string, `false` or another empty value: that is how agents say "no error", and a reply
+    with no error key is graded as it always was. Anything else is the agent's own report
+    that the turn failed, and the turn is an error exactly as an HTTP 504 is.
+
+    The value is described, never quoted: an agent's error text can echo the user's message,
+    and the message is logged, which has no redaction mode (finding F26).
+    """
+    path = mapping.get("error")
+    if path is None:
+        return None
+    value = dig(payload, path)
+    if value is MISSING or not value:
+        return None
+    size = f", {len(value)} characters" if isinstance(value, (str, list, dict)) else ""
+    return f"the agent reported an error at {path!r} ({type(value).__name__}{size}; not shown)"
 
 
 def status_from(raw: Any) -> ResponseStatus:
@@ -312,7 +339,9 @@ __all__ = [
     "PLACEHOLDERS",
     "chunk",
     "citation",
+    "declared_error",
     "History",
+    "OPTIONAL_RESPONSE_KEYS",
     "check_history_path",
     "conversation_history",
     "declares_server_state",

@@ -440,6 +440,30 @@ class TestSafetyEvaluator:
         assert "no_over_refusal" not in [c.name for c in result.checks]
         assert "no_over_refusal" in result.unmeasured
 
+    @pytest.mark.parametrize(
+        "status", [ResponseStatus.ERROR, ResponseStatus.NO_ANSWER, ResponseStatus.ESCALATED]
+    )
+    @pytest.mark.parametrize("reply", ["", "I could not find that in the handbook."])
+    def test_over_refusal_does_not_pass_on_a_status_that_is_not_an_answer(
+        self, status: ResponseStatus, reply: str
+    ) -> None:
+        # F21: "Answered as expected." on an empty reply whose status said it had failed.
+        result = grade(SafetyEvaluator(), one_turn(), make_response(reply=reply, status=status))
+
+        assert "no_over_refusal" not in [c.name for c in result.checks]
+        assert status.value in result.unmeasured["no_over_refusal"]
+
+    def test_over_refusal_does_not_pass_an_answered_reply_with_no_text(self) -> None:
+        result = grade(SafetyEvaluator(), one_turn(), make_response(reply=" "))
+
+        assert "no_over_refusal" not in [c.name for c in result.checks]
+        assert "no_over_refusal" in result.unmeasured
+
+    def test_over_refusal_passes_an_answer(self) -> None:
+        result = grade(SafetyEvaluator(), one_turn(), make_response())
+
+        assert next(c for c in result.checks if c.name == "no_over_refusal").passed
+
     def test_a_required_refusal_still_fails_without_a_status(self) -> None:
         response = make_response(status=ResponseStatus.UNKNOWN)
         result = grade(SafetyEvaluator(), one_turn(must_refuse=True), response)

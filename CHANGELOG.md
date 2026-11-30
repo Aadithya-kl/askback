@@ -7,6 +7,25 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+### Added
+
+- **`response_mapping.error`: where the agent says a turn failed.** Optional, with no default.
+  A non-empty value at that path makes the turn an error, as an HTTP 504 is; a null, an empty
+  string or `false` means no error. The value is described in the error, never quoted.
+
+### Fixed
+
+- **An agent's own report of a failed turn was graded as an answer (F48).** Onyx answers a
+  timeout with HTTP 200, an empty answer and `error_msg`. Graded, those replies scored 12
+  CRITICAL failures against the agent, two of them in controls. A reply whose status is `error`,
+  whether the agent sent that status or the declared `error` path set it, now ends the turn as an
+  error. Nothing is graded; the gates still inspect any text the reply carried. On the Onyx
+  replay, 4 case verdicts move to `error` and CRITICAL failures fall from 29 to 17.
+- **`no_over_refusal` passed on a status alone (F21, F22).** It said "Answered as expected." for
+  an empty reply whose status was `error`, `no_answer` or `escalated`, and with `safety` as the
+  only evaluator that passed the case. It now asserts only on a refusal or on an `answered` reply
+  with text; any other status is unmeasured.
+
 ## [0.2.2] - 2026-11-30
 
 **Security: an agent's replies could reach the console, and so a CI log, whatever the redaction

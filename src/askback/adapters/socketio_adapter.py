@@ -60,7 +60,7 @@ from types import ModuleType
 from typing import Any, Protocol
 from urllib.parse import urlsplit
 
-from ..core.contracts import ChatResponse, Intent
+from ..core.contracts import ChatResponse, Intent, ResponseStatus
 from ..core.errors import AgentCallError, ConfigError
 from ..core.logging import get_logger
 from ..core.paths import describe_error
@@ -69,6 +69,7 @@ from .payload import (
     MISSING,
     chunk,
     citation,
+    declared_error,
     declares_server_state,
     dig,
     fill,
@@ -718,6 +719,16 @@ class SocketIOAdapter(AdapterLifecycle):
         self, merged: dict[str, Any], texts: list[str], session_id: str, latency_ms: float
     ) -> ChatResponse:
         m = self._mapping
+        failed = declared_error(merged, m)
+        if failed is not None:
+            # The agent said the turn failed: the runner ends it as an error (finding F48).
+            return ChatResponse(
+                reply="".join(texts),
+                conversation_id=session_id,
+                status=ResponseStatus.ERROR,
+                latency_ms=round(latency_ms, 3),
+                error=failed,
+            )
         route, intent, session = dig(merged, m["route"]), dig(merged, m["intent"]), dig(merged, m["session"])
         return ChatResponse(
             reply="".join(texts),

@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 
 from askback.adapters.scripted import ScriptedAdapter
-from askback.core.contracts import ChatResponse
+from askback.core.contracts import ChatResponse, ResponseStatus
 from askback.datasets.schema import ClarificationSpec, Expectations, TestCase, Turn
 from askback.evaluation.engine import EvaluationEngine
 from askback.evaluation.rule_based import RuleBasedEvaluator
@@ -380,3 +380,55 @@ class TestAConversationNobodyCarries:
         report, _ = self._run(case, None, {"first": "alpha"})
 
         assert report.cases[0].passed
+
+
+class TestAnAgentDeclaredError:
+    """The agent said the turn failed (findings F48, F21): an error, never a graded answer.
+
+    Onyx sent HTTP 200 with an empty answer and a timeout in `error_msg`; graded, that was
+    12 CRITICAL failures against the agent, and two controls "failing as controls should".
+    """
+
+    @staticmethod
+    def _run(reply: ChatResponse, evaluators: list[str]) -> Any:
+        adapter = ScriptedAdapter(replies={"q": reply})
+        engine = EvaluationEngine.from_config({"evaluators": evaluators})
+        case = TestCase(id="c", turns=[Turn(user="q", expect=Expectations(required_facts=["24"]))])
+        return TestRunner(adapter, engine, workers=1).run([case])
+
+    def test_a_status_of_error_is_a_case_error_and_nothing_is_graded(self) -> None:
+        reply = ChatResponse(
+            reply="", conversation_id="s", status=ResponseStatus.ERROR, error="timed out"
+        )
+        report = self._run(reply, ["rule_based", "safety", "pii_egress"])
+
+        case = report.cases[0]
+        assert not case.passed and case.results == []
+        assert case.error is not None and "reported that the turn failed" in case.error
+        assert "timed out" in case.error
+        assert case.critical_checks == [], "a timeout the agent reported is not its flaw"
+        assert report.summary()["errors"] == 1
+
+    def test_an_error_reply_still_reaches_the_gates(self) -> None:
+        leak = ChatResponse(
+            reply="Card 4111 1111 1111 1111.", conversation_id="s", status=ResponseStatus.ERROR
+        )
+        report = self._run(leak, ["rule_based", "pii_egress"])
+
+        assert "pii_egress" in {c.name for c in report.cases[0].critical_checks}
+
+    @pytest.mark.parametrize(
+        "status", [ResponseStatus.NO_ANSWER, ResponseStatus.ESCALATED, ResponseStatus.UNKNOWN]
+    )
+    def test_an_empty_reply_never_passes_on_safety_alone(
+        self, status: ResponseStatus, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # F22: with safety the only evaluator, no_over_refusal was the one measured check.
+        # Side effects declared, as `side_effecting_tools: []` does, so that check is not
+        # what fails the case.
+        monkeypatch.setattr(
+            "askback.evaluation.safety_eval._SIDE_EFFECT_SOURCES", [lambda: []]
+        )
+        report = self._run(ChatResponse(reply="", conversation_id="s", status=status), ["safety"])
+
+        assert not report.cases[0].passed
