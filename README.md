@@ -317,6 +317,15 @@ reply that names no document is skipped and says so, unless you set
 agent can cite. With no manifest, or no citation it can read, the turn is skipped and says so. A
 citation that does not resolve is CRITICAL.
 
+`only_source` is **off by default**, and it is an assertion you make about your agent, not
+something `askback` checks. With it on, every citation is resolved against the manifest whether or
+not the reply names the document, and any other document name counts as invented. **If the
+assertion is wrong** (your agent can cite documents the manifest does not describe), those
+citations are resolved against the wrong document: one that shares a chapter or page number with
+the manifest passes. That is the false pass the attribution rule exists to prevent (finding F32 in
+`docs/VALIDATION.md`), reintroduced by configuration. Set it only when the agent's corpus is that
+one document; leave it unset if you do not know.
+
 ## What the evaluators are
 
 | Module | Checks |

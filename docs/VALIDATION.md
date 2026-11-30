@@ -383,6 +383,17 @@ Nothing in `src/` changed during the step. Since: **F32, F34 and F41 fixed** (`e
 step 1.8: F33, F35 to F40, F42, F43 (the Action counts checks inside skipped results as run), and
 F8 again.
 
+## Reading a stored report against a fresh load
+
+The reports committed under `examples/validation/*/report/` are kept as those runs wrote them. Before
+`b9e1f65` (F41) every skipped evaluator result was written with `passed: true`; 427 such results sit
+in the committed files (Ollama runs 1 to 3: 50, 53, 53; Open WebUI runs 1 and 2: 113, 116; PrivateGPT
+run 1: 42). They are **not rewritten**: they are the record of what those runs produced. Loaded by
+`askback` since that commit (`EvalResult.from_dict`), the same results read `passed: false`, because a
+skipped result never passed. So the raw JSON and the loaded object disagree on that one field, by
+design. Nothing else differs: no case verdict, check verdict, score or gate read the field on a skip,
+before or after.
+
 ## Hardware constraint
 
 Recorded 2026-11-22. Phase 1 started on a Windows machine with about 7.9 GB of RAM, where four of

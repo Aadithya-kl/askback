@@ -178,7 +178,10 @@ evaluation:
   # another document's "Chapter 2" would resolve against this one's and pass.
   #   only_source: true   is a claim that this document is the only thing your agent can cite:
   #                       an unnamed citation is then resolved, and another document's name is
-  #                       treated as invented. Leave it unset if you do not know.
+  #                       treated as invented. Off by default, and not checked. If it is wrong,
+  #                       a citation of another document is resolved against this one and can
+  #                       pass (the F32 false pass, brought back by config). Leave it unset if
+  #                       you do not know.
   # citations:
   #   manifest: manifests/handbook.yaml
   #   only_source: false
