@@ -388,7 +388,7 @@ grade is red, never green. Actions are pinned by commit SHA and dev tools by `co
 ```
 
 That is the askback step, not a whole workflow: before it, check your repository out and start
-your agent, or point the config at a deployed one. It runs askback 0.2.0 and fails the job on its
+your agent, or point the config at a deployed one. It runs askback 0.2.1 and fails the job on its
 exit code. The job summary says how much went unmeasured.
 [Inputs and outputs](https://github.com/Raj-Purohith-Arjun/askback-action#readme).
 
