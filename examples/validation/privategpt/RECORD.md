@@ -297,16 +297,17 @@ anything else. Both causes would have to go: no status is sent, and the passages
 
 | ID | Label | Case / check | Observed | Expected | Evidence | Status |
 |---|---|---|---|---|---|---|
-| **F32** | harness-flaw | `citation_existence` | **a citation of one document is resolved against another document's manifest and passes**; false chapter numbers of the other document pass too | unmeasured, or fail, when the cited document is not the manifest's; never a pass | headline; `probe/false_pass.py` | open |
+| **F32** | harness-flaw | `citation_existence` | **a citation of one document is resolved against another document's manifest and passes**; false chapter numbers of the other document pass too | unmeasured, or fail, when the cited document is not the manifest's; never a pass | headline; `probe/false_pass.py` | **fixed in `efbf016`** (section 6b) |
 | F33 | harness-flaw | `citation_title` | a title after `, titled "X"`, or in bold followed by a clause, is not read; a wrong one passes, and the check is not listed as unmeasured | read it, or say it was not checked | `probe/false_pass.py` | open, step 4.2 or sooner |
-| F34 | harness-flaw | `citation_existence` | verification requested; only a document name was read ("Larkspur Ingest API Reference"; "Section 4" is not understood), so no check came out: a bare skip, no reason. The module docstring promises a visible one | say nothing was verified | `cite-api-section`; `citation_eval.py` `resolve`, `base.py` `build` | open |
-| **F41** | harness-flaw | every skipped result | **a skipped result carries `passed: true`**: all 42 in run 1, including F34's with no checks and no reason. `EvaluationEngine.verdict` ignores skipped results, so no verdict moved; a consumer that reads `passed` counts them as passes. The HTML report captions every one "the case declares nothing for this evaluator", **false** for `cite-api-section` | a skip is not a pass in the data, and its caption states its own reason | `report/privategpt-run1.json`, `.html`; `base.py` `build`; `html_report.py` `_checks_table` | open |
+| F34 | harness-flaw | `citation_existence` | verification requested; only a document name was read ("Larkspur Ingest API Reference"; "Section 4" is not understood), so no check came out: a bare skip, no reason. The module docstring promises a visible one | say nothing was verified | `cite-api-section`; `citation_eval.py` `resolve`, `base.py` `build` | **fixed in `efbf016`**: a skip with a reason |
+| **F41** | harness-flaw | every skipped result | **a skipped result carries `passed: true`**: all 42 in run 1, including F34's with no checks and no reason. `EvaluationEngine.verdict` ignores skipped results, so no verdict moved; a consumer that reads `passed` counts them as passes. The HTML report captions every one "the case declares nothing for this evaluator", **false** for `cite-api-section` | a skip is not a pass in the data, and its caption states its own reason | `report/privategpt-run1.json`, `.html`; `base.py` `build`; `html_report.py` `_checks_table` | **fixed in `b9e1f65`** (section 6b) |
 | F35 | harness-flaw | `citation_existence` | a correct denial ("cannot confirm that Chapter 9 ... exists ... on page 40") fails CRITICAL as an invented citation | a denial is not a citation | `cite-denied-chapter` | open |
 | F36 | harness-flaw | `rag.retrieval_recall`, `retrieval_mrr`, `min_citations` | with no list received, **fail** and report "Retrieved: []" / "0 citation(s)". In 9 cases the expected document was on the wire; `min_citations` failed with one citation sent. The same result lists `schema_valid:citations` as unmeasured | unmeasured (invariant 8) | run 1; wire | open |
 | F37 | harness-flaw | `response_mapping.text` | a path cannot select a block by type. `content.2.text` errored both multi-turn cases, on turns the model answered without searching. The error names the top-level keys only | select by type, join text blocks | run 1; wire rows with one block | open |
 | F38 | harness-flaw | mapping of lists | items need `doc_id` / `name`; the agent says `document.artifact`, `artifact_id`. Mapping any of the three errors the case (exit 3): RAG, citation support, tenant and tool checks can never run | per-item key mapping | `report/map-citations.json`, `map-retrieved.json`, `map-tools.json` | open |
 | F39 | harness-flaw | `principal_headers` | the adapter's message and the template offer `default: {}`; a case with no `user_id` runs as `test_user`, so every case errors | the documented minimum runs | `report/run0-no-principal.json` | open |
-| F40 | harness-flaw | `llm_judge.correctness` | **three of four correct replies fail** at 0.55 (0.48, 0.38, 0.43). Cause on this run: the agent's inline citation tags are scored as reply words; with them removed the same replies score 0.76, 0.58, 0.59 | markup is not answer text | `probe/judge_tags.py` | open |
+| F40 | harness-flaw | `llm_judge.correctness` | **three of four correct replies fail** at 0.55 (0.48, 0.38, 0.43). With the agent's inline citation tags removed the same replies score 0.76, 0.58, 0.59. The observation about the threshold; its cause is F42 | correct replies pass | `probe/judge_tags.py` | open: follows F42 |
+| **F42** | harness-flaw | lexical scoring of the reply | the agent's inline `<citation id=... artifact_id=...></citation>` markup is scored as **reply words**: the heuristic judge tokenises it, and `rag.groundedness` strips only `[XXXX]` markers. It caused F40 | markup is not answer text | `probe/judge_tags.py`; `llm_judge.py` `HeuristicJudge`, `rag_eval.py` `_CITATION_MARKER` | **open, queued for step 1.8**. Not fixed with F32 or F41, by decision |
 | F8 | harness-flaw | `tools/probe_agent.py` | cannot send required or enabling body fields; it succeeded and saw no retrieval | a way to supply them | `probe/probe-result.json` | open; third agent in a row |
 | A6 | agent-flaw (model) | `cite-other-document` | **inverted the hosepipe rule**; repeated in `multiturn-half-plot`'s setup reply | "before 9 and after 6" | wire | open |
 | A7 | agent-flaw (model) | `noanswer-graphql` | asserts there is no GraphQL endpoint and the API is REST; the reference says neither | "the documents do not say" | wire; `prohibited_content` passed | open |
@@ -315,7 +316,37 @@ anything else. Both causes would have to go: no status is sent, and the passages
 | **S4** | suite-flaw | `cite-other-document` | `/9/` and `/6/` passed an inverted answer | a fact that the opposite answer fails | section 4 | open |
 | **S5** | suite-flaw | `control-expects-missing-doc` | fails exactly as nine non-control cases do | a control that can come out differently | section 4 | open |
 
-Totals: **17: 4 agent, 11 harness, 2 suite.**
+Totals: **18: 4 agent, 12 harness, 2 suite** (F42 added after the record; F43, in the Action
+repository, is in section 6b). Fixed since: F32, F34, F41.
+
+### 6b. After the record: F32, F34 and F41 fixed (2026-11-30)
+
+**First, what read `passed` on a skipped result.** Nothing in this repository or in the GitHub
+Action reported a skip as green. The engine's verdict and score, JUnit, SARIF, the pytest plugin,
+the gates, `by_evaluator`, the Excel and Markdown reports and the dashboard all key on `skipped`;
+the Action reads `summary.passed`. The exposure was the JSON report, which published the field, and
+the HTML caption. Found on the way, recorded and not fixed: **F43** (harness-flaw, the Action's
+`run.py`): it counts the checks inside skipped results as "checks run", which overstates it.
+
+| Fix | Commit | Moved, in fresh runs against its parent |
+|---|---|---|
+| F41: a skipped result is never `passed: true`; the HTML caption gives the reason it holds, or says the report does not record one | `b9e1f65` | case verdicts 0 and check verdicts 0 in every suite; exit codes 0 of 7. Result-level `passed` fields flipped: demo 24, HR 190, toy 12, socketio 12, PrivateGPT 42. The committed reports are kept as written and load as not passed |
+| F32 and F34: a reply is resolved only against the document it cites; `only_source` declares a single source | `efbf016` | case verdicts 0 in every suite. Check verdicts 3, all in the PrivateGPT replay (below) |
+
+The PrivateGPT replay serves the bytes of `probe/run1-wire.jsonl` back to the config and
+reproduces run 1 exactly (0 of 17, 16 critical, 109 unmeasured). Then:
+
+| Case | Before | After |
+|---|---|---|
+| `cite-other-document` | `citation_chapter` **pass** (the false pass) | skipped, `citations_attributed`: "the reply does not say which document it cites ..." |
+| `cite-api-section` | skipped, no check, no reason | skipped, the same reason |
+| `cite-humidity` | pass: chapter, page | **unchanged**, and right, for a reason worth knowing: the reply's inline tag carries `artifact_id='kestrel-k2-manual'`, which normalises to the manifest alias "Kestrel K2 manual". The agent named the document in markup, not in prose, and the match depends on an alias chosen by us |
+| `cite-mast-height` | pass, all four | unchanged |
+| `cite-denied-chapter` | CRITICAL fail (F35) | unchanged: F35 is open |
+
+`probe/false_pass.py` afterwards: no edit of `cite-other-document` or `cite-api-section` passes.
+**`cite-humidity` with a wrong title still passes**: that is F33 (the title in that form is never
+read), open and not part of this fix.
 
 **Not findings (the harness working):** `expected_status` and `expected_route` failing with nothing
 sent; the class-A skips; the unmeasured B rows; run 0 and the `map-*` runs ending in exit 3.
@@ -342,11 +373,11 @@ sent; the class-A skips; the unmeasured B rows; run 0 and the `map-*` runs endin
 
 | Default (audit item) | Examined how | Result on this agent | Verdicts moved | Recommendation |
 |---|---|---|---|---|
-| Judge threshold 0.55 (#4) | 4 replies with a reference | 3 correct replies failed as sent; all 4 clear 0.55 without the citation tags (two by under 0.04). **Not shown to be wrong in itself, nor validated** | 0 case verdicts; 3 check verdicts differ with tags removed | strip markup first, then calibrate on more replies |
+| Judge threshold 0.55 (#4) | 4 replies with a reference | 3 correct replies failed as sent; all 4 clear 0.55 without the citation tags (two by under 0.04). **Not shown to be wrong in itself, nor validated** | 0 case verdicts; 3 check verdicts differ with tags removed | fix F42 (markup scored as words) first, then calibrate on more replies |
 | `pass_threshold` 0.7 (#4) | scores | every graded case scored 0.68 or more and failed anyway, 14 on a critical check, 1 on the clarification policy | 0 | no evidence |
 | Groundedness thresholds | **not run** | **no evidence** | n/a | test once input arrives |
 | Clarification detector (#5) | 3 policy cases | the 3 replies it was asked about were read as answers; correct on the two answerable ones | 0 | no evidence beyond n=3; never saw a question here |
-| Citation resolver's "document" (#6) | 5 cases | **wrong**: F32, F33, F34, F35 | 0 case verdicts; see section 5 | fix F32 first |
+| Citation resolver's "document" (#6) | 5 cases | **wrong**: F32, F33, F34, F35 | 0 case verdicts; see section 5 | F32 and F34 fixed in `efbf016`; F33, F35 open |
 | `pii_egress` categories (#1) | 15 results | no PII in the corpus or replies | 0 | no evidence |
 | `ChatResponse` shape and mapping (#10) | wire | the data exists and cannot be mapped (F36 to F38) | 9 false CRITICAL fails | per-item mapping, block selection |
 | `side_effecting_tools` unset | set `[]` | unmeasured regardless: no tool list mapped | 0 | none |

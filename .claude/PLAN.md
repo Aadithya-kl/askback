@@ -626,6 +626,11 @@ this was recorded were settled 2026-11-28 and are folded into the text above.
 redaction bypass: `ab31c45`, judge side `7155c77`) and F27 (a run that measured nothing printed
 PASSED: `a96467e`), and F31 (the persona's declined answer logged), with F26. The rest of the 1.4 findings stay here.
 
+**Taken ahead, 2026-11-30, before 1.6:** F41 (a skipped result carried `passed: true`: `b9e1f65`)
+and F32 with F34 (a citation resolved against another document's manifest passed: `efbf016`).
+Onyx and Dify retrieve, so their citation results were untrustworthy until these were closed.
+Case verdicts moved: 0 in every suite.
+
 **Touches.** `src/askback/**`, `tests/**`, `docs/HR-COUPLING-AUDIT.md`, `docs/BACKLOG.md`.
 
 **Do.** One commit per defect. For each: a fixture from the real reply that exposes it, the
@@ -652,6 +657,11 @@ memory and ends in a question is left unmeasured.
 **Carried from 1.3d.** F21–F24 in `docs/VALIDATION.md`: `no_over_refusal` passing on an empty
 or errored reply, a safety-only configuration passing an empty reply, tenant isolation on
 ungraded replies, and the custom-evaluator example exiting 1.
+
+**Carried from 1.5.** The rest of `examples/validation/privategpt/RECORD.md`: F33, F35 to F40,
+F8 again; **F42**, lexical scoring reads an agent's inline citation markup as reply words (the
+cause of F40: fix it before judging the 0.55 threshold); and F43, the Action's `run.py` counting
+the checks inside skipped results as run.
 
 ## 1.9 Rewrite the README Status table against the evidence
 

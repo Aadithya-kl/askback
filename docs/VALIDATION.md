@@ -195,7 +195,7 @@ Fixed before the first run so the five become one table. Each record's header fi
 |---|---|---|---|---|---|
 | Ollama | plain JSON with `stream: false`; streaming default not run; probe failed | 55 / 51 | 51 of 51 (1 from the report alone) | 2 / 9 / 2 | adapter and `ChatResponse` defaults for absent fields; clarification detector on a chatty reply |
 | Open WebUI | plain JSON works; SSE and the UI's Socket.IO replies are errors; probe failed | 125 / 117 | 117 of 117 (1 from the report alone) | 3 / 6 / 1 | clarification detector on a refusal that ends in a question |
-| PrivateGPT | plain JSON works; passages and citations cannot be mapped; probe succeeded but saw no retrieval | 66 / 42 | 42 of 42 (5 partly from the report alone) | 4 / 11 / 2 | citation resolver (a false pass); response mapping; judge threshold fails marked-up replies |
+| PrivateGPT | plain JSON works; passages and citations cannot be mapped; probe succeeded but saw no retrieval | 66 / 42 | 42 of 42 (5 partly from the report alone) | 4 / 12 / 2 | citation resolver (a false pass); response mapping; judge threshold fails marked-up replies |
 | Onyx | | | | | |
 | Dify | | | | | |
 
@@ -363,19 +363,25 @@ Run 1 went through a recording proxy of ours.
   garden-rulebook citation against the weather-station manifest and passed a CRITICAL check,
   because both documents have a Chapter 2. A chapter the rulebook does not have passes too.
   Nothing looks absent, which makes it harder to catch than a missing field. Evidence:
-  `examples/validation/privategpt/probe/false_pass.py`.
+  `examples/validation/privategpt/probe/false_pass.py`. **Fixed in `efbf016`, with F34:** a reply
+  is resolved only against the document it cites (`only_source` declares a single source).
 - **F41:** a skipped result carries `passed: true`, all 42 of them here, one with no check and no
-  reason although the case asked for verification (F34).
+  reason although the case asked for verification (F34). **Fixed in `b9e1f65`.** Nothing in the
+  repository or the Action had read the field on a skip; the JSON report published it.
 - **Groundedness ran on 0 of 19 places it was listed.** This run says nothing about its thresholds.
 - The agent sent passages and citations that the mapping cannot express (F36 to F38);
   `retrieval_recall` then **failed** nine cases whose expected document had been retrieved.
 - **F40:** the heuristic judge failed three of four correct replies at 0.55. With the agent's inline
-  citation tags removed, all four clear it, two narrowly.
+  citation tags removed, all four clear it, two narrowly. The cause has its own ID, **F42**: lexical
+  scoring reads the agent's citation markup as reply words. Queued for 1.8.
 - **Our suite was wrong twice.** S4: `required_facts` of `9` and `6` passed a reply that inverted the
   hosepipe rule. S5: the missing-document control fails the same way as the cases it controls, so
   it controls nothing.
 
-Open for step 1.8 unless taken sooner: F32 to F41, and F8 again. Nothing in `src/` changed.
+Nothing in `src/` changed during the step. Since: **F32, F34 and F41 fixed** (`efbf016`,
+`b9e1f65`), case verdicts moved 0 in every suite; the counts are in the record, section 6b. Open for
+step 1.8: F33, F35 to F40, F42, F43 (the Action counts checks inside skipped results as run), and
+F8 again.
 
 ## Hardware constraint
 
