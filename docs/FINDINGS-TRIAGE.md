@@ -498,3 +498,56 @@ and F38) landing first.
   this branch.
 
 **1.8 does not start until 1.6 and 1.7 are done.**
+
+### Decision 2, revised (2026-11-30): make the unsafe read impossible, not merely detectable
+
+**The original was wrong.** It said to "extend `ChatResponse.reported` to the list fields". They
+are already in it: `adapters/payload.py` `reported_fields` adds `retrieved`, `tool_calls` and
+`citations` whenever their path holds a list, and the in-process adapter adds its declared
+reports. As written, the decision was a no-op. The gap is on the **reading** side:
+`rag_eval.py:53-60` and `rule_based.py:177-178` read the lists directly and never consult
+`reported`. The decision is kept above as the record of the mistake, not deleted.
+
+**Revised decision.**
+
+- The list fields on `ChatResponse` (`retrieved`, `citations`, `tool_calls`) become **`None`
+  when the agent did not report them** and **`[]` when it reported an empty list**.
+- Under `mypy --strict`, every read that does not handle `None` is rejected at build time.
+  Each of the four shipped instances of this bug was a read like that.
+- **The boundary test stays**, for the paths mypy cannot see: `getattr` by name, `Any`-typed
+  payloads, serialised reports read back, and code outside `src/` (examples, a custom
+  evaluator).
+
+**Why.** "Retrieved nothing" and "did not say" are different facts. `[]` conflates them, and that
+would be worth fixing even if no check had ever misread it. A side table (`reported`) next to a
+value that looks complete leaves the safe read optional, so it depends on every author
+remembering it. Invariant 8 records four times when that did not happen. A type makes the safe
+read the only one that compiles. The boundary test alone could only detect the unsafe read after
+it was written.
+
+**Cost, recorded.** This is a **fourth breaking change to the adapter seam**. The first three are
+`reported` (1.3b), `keeps_conversation` (1.3c) and the `status` default, as `docs/api.md` lists
+them. Every custom adapter must now set `None` or a list deliberately. Every custom evaluator
+must handle `None`. `docs/api.md` already declares the seam "not yet stable", with
+`ChatResponse` named as outside the stability promise, so this breaks no promise. It does
+**restart** that page's stability clock, which needs "one released minor version ... with no
+breaking change". The change needs a **Changed (breaking)** changelog entry and a minor version.
+Four shipped occurrences of the bug justify the cost.
+
+**For 1.8 to settle. These are flagged here, not decided:**
+
+1. **CLAUDE.md §2** says to keep `ChatResponse` and not redesign it. Changing three field types is
+   nearer to that line than the original decision was. The owner's reading is that completing the
+   absent/empty distinction is not a redesign. 1.8 should say so in the commit, so that the §2
+   wording and the change do not look like a silent conflict (CLAUDE.md §9).
+2. **Two sources of truth.** Once `None` carries "not reported", the list names in `reported`
+   duplicate it, and the two can disagree. Either remove the list names from `reported`, or
+   assert that they agree. Do not keep both unchecked.
+3. **Stored reports.** The reports committed under `examples/validation/*/report/` and the HR
+   baseline hold `[]` for lists that were never sent. Loading them back (`from_dict`) must
+   produce `None` from `reported` where it was recorded. Reports from before 1.3b (Ollama run 1)
+   have no `reported` field. They should load as `None`, never as `[]`. This is the same rule
+   F41 applied to `passed`: the file is kept as written, and the loaded object tells the truth.
+4. **Verdicts move.** This change, together with Decision 1, is where group B's moves will
+   happen: declared list expectations go from fail to `error`. Count them per suite, HR
+   included, in the commit.
