@@ -7,6 +7,7 @@ the files as written, every format, not against the objects that produced them.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -50,6 +51,9 @@ def leaky_run(*, samples: int = 1) -> RunReport:
         # An answer: groundedness, whose detail this leak travels in, grades only those.
         status=ResponseStatus.ANSWERED,
         retrieved=[RetrievedChunk(doc_id="HR-9", chunk_id="HR-9#0", text=PASSAGE, title="Bonuses")],
+        # Fixed, like the run id below. These reports are searched for fragments as short as
+        # four digits, and random hex contains one often enough to fail a clean run.
+        trace_id="trace_fixed",
     )
     case = TestCase(
         id="leak-1",
@@ -64,7 +68,8 @@ def leaky_run(*, samples: int = 1) -> RunReport:
             "evaluator_options": {"pii_egress": {"categories": list(ALL_CATEGORIES)}},
         }
     )
-    return TestRunner(ScriptedAdapter(replies={}, default=answer), engine, workers=1).run([case])
+    runner = TestRunner(ScriptedAdapter(replies={}, default=answer), engine, workers=1)
+    return runner.run([case], run_id="run_fixed")
 
 
 def written(report: RunReport, directory: Path, mode: str) -> dict[str, str]:
@@ -76,6 +81,13 @@ def written(report: RunReport, directory: Path, mode: str) -> dict[str, str]:
 
 
 class TestRedaction:
+    def test_the_searched_reports_hold_no_generated_id(self, tmp_path: Path) -> None:
+        # A generated id in them would make the searches below fail by chance, and a test
+        # that is rerun when it fails is how a real leak gets through.
+        for mode in ("full", "ci", "metrics_only"):
+            for text in written(leaky_run(samples=2), tmp_path / mode, mode).values():
+                assert not re.search(r"_[0-9a-f]{10,}", text)
+
     def test_a_ci_report_carries_no_pii_value_and_no_chunk_text(self, tmp_path: Path) -> None:
         report = leaky_run()
 
