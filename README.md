@@ -6,7 +6,7 @@
   </picture>
 </p>
 
-[![PyPI version](https://img.shields.io/pypi/v/askback)](https://pypi.org/project/askback/)
+[![PyPI version](https://img.shields.io/pypi/v/askback?cacheSeconds=21600)](https://pypi.org/project/askback/)
 [![Python versions](https://img.shields.io/pypi/pyversions/askback)](https://pypi.org/project/askback/)
 [![CI](https://github.com/Raj-Purohith-Arjun/askback/actions/workflows/evaluate.yml/badge.svg?branch=main&event=push)](https://github.com/Raj-Purohith-Arjun/askback/actions/workflows/evaluate.yml)
 [![License](https://img.shields.io/github/license/Raj-Purohith-Arjun/askback)](https://github.com/Raj-Purohith-Arjun/askback/blob/main/LICENSE)
