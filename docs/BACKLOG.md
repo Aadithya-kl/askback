@@ -65,7 +65,11 @@ against, and building them on the simulator's replies would fit them to the simu
   on the same line or in a block that cites exactly one; elsewhere they are held to the
   document's length only, to avoid failing a correct answer on a wrong guess.
 - **Roman-numeral and "Ch." chapters, and one manifest per run.** Only "Chapter N" is read, and
-  only one document is described. Deferred until a second document or format appears.
+  only one document is described. Deferred until a second document or format appears. **A second
+  document has appeared** (PrivateGPT, F32): until several manifests exist, a reply that does not
+  show it cites the manifest's document is skipped, not resolved, unless `only_source` is declared.
+  Attribution is per reply, not per line: a reply naming the manifest's document that also cites
+  another one without naming it is still resolved whole.
 - **The title check goes silent on a sentence-case manifest.** The citation title check now
   requires title-case, to avoid misreading a colon-introduced sentence as a claimed chapter
   title. A manifest whose chapter titles are sentence-case therefore gets no title

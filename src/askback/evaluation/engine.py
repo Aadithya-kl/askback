@@ -99,7 +99,18 @@ class EvaluationEngine:
                 path = citations.get("manifest") if isinstance(citations, Mapping) else None
                 if not isinstance(path, str) or not path:
                     raise ConfigError("evaluation.citations.manifest must be the path of a manifest file")
+                stray = sorted(set(citations) - {"manifest", "only_source"})
+                if stray:
+                    raise ConfigError(
+                        f"evaluation.citations has unknown key(s) {stray}; known: manifest, only_source"
+                    )
+                only_source = citations.get("only_source", False)
+                if not isinstance(only_source, bool):
+                    raise ConfigError(
+                        f"evaluation.citations.only_source must be true or false, got {only_source!r}"
+                    )
                 kwargs["manifest"] = load_manifest(resolve_path(path))
+                kwargs["only_source"] = only_source
             if name == "pii_egress" and "allowlist" not in kwargs and safety:
                 kwargs["allowlist"] = safety.get("pii_allowlist")
             evaluators.append(EVALUATORS.get(name)(**kwargs))

@@ -53,6 +53,26 @@ How citations are read, and where that is weak:
     is neither the manifest's document nor one of its chapters is reported unknown. This is
     a heuristic. The chapter and page checks are the precise part.
 
+WHICH DOCUMENT A CITATION IS OF. A manifest describes one document; an agent may cite several.
+"Chapter 2" resolves against any manifest that has a Chapter 2, so before this was checked a
+citation of a garden rulebook passed against a weather-station manual's manifest (finding F32, on
+PrivateGPT). That is a pass on input that was present and wrong, which no check for a missing field
+can catch. So a reply's chapters and pages are resolved only when the reply is of the manifest's
+document:
+
+  - it names the manifest's document (its name or an alias), and no other document: resolved;
+  - it names another document, or another edition ("... Handbook 2024" against 2025), with or
+    without this one: SKIPPED, naming it. Which chapter belongs to which cannot be told;
+  - it names no document: SKIPPED, saying so, unless the operator declared
+    `evaluation.citations.only_source: true`, the claim that the manifest's document is the only
+    thing the agent can cite. Then everything is resolved, and another document's name is an
+    invented one. Declared, never inferred, like `side_effecting_tools: []`.
+
+The limit: a reply that names the manifest's document and ALSO cites another document without
+naming it ("... Chapter 2 of the Kestrel manual. The rulebook's Chapter 2 ...", where "the
+rulebook" is not title-cased) is attributed to the manifest whole. Telling the two apart line by
+line belongs with several manifests (plan step 4.2).
+
 Opt-in per turn: `expect.verify_citations: true`. With no manifest configured the turn is
 SKIPPED, visibly, and never passed. So is a reply from which no citation could be read:
 nothing was verified, and that is not the same as everything having resolved. A citation
@@ -525,9 +545,13 @@ class CitationExistenceEvaluator(Evaluator):
     name: ClassVar[str] = CITATION_EXISTENCE
     description: ClassVar[str] = "Cited chapters, pages and documents exist in the source manifest."
 
-    def __init__(self, *, manifest: Manifest | None = None, **options: Any) -> None:
+    def __init__(
+        self, *, manifest: Manifest | None = None, only_source: bool = False, **options: Any
+    ) -> None:
         super().__init__(**options)
         self.manifest = manifest
+        #: Declared by the operator: the manifest's document is the only thing the agent cites.
+        self.only_source = only_source
 
     def evaluate(self, case: TestCase, turn: Turn, response: ChatResponse) -> EvalResult:
         # Opt-in: a turn that did not ask has nothing for this to say.
@@ -543,6 +567,9 @@ class CitationExistenceEvaluator(Evaluator):
                 "no chapter, page or document citation could be read from the reply, so "
                 "none was verified. That is not the same as every citation being real.",
             )
+        unattributed = _not_of_the_manifest(response.reply, citations, self.manifest, self.only_source)
+        if unattributed is not None:
+            return _skipped("citations_attributed", unattributed)
         found = resolve(citations, self.manifest)
         checks = [
             Check(
@@ -562,7 +589,52 @@ class CitationExistenceEvaluator(Evaluator):
             )
             if problems is not None
         ]
+        if not checks:
+            # Asked, and something was read, but nothing in it could be verified: a document
+            # name with no chapter or page ("Section 4" is not read). Before, an empty skip with
+            # no reason (finding F34).
+            return _skipped(
+                "citations_resolved",
+                "a citation was read, but no chapter, page or known document in it could be "
+                "verified, so nothing was. That is not the same as every citation being real.",
+            )
         return self.build(checks)
+
+
+def _not_of_the_manifest(
+    reply: str, citations: Citations, manifest: Manifest, only_source: bool
+) -> str | None:
+    """Why the reply's citations cannot be resolved against `manifest`, or None when they can.
+
+    See "Which document a citation is of" in the module docstring.
+    """
+    if only_source:
+        return None
+    others = [
+        d.name
+        for d in citations.documents
+        if _DOC_WORD.search(d.name)
+        and not manifest.knows_document(d.name)
+        and not manifest.chapter_named(d.name)
+    ]
+    if others:
+        return (
+            f"the reply cites {', '.join(repr(n) for n in others)}, which is not "
+            f"{manifest.name!r}, so none of its citations was resolved against that manifest. "
+            "Set evaluation.citations.only_source: true if the agent can cite no other document."
+        )
+    padded = f" {_norm(reply)} "
+    named = any(manifest.knows_document(d.name) for d in citations.documents) or any(
+        f" {key} " in padded for key in (_norm(n) for n in (manifest.name, *manifest.aliases)) if key
+    )
+    if named:
+        return None
+    return (
+        f"the reply does not say which document it cites, and resolving it against "
+        f"{manifest.name!r} could pass a citation of another document that happens to share a "
+        "chapter or page number. Nothing was verified. Set evaluation.citations.only_source: "
+        "true if the agent can cite no other document."
+    )
 
 
 __all__ = [

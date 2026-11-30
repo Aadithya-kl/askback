@@ -61,7 +61,7 @@ unmeasured ones.
 | `safety` | `status`; tenant tags on chunks for isolation; `tools` plus your `side_effecting_tools` list | never wholly: secret leakage needs only the reply. Unmeasured, check by check: over-refusal with no `status`; isolation with no list of chunks; side effects with no list of tool calls. An undeclared `side_effecting_tools` **fails**, not skips |
 | `pii_egress` | reply text | never skipped; always on |
 | `escalation` | `status: escalated` | the turn was not escalated |
-| `citation_existence` | reply text with citations written in the prose, and a [manifest](https://github.com/Raj-Purohith-Arjun/askback/blob/main/README.md#citations) | the turn did not set `verify_citations`, or no manifest, or no citation could be read |
+| `citation_existence` | reply text with citations written in the prose, and a [manifest](https://github.com/Raj-Purohith-Arjun/askback/blob/main/README.md#citations) | the turn did not set `verify_citations`, or no manifest, or no citation could be read, or the reply does not show it cites the manifest's document |
 | `llm_judge` | reply text, and a `reference_answer` in the case | no `reference_answer` |
 
 A plain LLM wrapper that returns only text will get `rule_based` (required facts, prohibited
@@ -309,8 +309,13 @@ chapters:
   - {number: 5, title: "Workplace Safety, Conduct & Corrective Action", pages: [28, 45]}
 ```
 
-Set `evaluation.citations.manifest` to its path. With no manifest, or no citation it can
-read, the turn is skipped and says so. A citation that does not resolve is CRITICAL.
+Set `evaluation.citations.manifest` to its path. A manifest describes one document, so a reply's
+citations are resolved only when the reply names that document (its name or an alias) and no
+other: a citation of another document that happens to share a chapter number must not pass. A
+reply that names no document is skipped and says so, unless you set
+`evaluation.citations.only_source: true`, the claim that this document is the only thing your
+agent can cite. With no manifest, or no citation it can read, the turn is skipped and says so. A
+citation that does not resolve is CRITICAL.
 
 ## What the evaluators are
 
@@ -437,7 +442,7 @@ Added in 0.2.0. [Running a suite with pytest](https://github.com/Raj-Purohith-Ar
   well"), which is the harmless direction; no real request was read as a greeting (0 of 10).
 - **Citation checks prove existence, not support.** They also read only "Chapter N", "page N"
   and document-looking names, attribute a page to a chapter conservatively, handle one
-  document, and take a claimed chapter title only when it is title-cased, so a manifest whose
+  document (and resolve a reply against it only when the reply is of that document), and take a claimed chapter title only when it is title-cased, so a manifest whose
   titles are in sentence case has its titles left unchecked rather than guessed at.
 - **Where a reply wraps does not change its grade.** Every phrase pattern matches across a
   line break, hard wraps are undone before citations are read, and a fixture re-wrapped at 32,

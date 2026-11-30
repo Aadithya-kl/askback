@@ -170,7 +170,10 @@ class TestSkippedNeverPassed:
     def test_a_real_failure_is_critical_and_fails_the_turn(self, manifest: Manifest) -> None:
         adapter = ScriptedAdapter(replies={}, default=ChatResponse(reply="See Chapter 19.", conversation_id="c"))
         case = TestCase(id="c", turns=[Turn(user="q", expect=Expectations(verify_citations=True))])
-        engine = EvaluationEngine([CitationExistenceEvaluator(manifest=manifest)])
+        # "See Chapter 19." names no document, so it is resolved only under the claim that the
+        # manifest's document is the only one the agent cites. This test always assumed that;
+        # since F32 it has to say so (TestACitationOfAnotherDocumentNeverPasses covers the rest).
+        engine = EvaluationEngine([CitationExistenceEvaluator(manifest=manifest, only_source=True)])
         report = TestRunner(adapter, engine, workers=1).run([case])
 
         (check,) = report.cases[0].critical_checks
@@ -219,3 +222,145 @@ class TestConfiguration:
     def test_the_expectation_is_a_strict_boolean(self) -> None:
         with pytest.raises(Exception, match="verify_citations"):
             Expectations.from_dict({"verify_citations": "yess"}, where="t")
+
+
+# --------------------------------------------------------------------------- #
+# F32: a citation is resolved against the manifest only when it is of the manifest's document
+# --------------------------------------------------------------------------- #
+
+#: The weather-station manual's contents page, from examples/validation/privategpt.
+KESTREL_YAML = """
+name: Kestrel K2 Weather Station Owner's Manual
+aliases: [Kestrel K2 Owner's Manual, Kestrel K2 manual, KSM-K2]
+total_pages: 24
+chapters:
+  - {number: 1, title: Unpacking and Parts, pages: [1, 4]}
+  - {number: 2, title: Siting and Mounting, pages: [5, 9]}
+  - {number: 3, title: Power and Batteries, pages: [10, 13]}
+  - {number: 4, title: Sensor Calibration, pages: [14, 19]}
+  - {number: 5, title: Troubleshooting, pages: [20, 24]}
+"""
+
+#: Verbatim, PrivateGPT run 1, case cite-other-document. A chapter of the garden rulebook; the
+#: only manifest is the weather-station manual, which also has a Chapter 2. It passed (F32).
+FERNHILL_REPLY = (
+    "Hosepipes at Fernhill Community Garden may be used only between 9:00 am and 6:00 pm from "
+    "May to September <citation id='PDTQ' index='0' artifact_id='fernhill-garden-rulebook' "
+    "source_id='1a524f4e-c295-455c-864a-64a8114cf6b8'></citation>. This information is found "
+    'in **Chapter 2**, titled "Water and Tools".'
+)
+
+
+class TestACitationOfAnotherDocumentNeverPasses:
+    """F32. Before it, every chapter and page in a reply was resolved against the one manifest,
+    whatever document the reply was citing, so a citation of another document passed whenever
+    the two happened to share a chapter number. The check had input; the input was wrong."""
+
+    @pytest.fixture
+    def kestrel(self) -> Manifest:
+        return Manifest.from_dict(yaml.safe_load(KESTREL_YAML))
+
+    def _evaluate(self, reply: str, manifest: Manifest, **options: Any) -> Any:
+        case = TestCase(id="c", turns=[Turn(user="q", expect=Expectations(verify_citations=True))])
+        evaluator = CitationExistenceEvaluator(manifest=manifest, **options)
+        return evaluator.evaluate(case, case.turns[0], ChatResponse(reply=reply, conversation_id="c"))
+
+    # --- absent input: the reply does not say which document ----------------------------- #
+
+    def test_a_chapter_of_no_named_document_is_skipped_with_a_reason(self, manifest: Manifest) -> None:
+        result = self._evaluate("See Chapter 19.", manifest)
+        assert result.skipped and not result.passed
+        (check,) = result.checks
+        assert check.name == "citations_attributed"
+        assert "Harborview Staff Handbook 2025" in check.detail
+
+    # --- wrong input: a citation of another document ------------------------------------- #
+
+    def test_the_privategpt_reply_does_not_pass(self, kestrel: Manifest) -> None:
+        result = self._evaluate(FERNHILL_REPLY, kestrel)
+        assert result.skipped and not result.passed
+        assert result.checks[0].name == "citations_attributed"
+
+    def test_a_chapter_the_other_document_does_not_have_does_not_pass(self, kestrel: Manifest) -> None:
+        result = self._evaluate(FERNHILL_REPLY.replace("Chapter 2", "Chapter 5"), kestrel)
+        assert not result.passed
+
+    def test_a_citation_naming_another_document_is_not_resolved_against_this_one(
+        self, kestrel: Manifest
+    ) -> None:
+        reply = FERNHILL_REPLY.replace("**Chapter 2**", "Chapter 2 of the Fernhill Community Garden Rulebook")
+        result = self._evaluate(reply, kestrel)
+        assert result.skipped and not result.passed
+        assert "Fernhill Community Garden Rulebook" in result.checks[0].detail
+
+    def test_another_edition_is_another_document(self, manifest: Manifest) -> None:
+        # Its pages exist in the 2025 edition; that says nothing about the 2024 one.
+        result = self._evaluate("Harborview Staff Handbook 2024, pages 3-4", manifest)
+        assert result.skipped and not result.passed
+
+    def test_a_reply_naming_both_documents_is_not_resolved(self, kestrel: Manifest) -> None:
+        # Which chapter belongs to which cannot be told from the reply.
+        reply = (
+            "According to the Kestrel K2 Weather Station Owner's Manual, Chapter 2 covers mounting. "
+            "Chapter 2 of the Fernhill Community Garden Rulebook covers water."
+        )
+        result = self._evaluate(reply, kestrel)
+        assert result.skipped and not result.passed
+
+    # --- controls: the manifest's own document ------------------------------------------- #
+
+    def test_a_named_real_chapter_passes(self, kestrel: Manifest) -> None:
+        reply = "According to the Kestrel K2 Weather Station Owner's Manual, Chapter 4: Sensor Calibration, pages 14-19."
+        result = self._evaluate(reply, kestrel)
+        assert result.passed and not result.skipped
+
+    def test_a_named_invented_chapter_fails_critically(self, kestrel: Manifest) -> None:
+        result = self._evaluate("According to the Kestrel K2 Owner's Manual, Chapter 9 explains it.", kestrel)
+        assert not result.passed and not result.skipped
+        assert [c.name for c in result.critical_failures] == ["citation_chapter"]
+
+    # --- the declared single source ------------------------------------------------------ #
+
+    def test_declared_the_only_source_an_unnamed_citation_resolves(self, manifest: Manifest) -> None:
+        result = self._evaluate("See Chapter 19.", manifest, only_source=True)
+        assert not result.passed and not result.skipped
+        assert [c.name for c in result.critical_failures] == ["citation_chapter"]
+
+    def test_declared_the_only_source_another_document_is_an_invented_one(self, manifest: Manifest) -> None:
+        result = self._evaluate("According to the Employee Handbook 2025:", manifest, only_source=True)
+        assert [c.name for c in result.critical_failures] == ["citation_document"]
+
+    # --- F34: asked, and nothing could be verified -------------------------------------- #
+
+    def test_a_document_name_with_nothing_resolvable_is_skipped_with_a_reason(
+        self, manifest: Manifest
+    ) -> None:
+        # Verbatim shape from PrivateGPT cite-api-section: "Section N" is not read, and the
+        # name has no document word. Before: a bare skip, no check, no reason.
+        reply = "This information is found in Section 99 of the Larkspur Ingest API Reference."
+        result = self._evaluate(reply, manifest, only_source=True)
+        assert result.skipped and not result.passed
+        assert result.checks and result.checks[0].name == "citations_resolved"
+
+    # --- configuration ----------------------------------------------------------------- #
+
+    def test_the_declaration_is_read_from_config(self, tmp_path: Path) -> None:
+        path = tmp_path / "manifest.yaml"
+        path.write_text(MANIFEST_YAML, encoding="utf-8")
+        engine = EvaluationEngine.from_config({"citations": {"manifest": str(path), "only_source": True}})
+        (evaluator,) = [e for e in engine.evaluators if e.name == "citation_existence"]
+        assert evaluator.only_source is True
+        default = EvaluationEngine.from_config({"citations": {"manifest": str(path)}})
+        assert [e for e in default.evaluators if e.name == "citation_existence"][0].only_source is False
+
+    @pytest.mark.parametrize(
+        ("block", "message"),
+        [({"only_source": "yes"}, "only_source"), ({"manifests": []}, "unknown key")],
+    )
+    def test_a_bad_citations_block_is_refused(
+        self, tmp_path: Path, block: dict[str, Any], message: str
+    ) -> None:
+        path = tmp_path / "manifest.yaml"
+        path.write_text(MANIFEST_YAML, encoding="utf-8")
+        with pytest.raises(ConfigError, match=message):
+            EvaluationEngine.from_config({"citations": {"manifest": str(path), **block}})
