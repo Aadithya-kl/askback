@@ -21,6 +21,10 @@ agent:
   # (config.map-*.yaml show each refusal). No status, route or tenant is sent.
   response_mapping:
     text: answer
+    # Pointed at a path Onyx never sends. Left out, the adapter's DEFAULT mapping reads
+    # `tool_calls`, which Onyx sends under exactly that name in a shape it cannot read: run 1
+    # errored 12 of 16 cases on it (RECORD.md section 3, F47). There is no way to say "not mapped".
+    tools: askback_not_mapped
     citations: citation_info
   # Slowest reply in the captures 171 s (CPU-only model); 600 leaves room for the 60 s internal
   # timeouts Onyx retries through.

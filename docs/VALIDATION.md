@@ -196,7 +196,7 @@ Fixed before the first run so the five become one table. Each record's header fi
 | Ollama | plain JSON with `stream: false`; streaming default not run; probe failed | 55 / 51 | 51 of 51 (1 from the report alone) | 2 / 9 / 2 | adapter and `ChatResponse` defaults for absent fields; clarification detector on a chatty reply |
 | Open WebUI | plain JSON works; SSE and the UI's Socket.IO replies are errors; probe failed | 125 / 117 | 117 of 117 (1 from the report alone) | 3 / 6 / 1 | clarification detector on a refusal that ends in a question |
 | PrivateGPT | plain JSON works; passages and citations cannot be mapped; probe succeeded but saw no retrieval | 66 / 42 | 42 of 42 (5 partly from the report alone) | 4 / 12 / 2 | citation resolver (a false pass); response mapping; judge threshold fails marked-up replies |
-| Onyx | | | | | |
+| Onyx | **partial run**: plain JSON with `stream: false`; 12 of 16 cases errored on the default tool mapping, 1 on a 300 s timeout, 3 graded empty replies; probe reported success and saw no answer | not comparable (partial) | not comparable (partial) | 4 / 5 / 1, from one partial run | `response_mapping` claims `tool_calls`; others not reached |
 | Dify | | | | | |
 
 The rule that governs all five: no transcript, report or config from a deployment we do not own.
@@ -383,6 +383,32 @@ Nothing in `src/` changed during the step. Since: **F32, F34 and F41 fixed** (`e
 step 1.8: F33, F35 to F40, F42, F43 (the Action counts checks inside skipped results as run), and
 F8 again.
 
+### Onyx (step 1.6, 2026-11-30): partial
+
+Record: `examples/validation/onyx/RECORD.md`. Pinned images, `v5.1.3`, two local accounts, one
+public document and one private to the first account, in front of Ollama with `qwen3.5:4b`. **One
+graded run, and it is partial:** 12 of 16 cases errored before grading, 1 hit a 300 s timeout in
+Onyx's own proxy, and 3 got empty replies when Onyx's model call timed out. No check passed and no
+case reached a verdict about Onyx's behaviour, so its counts do not belong beside the other agents'.
+
+- **The headline: the agent's ACL worked and the harness was the limit.** On the wire, none of the
+  7 replies to the second user that returned documents (3 of them cross-user asks) held the first
+  user's private document or any value from it; the owner's replies did. The first agent where
+  isolation was testable, and `askback` produced **no isolation verdict**. One draw per question,
+  the mid-conversation pivot never sent, read by hand: **not an isolation pass.**
+- **The slot's question:** the isolation cases did not discriminate. All 9 cases and controls
+  ended in the same error.
+- **F47:** the default response mapping claims `tool_calls`; Onyx uses the name for another shape,
+  and the error reads as the agent's.
+- **F48:** HTTP 200 replies with `answer: ""` and a timeout in `error_msg` were graded: 12 CRITICAL
+  failures on a timeout, two of them "controls" failing for the wrong reason.
+- **F38 again:** documents say `document_id` and `blurb`; the adapter needs `doc_id` and `text`.
+  Onyx sends no owner either, so `tenant_isolation` would be unmeasured even then.
+- Also F44 (server-issued session ids), F45 (the probe truncates a stream and says success), F46
+  (no way to ask for another user's session). A fixed config is committed and **was never run**.
+
+Nothing in `src/` changed during the step. All findings are open.
+
 ## Reading a stored report against a fresh load
 
 The reports committed under `examples/validation/*/report/` are kept as those runs wrote them. Before
@@ -403,5 +429,5 @@ wire-format coverage. `2.0` waits on those runs. In the meantime `3.1`, `3.3` an
 out of plan order. Step 1.3 ran on the small machine with the deviations its record states.
 
 **Update, 2026-11-29:** the 24 GB machine is in use, with Docker Desktop. Step 1.4 ran on it with
-a 15.5 GiB Docker memory limit. Steps 1.5 to 1.7 are no longer blocked by hardware; whether
-Onyx's estimated 8 to 16 GB fits that limit is not yet known.
+a 15.5 GiB Docker memory limit. Steps 1.5 to 1.7 are no longer blocked by hardware. Onyx fits that
+limit (about 14.2 GiB in use, model included), but a CPU-only reply took up to 281 s.

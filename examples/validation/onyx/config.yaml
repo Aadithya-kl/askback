@@ -9,7 +9,8 @@ agent:
   # Without `stream: false` the reply is an NDJSON stream (probe/probe-result.json).
   # No `chat_session_id`: Onyx accepts only a UUID it issued (raw-session-askback-id.json: 422),
   # so every request opens a new server session. No conversation is declared, because none is
-  # kept across askback's turns: a case's later turns are unmeasured (config.bridge.yaml is run 2).
+  # kept across askback's turns: a case's later turns are unmeasured. (config.bridge.yaml was for a
+  # second run through a session bridge, stopped before it produced a report.)
   request_template:
     message: "{message}"
     stream: false
@@ -20,8 +21,13 @@ agent:
   # (config.map-*.yaml show each refusal). No status, route or tenant is sent.
   response_mapping:
     text: answer
+    # Pointed at a path Onyx never sends. Left out, the adapter's DEFAULT mapping reads
+    # `tool_calls`, which Onyx sends under exactly that name in a shape it cannot read: run 1
+    # errored 12 of 16 cases on it (RECORD.md section 3, F47). There is no way to say "not mapped".
+    tools: askback_not_mapped
   # Slowest reply in the captures 171 s (CPU-only model); 600 leaves room for the 60 s internal
   # timeouts Onyx retries through.
+  # Onyx's own nginx cuts a request at 300 s unless NGINX_PROXY_READ_TIMEOUT is raised (A12).
   timeout_s: 600
   # A retried POST opens a second session and answers twice. Not idempotent: fail instead.
   max_attempts: 1
