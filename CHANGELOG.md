@@ -7,6 +7,8 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-11-29
+
 ### Added
 
 - **`askback eval --fail-on-unmeasured`**, and `gate(fail_on_unmeasured=True)`. A passing run
@@ -17,7 +19,9 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Changed
 
-- `askback.pytest_plugin.unmeasured` is removed; the logic is the gate's.
+- `askback.pytest_plugin.unmeasured` is removed; the logic is the gate's. The name was in that
+  module's `__all__` and was never documented as part of the public API (`docs/api.md`), which
+  is why a patch release removes it.
 
 ## [0.2.0] - 2026-11-29
 

@@ -86,7 +86,7 @@ the `askback` summary says why. The case tests keep their verdicts: the case did
 what was measured.
 
 It is the same gate as `askback eval --fail-on-unmeasured` and
-`gate(fail_on_unmeasured=True)` (both after 0.2.0).
+`gate(fail_on_unmeasured=True)` (both added in 0.2.1).
 
 It is **off by default**, because unmeasured is often expected: an agent that does not
 return retrieved passages leaves every grounding check unmeasured, and that is a fact about

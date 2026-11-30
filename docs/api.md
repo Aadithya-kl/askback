@@ -78,7 +78,7 @@ A comparison you ask for either happens or the run does not pass: with a baselin
 absent or unreadable, `exit_code` is `3`, the run could not be judged, and
 `regression_skipped` says why.
 
-`fail_on_unmeasured=True` (after 0.2.0; `askback eval --fail-on-unmeasured`) adds an
+`fail_on_unmeasured=True` (added in 0.2.1; `askback eval --fail-on-unmeasured`) adds an
 `unmeasured` gate: a run that would pass exits `1` if any check or case went unmeasured, or any
 sample of a passing case did. A run already failing keeps its exit code, and an incomplete run
 is not given the gate. It is off by default, because what an agent's API never sends is often
