@@ -77,7 +77,8 @@ Phase 1 — first contact with a real agent
 - [x] `1.3b` Fix the false passes, before the second agent — `8351b59`, `f54e2c1`, `1cb7ea3`, `fa50348`, `b1b166f`, `cde54b9`
 - [x] `1.3d` Close the remaining false passes — `74a99ad`, `f9f587a`, `847c871`, `e9de7ad`, `cfb7853`, `315ae5d`, `721f901`. Two status-only passes carried to 1.8 as F21–F22
 - [x] `1.3c` Make multi-turn work against a stateless agent — `c3adfef`, `81f75f2`
-- [ ] `1.4`–`1.7` One real agent each (repeat the same step four more times) — hardware-blocked
+- [x] `1.4` Second real agent: Open WebUI — `2d54dd3`
+- [ ] `1.5`–`1.7` One real agent each (repeat the same step three more times)
 - [ ] `1.8` Fix what contact broke, measuring each verdict change
 - [ ] `1.9` Rewrite the README Status table against the evidence
 - [ ] `1.10` Publish the findings report
