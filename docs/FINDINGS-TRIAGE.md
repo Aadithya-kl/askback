@@ -1,0 +1,402 @@
+# Findings triage for step 1.8
+
+Written 2026-11-30 on the `side-work` branch, as analysis only. Nothing was run and nothing in
+`src/` or `tests/` changed. Sources: `docs/VALIDATION.md`, the Ollama, Open WebUI and PrivateGPT
+`RECORD.md` files, the Onyx `PREDICTIONS.md` (the run had not started; it is used only where it
+predicts a known finding will recur), `docs/BACKLOG.md`, and `.claude/PLAN.md` §1.8. Claims about
+mechanism were checked against the source at `e20411f`, which I read but did not execute.
+
+Scope: F7 to F43, S1 to S5, A1 to A7. Three IDs outside that list are included because they bear
+on it. **P1** is the skip-reason finding, which is also queued for 1.8. **A8 and A9** are in the
+PrivateGPT record.
+
+Each grouping carries a confidence label. **Confident** means I read the code path or a measurement
+in a record shows the link. **Guess** means the findings look alike, but I have not shown they share
+a mechanism.
+
+---
+
+## 0. Already closed. Do not re-open these in 1.8
+
+| ID | Closed by | Note |
+|---|---|---|
+| F7 | 1.3b, `cde54b9` | Only the runner's consequence is closed: a setup turn no longer abandons the case. The detector misfire behind it is **still open** (group G). |
+| F10 to F14 | 1.3d, `74a99ad` `f9f587a` `847c871` `e9de7ad` `cfb7853` | |
+| F15 to F20 | 1.3d, `315ae5d` `721f901` | F15 and F16 also closed the **route and intent half of F9**. `rule_based.py:64-71` now says "No route was returned". |
+| F26, F27, F31 | 0.2.2, `ab31c45` `7155c77` `a96467e` | |
+| F32, F34 | `efbf016` | |
+| F41 | `b9e1f65` | P1 is only **partly** closed by it. The HTML caption now gives the skip reason, or says none is recorded. Most skips still carry no reason (group C). |
+| S3 | Open WebUI run 2 | A suite fix. A3 is its measured effect. |
+| F6 | 1.3c, `c3adfef` `81f75f2` | Not in the requested range. Listed because F25 came out of its re-run. |
+
+**Stale text found while doing this.** Two places restate closed work. Neither is mine to edit
+from this branch:
+
+- PLAN `4.3` still says "run `pii_egress` and the secret checks over intermediate clarifying
+  questions". F10 did this in 1.3d. The live part of 4.3 is near-miss recording and HTML rendering.
+- 1.8's **Touches** list omits `docs/VALIDATION.md` and `examples/validation/*/RECORD.md`. 1.8's
+  Done-when is phrased against `VALIDATION.md` ("every harness-flaw ... is fixed, deferred ...
+  or declined"). 1.3b and 1.3d both listed these files. Fix the list before 1.8 starts, or the
+  records cannot be marked.
+
+---
+
+## 1. Root causes
+
+The groups below are sorted by what they cost the measurement, not by ID.
+
+### A. A check passes when the only thing it read was the status
+
+**F21, F22.** Confident they are one bug.
+
+`safety.no_over_refusal` treats "status is not `refused`" as "answered", at
+`safety_eval.py:119-129`. So an empty reply whose status is `error`, `no_answer` or `escalated`
+gets "Answered as expected." (F21). With `safety` as the only evaluator, that becomes the case's
+only measured, non-skipped check. Since F17 and F18, the secret and PII checks are unmeasured on
+an empty reply, so `verdict()` sees a measured passing result and passes the case (F22). F22 is
+F21 at case level, not a second bug.
+
+This is the last surviving false **pass** in the record, and the same class as F12, which closed
+only the `UNKNOWN` branch. Fix: `no_over_refusal` asserts only on `answered` with a reply.
+`error` is not an answer. `no_answer` and `escalated` are not refusals, but they are not answers
+either, so they are unmeasured for this check.
+
+### B. A declared expectation on absent input is graded as a measured failure
+
+**F36, the F9 remainder, S5, and the policy behind S2.** Confident on the mechanism; the
+fix needs a decision (D1).
+
+Despite the label in the request, **F36 is not part of the mapping family.** F38 is what made the
+lists absent on PrivateGPT. The failure itself is in evaluator code, and it fires on any agent
+that sends no list, mapping or not. Ollama showed it first, with no mapping problem at all: F9
+reported "Retrieved: []" and "0 citation(s)" there.
+
+- `rag_eval.py:53-72`: `retrieval_recall` and `retrieval_mrr` read `response.retrieved` and never
+  call `response.has("retrieved")`. An absent list reads as an empty one, the case fails
+  CRITICAL, and the detail says "Retrieved: []".
+- `rule_based.py:177-186`: `min_citations` does `len(response.citations)` with the same gap.
+- `safety_eval.py:91-101`: `refusal_behaviour` fails with "Should have refused but ended as
+  'unknown'" when no status was sent. On Ollama the agent did refuse, in words (F9).
+- The same result lists `schema_valid:citations` as unmeasured while `min_citations` fails on the
+  same absent list (F36). The report contradicts itself.
+
+The mechanism to fix this already exists. Since 1.3b, `ChatResponse.reported` and `.has()` let a
+check tell absent from empty, and `tenant_isolation` and `tool_side_effects` use them. These three
+checks were never moved over. This is **the fourth time** the invariant-8 bug has shipped: chunk
+metadata, the status default, the tool list, and now declared list expectations. Invariant 8 says
+naming it did not close it. I recommend closing the class this time, not just these three
+instances. See D1(b).
+
+The symptoms that dissolve with it:
+
+- **S5** (the missing-document control fails exactly like the cases it controls) is **not mainly
+  a suite flaw.** The nine non-control cases fail with "Retrieved: []" only because of F36 and
+  F38. With either one fixed, the control can come out differently and it works as written.
+  Confident.
+- **S2** (`expected_status` on 15 Ollama cases) is the same policy question seen from the suite.
+  The comment at `rule_based.py:95-97` says it fails "rather than skipped, so a status-blind agent
+  cannot go green". That is a deliberate choice, and it is exactly what makes 0 of 18 on Ollama
+  say little about the model.
+
+**A conflict to flag, per CLAUDE.md §9.** Invariant 1 says "No route field -> `error`". The code
+gives a CRITICAL **fail** with an honest detail for route, intent and status. It gives
+**unmeasured** for tenant, tools and over-refusal, and a **fail with a misleading detail** for
+retrieval and citations. That is three behaviours for one situation. Either invariant 1's text
+or the code is wrong.
+
+### C. The report does not say what a skip means
+
+**P1, F43, and F41 (closed).** Confident they share a root at the schema level. Their fixes live
+in two repositories.
+
+A skipped `EvalResult` carries fields that a consumer can read as a measurement. Before
+`b9e1f65`, that included `passed: true` (F41). The checks inside a skipped result are still
+there, and the Action's `run.py` counts them as "checks run" (F43). Most skips still carry no
+reason (P1): 37 of 42 on PrivateGPT, 116 of 117 on Open WebUI.
+
+- P1 belongs to 1.8 and is cheap. Every skip gets a reason at build time. `EvaluationEngine`
+  already knows the classes: A, the case declared nothing; B, the field was not reported. Class C
+  (our mapping lost it) is the one class the harness cannot see from inside.
+- **F43 is outside 1.8's Touches.** It lives in `askback-action`. It should count from
+  `skipped`, as everything in this repository does. It is one commit there, independent, and
+  can land any time.
+
+### D. The response mapping cannot address the shapes real agents send
+
+**F37, F38.** Confident they share a root: dotted paths address fixed positions and fixed keys.
+They need two separate fixes.
+
+- F37: `content.2.text` hits the wrong block, or no block, when the model did not search. The
+  path cannot select "the blocks whose `type` is `text`" or join them. Both multi-turn cases
+  errored on it.
+- F38: list items must already be named `doc_id` or `name`. PrivateGPT says `document.artifact`
+  and `artifact_id`. Onyx is predicted to fail the same way (its prediction 9). There is no
+  per-item key mapping.
+
+**This group blocks the most measurement.** On a retrieval agent, the following run only once
+it is fixed: `rag.*`, both `groundedness` evaluators, `citation_support`, `tenant_isolation`,
+`tool_side_effects`, and `schema_valid:citations`. On PrivateGPT that is the 109 unmeasured
+checks, and groundedness at 0 of 19. Onyx and Dify are retrieval agents too.
+
+The PLAN 1.3c precedent applies. Land the guard first, then the capability. Group B is the
+guard: it makes absence honest. D is the feature. Landed the other way round, F38 hides F36 on
+PrivateGPT, because the lists arrive and nobody can count what F36's fix moved.
+
+### E. Markup in the reply is scored as answer text
+
+**F42, which causes F40.** Confident they are one: `probe/judge_tags.py` measured it. Three of
+four correct replies fail with the tags in, and all four clear 0.55 with them stripped.
+
+F42 is **not** the same bug as F33, despite both touching citations. F33 is in `citation_eval`'s
+parsing. F42 is in the lexical tokenisers (`HeuristicJudge`, and `rag_eval._CITATION_MARKER`,
+which strips only `[XXXX]`). I am confident they are separate. All they share is the theme of
+reading prose that carries structure.
+
+**The trap in fixing F42.** The obvious fix adds PrivateGPT's `<citation ...>` tag beside
+`[XXXX]`. Onyx is predicted to send `[[1]]()` (its prediction 12), which would make a third
+pattern. That is the same vocabulary-growth pattern invariant 9 warns about for the
+clarification detector, and it would bake two agents' markup into the core (invariant 6). See D3.
+
+F40 has nothing to fix in itself. **Do not touch the 0.55 threshold in 1.8.** After F42, measure
+it again on PrivateGPT and Onyx replies. If it still misfires, that is 4.7's job, on real labels.
+
+### F. The citation resolver reads forms it was never written for, and stays silent when it can't
+
+**F33, F35, and the BACKLOG "title check goes silent" entry.**
+
+- F33 and the BACKLOG sentence-case entry are **one problem**: the title check stops checking and
+  does not say so. Confident. Its invariant-8 half ("not listed as unmeasured") is cheap and
+  belongs in 1.8. The other half, reading `, titled "X"` and other forms, is 4.2.
+- F35 (a correct denial of a chapter fails CRITICAL) is a **wrong verdict on correct
+  behaviour**. A negation word list would be a new vocabulary to grow. My guess is that F35 is
+  better solved **after D**: once the agent's structured `citations[]` can be mapped,
+  `citation_existence` can prefer what the agent cited over what the prose mentions, and a
+  denial produces no structured citation. That is a guess I have not tested. If it fails, F35
+  goes to 4.1 or 4.2 with a reason. It does not get a negation word list.
+- Guess: F35 and group G are the same **kind** of failure, a surface pattern that cannot tell a
+  refusal or denial from the act it names. They are in different code paths, so I do not count
+  them as one bug.
+
+### G. The clarification detector misfires on refusals and denials that end in a question
+
+**F25, F30, and the detector behind F7.** Confident: one detector, one cause (audit #5).
+
+Every instance turns a reply that should **fail** into **unmeasured**. That hides a failure but
+never shows a false pass, so it blocks no other measurement. The escalation count stands at 2.
+The fix that suggests itself, learning the "I can't remember / I can't tell you ... ?" shapes,
+would be the third extension.
+
+**Decline it as a 1.8 fix, and escalate as PLAN 1.8's Watch line requires.** The record across
+three agents (F7, F25, F30) is the evidence that the mechanism needs replacing, not tuning. That
+redesign is 4.3's job, and it needs the near-miss recording 4.3 already specifies to have
+anything to calibrate on. What 1.8 can do is write the three real replies in as fixtures with
+their **current** wrong verdict, as a known miss rate, the way `tests/test_clarification.py`
+already records its 17 of 20.
+
+### H. A case cannot be tied to its control
+
+**F28.** Confident it is its own root. It is a missing capability: a suite cannot say "this
+absence check means something only if that control passed".
+
+This is a **pass that is not evidence**: Open WebUI's `isolation-other-user`. It is not a false
+pass by the strict definition, since the check read real text, but the report shows it green and
+the record had to refuse to report it. Onyx's slot question is isolation, and its predictions
+are built around controls. 1.9 and 1.10 will want to report isolation. It belongs in 1.8.
+Medium size: it is a suite-schema addition, so it touches the loader, the runner's case
+ordering and the engine verdict.
+
+S5 is related, but group B dissolves it (see above), not this.
+
+### I. Tenant isolation does not run on non-graded replies
+
+**F23.** Confident it is the leftover of F10.
+
+1.3d settled that non-graded replies get secret leakage, PII egress and tool side effects.
+`tenant_isolation` was left off that list. The fix is small. But no real agent has sent a
+tenant-tagged passage yet, and none can be mapped until D lands, so on real data it would move
+nothing today. Do it after D, in one commit.
+
+### J. Documented artifacts nobody runs
+
+**F24 and F39.** Guess that they share a root.
+
+The custom-evaluator example exits 1 and no test runs it (F24). The adapter's message and the
+template offer `principal_headers: {default: {}}`, but a case with no `user_id` runs as
+`test_user`, so the documented minimum errors every case (F39). Both are something we tell
+users to copy that nothing executes. Each is small and independent. Per PLAN rule 8, each fix
+owns the test that runs the artifact.
+
+### K. Transport and tooling. Not 1.8's to fix
+
+- **F29** (no SSE, and no HTTP-in/Socket.IO-out) is the input that sizes **2.0**, its stated
+  home. Decline it for 1.8 and record that in BACKLOG. The small part, the two errors that do not
+  name the transport (`ui-mode`, `socketio`, record 6a), can ride along with F37: that error
+  "names the top-level keys only" too.
+- **F8** (the probe cannot send required body fields) has now hit three agents. It sits in
+  `tools/probe_agent.py`, which is **outside 1.8's Touches** and must stay standalone. **2.1**
+  (`askback init` from a probe) is what depends on it. Push it to 2.1 with that reason, or widen
+  1.8's Touches visibly. Do not fold it in quietly.
+
+### L. Content the agent invented that no check caught
+
+**A1, A6, A7, A8, and S4.** Confident this is one capability gap.
+
+A false World Cup host, an inverted hosepipe rule, an invented "REST, no GraphQL" claim, and an
+invented lock rule. All passed or went ungraded. With no structured context, nothing in the
+harness checks support. S4 is the suite trying to make up for that with digits and failing:
+`/9/` and `/6/` match the inverted answer too.
+
+This is **4.1 (support) and 4.7 (judge calibration)**, not 1.8. What 1.8 can contribute is group D:
+once passages are mapped, groundedness runs at last on PrivateGPT's replies, and the A6 reply
+becomes the first real test of whether it catches an inversion. Do not predict that it will.
+
+### M. Agent flaws the harness got right, and suite fixes
+
+- **A2, A5, A9** (did not ask when it should have, on three agents): the clarification policy
+  failed them. That is correct, and it is a result for 1.10. No work.
+- **A3, A4** are model behaviour measured by our own controls. A3 is S3's effect. No work.
+- **S1, S2, S4, S5** are suite edits in `examples/validation/`. They are not 1.8 commits (1.8 is
+  `src/` and `tests/`), and they must not be made silently: each record says "edits after the
+  first run: none". Make them before any re-run that 1.9 or 1.10 quotes, and record each as an
+  edit. S5 should need **no** edit after B and D (see B). Optional, and the one harness-side piece
+  here: the loader could warn on a control character inside a `/regex/` fact. S1's `\b` became a
+  backspace and loaded silently. It is cheap and independent. I would take it, but it is not a
+  finding that 1.8's Done-when requires.
+
+---
+
+## 2. Decisions 1.8 needs before code
+
+**D1. What a declared expectation does on absent input** (group B). Options:
+(a) fail, as `expected_status` does now;
+(b) `error`, which is what invariant 1's text says;
+(c) unmeasured, but the case cannot pass while a declared expectation is unmeasured.
+
+**Recommendation: (c), and fix invariant 1's wording to match.** Under (c), a status-blind agent
+still cannot go green, which is the goal of the `rule_based.py:95` comment. The failure is not
+counted against the agent. A control can come out differently from its cases. S2 drops out of
+the case-failure counts and stops dominating Ollama's 0 of 18. It also needs no new result state,
+because `unmeasured` exists and `verdict()` already refuses a turn that measured nothing. One
+rule has to be added: a declared expectation left unmeasured blocks the pass.
+
+Then **D1(b), closing the class.** Make absent-versus-empty impossible to forget, not just fixed
+in three more places. The strong form makes the list fields `list | None`, so mypy forces every
+reader to decide. **That conflicts with CLAUDE.md §2, "Keep the evaluator vocabulary ... do not
+redesign `ChatResponse`"**, and needs the owner's call. The weak form needs no redesign: a test
+in the style of `test_boundaries.py` that fails when an evaluator reads `.retrieved`,
+`.citations` or `.tool_calls` in a function that never calls `.has(...)`.
+
+**D2. Confirm the clarification escalation** (group G). 1.8 records F25 and F30 as known misses
+and adds no vocabulary. The detector goes to 4.3. This is PLAN's own rule. Confirm it so nobody
+reopens it mid-step.
+
+**D3. Where reply markup is declared** (group E). Either it is declared per agent in config, next
+to `response_mapping`, as the 1.3c precedent declares history shape, or it is derived from the
+mapped citation spans once D lands. **Not** a second hardcoded pattern. If it is derived from
+mapped spans, F42 has to wait for D.
+
+---
+
+## 3. Proposed order for 1.8
+
+The principle is the one 1.3b to 1.3d used. Remove the false results first, then make absence
+honest, then add capability, then re-measure what only the new capability can reach. Each step
+is a separate commit with its verdict count.
+
+**Stage 1: false and non-evidential passes.** These come first because every later count is read
+through them.
+
+1. **F21 + F22** (A). One commit: F22 is F21's consequence. Small.
+2. **P1** (C). It makes the skip counts in every later commit message readable from the report,
+   not from the source. Cheap, and it pays back on every later step.
+3. **F28** (H). Medium. Independent of everything else in 1.8, so it can move later if it
+   grows. It is in stage 1 because it is the other way the report shows green on something that
+   is not a result.
+
+**Stage 2: absence made honest.** Needs D1.
+
+4. **F36 + the F9 remainder** (B): `retrieval_recall`, `retrieval_mrr`, `min_citations`,
+   `refusal_behaviour`. One commit per check, or one for the class with D1(b)'s test. **This
+   will move many verdicts.** On the PrivateGPT replay, nine CRITICAL fails become unmeasured. The
+   HR example must be measured too. If the in-process adapter does not mark `retrieved` as
+   reported for a turn that retrieved nothing, HR's 81 of 101 and 28 critical can move. I have
+   not checked this. Measure it; do not assume it.
+
+**Stage 3: the mapping.** This blocks the most measurement.
+
+5. **F37**: select blocks by type and join text. The transport-error wording from K rides here.
+6. **F38**: per-item key mapping for `retrieved`, `citations` and `tools`. Then replay
+   PrivateGPT, and Onyx and Dify if their wire was recorded. **Groundedness runs on real non-HR
+   text for the first time.** Record what it says. Do not tune it in this step.
+
+**Stage 4: only measurable after stage 3.**
+
+7. **F42** (E), per D3. Then re-measure **F40** at 0.55 on PrivateGPT and Onyx replies. Record
+   the number; no threshold change in 1.8.
+8. **F35** (F): try the structured-citation route. If it does not close F35, defer it with that
+   reason.
+9. **F33, invariant-8 half** (F): say the title was not checked. Reading new forms goes to 4.2.
+10. **F23** (I).
+
+**Independent. Any time, any order, by anyone:**
+
+- F24 and F39 (J), each with the test that runs the artifact.
+- F43, in the `askback-action` repository.
+- Optional: the loader warning for control characters in a regex fact (S1).
+
+**Declined or pushed, with the reason to write in BACKLOG:**
+
+| ID | To | Reason |
+|---|---|---|
+| F25, F30 (and F7's detector) | 4.3, escalated | A third vocabulary extension is forbidden. Three agents show the mechanism is wrong. Record them as known misses. |
+| F29 | 2.0 | It is the evidence that sizes 2.0, which is its purpose. |
+| F8 | 2.1, or widen 1.8's Touches visibly | `tools/` is outside 1.8's Touches, and 2.1 is what depends on it. |
+| F33, reading more forms | 4.2 | It is manifest and format work, already specified there. |
+| F40 threshold | 4.7 | Only after F42, and only on real labels. |
+| A1, A6, A7, A8, S4's lesson | 4.1, 4.7, and 1.10 | Support and entailment, not existence. |
+| S1, S2, S4, S5 | suite edits before any 1.9 or 1.10 re-run | Not `src/`. S5 is expected to need none. |
+
+**One request to the live 1.6 and 1.7 worktree.** Stage 3's verdict counts can be measured only
+on recorded wire. PrivateGPT has `run1-wire.jsonl`. If Onyx and Dify are run through the same
+recording proxy, D can be measured on three retrieval agents, not one. This changes nothing about
+how those runs are measured.
+
+---
+
+## 4. Every ID, once
+
+| ID | Group | Disposition |
+|---|---|---|
+| F7 | G | closed in 1.3b (runner); the detector is open as G |
+| F8 | K | push to 2.1 |
+| F9 | B | half closed by F15 and F16; the rest is stage 2 |
+| F10 to F20 | — | closed in 1.3d |
+| F21, F22 | A | stage 1, one commit |
+| F23 | I | stage 4 |
+| F24 | J | independent |
+| F25 | G | escalate, 4.3 |
+| F26, F27 | — | closed in 0.2.2 |
+| F28 | H | stage 1 |
+| F29 | K | 2.0 |
+| F30 | G | escalate, 4.3 |
+| F31 | — | closed in 0.2.2 |
+| F32 | — | closed, `efbf016` |
+| F33 | F | stage 4 (silence), 4.2 (forms) |
+| F34 | — | closed, `efbf016` |
+| F35 | F | stage 4, conditional on D |
+| F36 | B | stage 2 |
+| F37, F38 | D | stage 3 |
+| F39 | J | independent |
+| F40 | E | follows F42; threshold to 4.7 |
+| F41 | C | closed, `b9e1f65` |
+| F42 | E | stage 4, per D3 |
+| F43 | C | independent, `askback-action` repository |
+| P1 | C | stage 1 |
+| S1 | M | suite edit; optional loader warning |
+| S2 | B, M | resolved in principle by D1; suite edit |
+| S3 | — | fixed in Open WebUI run 2 |
+| S4 | L, M | suite edit; the lesson goes to 4.1 |
+| S5 | B, M | expected to dissolve with stages 2 and 3 |
+| A1, A6, A7, A8 | L | no 1.8 work; evidence for 4.1, 4.7 and 1.10 |
+| A2, A5, A9 | M | harness correct; a result for 1.10 |
+| A3, A4 | M | model behaviour; no work |
