@@ -340,6 +340,13 @@ of Ollama with `llama3.2:1b`; answer quality says nothing about a deployed agent
 
 F27 to F30 and F8 are carried to step 1.8; nothing in `src/` changed during the step.
 
+Found while fixing F26, the same class: a judge response of the wrong shape was quoted whole in
+its error, which is logged (fixed in 0.2.2 with F26). Not fixed:
+
+| ID | Finding |
+|---|---|
+| F31 | `runner/responders.py` logs up to 80 characters of the simulated user's answer as a warning when it declines one. That is the persona model's text, not the agent's, but it is written in reply to the agent and no redaction mode applies to a log. Step 1.8 |
+
 ## Hardware constraint
 
 Recorded 2026-11-22. Phase 1 started on a Windows machine with about 7.9 GB of RAM, where four of

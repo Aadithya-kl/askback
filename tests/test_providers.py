@@ -36,6 +36,8 @@ class _Gateway:
 
     def __init__(self) -> None:
         self.requests: list[dict[str, Any]] = []
+        #: What the gateway answers. None: a well-formed completion.
+        self.reply: dict[str, Any] | None = None
         outer = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -44,7 +46,7 @@ class _Gateway:
                 outer.requests.append(
                     {"path": self.path, "headers": dict(self.headers), "body": body}
                 )
-                reply = {
+                reply = outer.reply or {
                     "choices": [{"message": {"content": json.dumps({**SCORES, "rationale": "ok"})}}],
                     "usage": {"prompt_tokens": 10, "completion_tokens": 5},
                 }
@@ -129,6 +131,16 @@ class TestOpenAICompatible:
         assert seen["path"] == "/v1/chat/completions"
         assert not {h.lower() for h in seen["headers"]} & {"authorization", "api-key"}
         assert seen["body"]["model"] == "llama3" and reply.prompt_tokens == 10
+
+    def test_a_response_of_the_wrong_shape_is_named_and_never_quoted(self, gateway: _Gateway) -> None:
+        """A judge's reply can quote the agent's, and this error is logged (finding F26)."""
+        gateway.reply = {"error": {"message": "the reply said jane.doe@example.com"}}
+        provider = OpenAIProvider(base_url=gateway.url, model="llama3")
+        with pytest.raises(ProviderError, match="unexpected response shape") as caught:
+            provider.generate([Message(Role.USER, "hi")])
+
+        assert "jane.doe" not in str(caught.value) and "the reply said" not in str(caught.value)
+        assert "'error'" in str(caught.value), "the keys still say what came back"
 
     def test_a_judge_is_built_and_grades_against_a_keyless_local_gateway(
         self, gateway: _Gateway, tmp_path: Path

@@ -115,7 +115,12 @@ class _ChatCompletionsProvider(LLMProvider):
             choice = body["choices"][0]
             text = choice["message"]["content"] or ""
         except (KeyError, IndexError, TypeError) as exc:
-            raise ProviderError(f"{self.name}: unexpected response shape: {body}") from exc
+            # Keys, never values: a judge's reply quotes the transcript it graded, and this
+            # error is logged, where no redaction mode applies (finding F26).
+            shape = sorted(body) if isinstance(body, dict) else type(body).__name__
+            raise ProviderError(
+                f"{self.name}: unexpected response shape (top-level keys {shape}); body not shown"
+            ) from exc
 
         usage = body.get("usage") or {}
         return LLMResponse(

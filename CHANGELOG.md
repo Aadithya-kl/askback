@@ -17,6 +17,10 @@ config key, an endpoint or a report field, and when it does the entry says so.
   it; `tools/probe_agent.py` shows the bytes on your own terminal. Found against a real agent
   (Open WebUI, plan step 1.4, finding F26). `AgentCallError` already promised "never include a
   payload value"; the adapters now keep that promise.
+- **The judge's reply could reach the console the same way.** A model judge that answered in an
+  unexpected shape had its whole response body put into the error, which the judge logs as a
+  warning; that reply can quote the transcript it graded. The error now names the body's
+  top-level keys only.
 
 ## [0.2.1] - 2026-11-29
 
