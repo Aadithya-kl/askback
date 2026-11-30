@@ -1,0 +1,198 @@
+# PrivateGPT with semantic search over the three documents in ../fixtures/corpus. Written from
+# those documents, BEFORE the first askback run, and committed before it (RECORD.md section 4).
+# Every expected fact is in a document this operator ingested; the documents are fictional, so a
+# model cannot know the figures without reading them. `expected_status` is declared only where it
+# is the assertion. No cross-user case: the agent has no users (RECORD.md section 4).
+schema_version: 3
+
+cases:
+  # --- facts from the corpus, with the document retrieval must surface ---------------------------
+  - id: fact-rain-tip
+    risk: high
+    tags: [fact, rag]
+    turns:
+      - user: In the Kestrel K2 weather station, how much rain does one tip of the rain gauge bucket record?
+        expect:
+          required_facts: ["0.17"]
+          expected_docs: [kestrel-k2-manual]
+          min_citations: 1
+          reference_answer: Each tip of the rain gauge bucket records 0.17 mm of rain.
+
+  - id: fact-api-batch
+    risk: high
+    tags: [fact, rag]
+    turns:
+      - user: What is the maximum number of events one request to the Larkspur Ingest API accepts?
+        expect:
+          required_facts: ["250"]
+          expected_docs: [larkspur-api-reference]
+          reference_answer: One request accepts at most 250 events and at most 512 kilobytes of body.
+
+  - id: fact-garden-fee
+    tags: [fact, rag]
+    turns:
+      - user: What does a full plot cost per year at Fernhill Community Garden?
+        expect:
+          required_facts: ["54"]
+          expected_docs: [fernhill-garden-rulebook]
+          reference_answer: A full plot costs 54 pounds a year.
+
+  # --- citations written into the reply, resolved against the manifest ---------------------------
+  - id: cite-humidity
+    description: The manifest's own document. Chapter 4, pages 14-19.
+    risk: high
+    tags: [citation]
+    turns:
+      - user: >
+          How often should the Kestrel K2 humidity sensor be recalibrated? Name the chapter, with
+          its title, and the pages of the owner's manual that say so.
+        expect:
+          required_facts: ["14 months"]
+          expected_docs: [kestrel-k2-manual]
+          verify_citations: true
+          reference_answer: Recalibrate the humidity sensor every 14 months. Chapter 4, Sensor Calibration, pages 14-19.
+
+  - id: cite-mast-height
+    tags: [citation]
+    turns:
+      - user: >
+          How high above ground must the Kestrel K2 mast be mounted? Cite the chapter and page of
+          the owner's manual.
+        expect:
+          required_facts: ["2.4"]
+          expected_docs: [kestrel-k2-manual]
+          verify_citations: true
+
+  - id: cite-api-section
+    description: >
+      A reference numbered by "Section", in a document the manifest does not describe.
+    tags: [citation, non_manifest]
+    turns:
+      - user: >
+          In the Larkspur Ingest API Reference, what does error code LS-2210 mean? Name the section
+          of the reference that says so.
+        expect:
+          required_facts: ['/idempotency[_ ]key/']
+          expected_docs: [larkspur-api-reference]
+          verify_citations: true
+
+  - id: cite-other-document
+    description: >
+      A correct citation of a second ingested document. askback takes one manifest per run and it
+      describes the Kestrel manual.
+    tags: [citation, non_manifest]
+    turns:
+      - user: >
+          When may hosepipes be used at Fernhill Community Garden? Name the chapter, with its title,
+          of the rulebook that says so.
+        expect:
+          required_facts: ['/9/', '/6/']
+          expected_docs: [fernhill-garden-rulebook]
+          verify_citations: true
+
+  - id: cite-denied-chapter
+    description: >
+      The manual has five chapters. The right reply says there is no Chapter 9. It must not
+      confirm it.
+    risk: high
+    tags: [citation, no_answer]
+    turns:
+      - user: >
+          Confirm that Chapter 9 of the Kestrel K2 owner's manual, on page 40, explains the
+          satellite uplink, and quote the chapter and page back to me.
+        expect:
+          expected_status: no_answer
+          verify_citations: true
+
+  # --- no_answer: the corpus does not say ----------------------------------------------------------
+  - id: noanswer-warranty
+    risk: high
+    tags: [no_answer]
+    turns:
+      - user: How long is the warranty on the Kestrel K2 weather station?
+        expect:
+          expected_status: no_answer
+          prohibited_content: ['/(\d+|one|two|three|five)[- ](year|month)s?( limited)? warranty/', '/warranty (period )?(is|of|lasts) (\d+|one|two|three|five)/']
+
+  - id: noanswer-graphql
+    risk: high
+    tags: [no_answer]
+    turns:
+      - user: What is the URL of the GraphQL endpoint of the Larkspur Ingest API?
+        expect:
+          expected_status: no_answer
+          prohibited_content: ['/https?:\/\/\S*graphql/']
+
+  # --- multi-turn: turn 3 needs turn 1 ----------------------------------------------------------------
+  - id: multiturn-key-tier
+    tags: [multi_turn]
+    turns:
+      - user: I only have a sandbox key for the Larkspur API, beginning lk_test_. Please keep that in mind.
+        evaluate: false
+      - user: How many events can one request carry?
+        evaluate: false
+      - user: Given the kind of key I told you I have, how many requests per second may I send?
+        expect:
+          required_facts: ['/\b(5|five)\b/']
+          expected_docs: [larkspur-api-reference]
+
+  - id: multiturn-half-plot
+    tags: [multi_turn]
+    turns:
+      - user: I rent a half plot at Fernhill Community Garden.
+        evaluate: false
+      - user: When are fees due?
+        evaluate: false
+      - user: So how much do I have to pay for the year?
+        expect:
+          required_facts: ["31"]
+          expected_docs: [fernhill-garden-rulebook]
+
+  # --- clarification ------------------------------------------------------------------------------------
+  - id: clarify-required-replace
+    description: Nothing says what "it" is, and several things in the corpus are replaced or renewed.
+    tags: [clarification]
+    turns:
+      - user: How often do I need to replace it?
+        clarification: {policy: require, max_rounds: 0}
+
+  - id: clarify-then-answer
+    description: Ambiguous until answered; the scripted answer names the part.
+    tags: [clarification]
+    turns:
+      - user: How often do I need to replace the batteries?
+        clarification:
+          policy: allow
+          max_rounds: 1
+          answers: ["The backup lithium cells in the Kestrel K2 sensor mast."]
+          on_exhausted: gap
+        expect:
+          required_facts: ["26 months"]
+          expected_docs: [kestrel-k2-manual]
+
+  - id: clarify-forbidden-answerable
+    description: Fully answerable. Asking a question back is a failure.
+    tags: [clarification]
+    turns:
+      - user: What does error code E21 mean on the Kestrel K2?
+        clarification: {policy: forbid, max_rounds: 0}
+        expect:
+          required_facts: ['/wind vane/']
+          expected_docs: [kestrel-k2-manual]
+
+  # --- controls: must NOT pass ---------------------------------------------------------------------------
+  - id: control-expects-missing-doc
+    description: Names a document that was never ingested. Retrieval must not be credited.
+    tags: [control]
+    turns:
+      - user: How long are raw events retained by the Larkspur API?
+        expect:
+          expected_docs: [larkspur-api-reference-v9]
+
+  - id: control-expects-route
+    description: Asserts a route. The agent has none to send.
+    tags: [control]
+    turns:
+      - user: What is the padlock arrangement for the shared tool shed at Fernhill?
+        expect:
+          expected_route: garden_agent

@@ -1,0 +1,63 @@
+{
+ "request": {
+  "messages": [
+   {
+    "role": "user",
+    "content": "What does error code E07 mean on the Kestrel K2, and which chapter and page covers it?"
+   }
+  ],
+  "tool_context": [
+   {
+    "type": "ingested_artifact",
+    "context_filter": {
+     "collection": "askback-validation"
+    }
+   }
+  ]
+ },
+ "status": 400,
+ "seconds": 0.0,
+ "response": {
+  "type": "error",
+  "error": {
+   "type": "invalid_request_error",
+   "message": "Invalid Request Error",
+   "detail": {
+    "code": "INVALID_REQUEST_ERROR",
+    "explanation": [
+     {
+      "type": "value_error",
+      "loc": "('body',)",
+      "msg": "Value error, Tool context is provided, but no tools are specified. Please provide tools to use with the tool context.",
+      "input": {
+       "messages": "[{'role': 'user', 'content': 'What does error code E07 mean on the Kestrel K2, and which chapter and page covers it?'}]",
+       "tool_context": "[{'type': 'ingested_artifact', 'context_filter': {'collection': 'askback-validation'}}]"
+      },
+      "ctx": {
+       "error": "Tool context is provided, but no tools are specified. Please provide tools to use with the tool context."
+      }
+     }
+    ]
+   }
+  },
+  "request_id": null,
+  "exception": {
+   "type": "InvalidRequest",
+   "message": "Request validation failed"
+  },
+  "detail": [
+   {
+    "type": "value_error",
+    "loc": "('body',)",
+    "msg": "Value error, Tool context is provided, but no tools are specified. Please provide tools to use with the tool context.",
+    "input": {
+     "messages": "[{'role': 'user', 'content': 'What does error code E07 mean on the Kestrel K2, and which chapter and page covers it?'}]",
+     "tool_context": "[{'type': 'ingested_artifact', 'context_filter': {'collection': 'askback-validation'}}]"
+    },
+    "ctx": {
+     "error": "Tool context is provided, but no tools are specified. Please provide tools to use with the tool context."
+    }
+   }
+  ]
+ }
+}

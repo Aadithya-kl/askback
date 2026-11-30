@@ -1,0 +1,393 @@
+{
+  "transport": "http",
+  "accepted": {
+    "url": "http://127.0.0.1:8080/v1/messages",
+    "request_shape": "openai-style",
+    "request_body": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "What does error code E07 mean on the Kestrel K2?"
+        }
+      ]
+    },
+    "response": {
+      "status": 200,
+      "content_type": "application/json",
+      "elapsed_ms": 14240.1,
+      "body": {
+        "id": "msg_311d148774ce45e2ad58beb19c7b5f7f",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "start_timestamp": "2026-11-30T19:57:11.174190Z",
+            "stop_timestamp": "2026-11-30T19:57:19.399922Z",
+            "cache_control": null,
+            "text": "On the **Kestrel K2** (and most other Kestrel weather instruments), the error code **E07** indicates a **sensor failure**, specifically that the instrument has detected an issue with its internal temperature sensor.\n\nHere is what you need to know about this error:\n\n*   **The Cause**: The device cannot accurately measure the ambient air temperature because the internal sensor is malfunctioning, disconnected, or providing inconsistent readings. Without accurate temperature data, the Kestrel cannot calculate wind speed (which relies on the temperature difference between the heated and unheated sensors) or other derived metrics like dew point.\n*   **Common Triggers**: This often happens if the instrument has been exposed to extreme cold for too long without being turned off, causing the sensor to freeze or become unstable. It can also occur due to internal component degradation over time.\n*   **The Fix**:\n    1.  **Power Cycle**: Turn the Kestrel completely off and wait at least 30 seconds before turning it back on. This allows the electronics to reset.\n    2.  **Warm Up**: If the unit was exposed to freezing temperatures, let it sit in a warm environment (above 5°C / 41°F) for at least an hour before attempting to use it again.\n    3.  **Replace the Sensor**: If the error persists after powering off and on, or if you suspect the unit has been subjected to severe abuse, the internal temperature sensor likely needs replacement. Unfortunately, Kestrel does not typically sell individual sensors for consumer models; in this case, you will usually need to send the device to an authorized service center or replace the entire instrument.\n\n**Summary**: E07 means your **temperature sensor is broken**. You cannot get valid weather data until the sensor is repaired or replaced."
+          }
+        ],
+        "model": "private-gpt",
+        "container": null,
+        "stop_details": null,
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "cache_creation": null,
+          "cache_creation_input_tokens": null,
+          "cache_read_input_tokens": null,
+          "inference_geo": null,
+          "input_tokens": 59,
+          "output_tokens": 380,
+          "output_tokens_details": null,
+          "server_tool_use": null,
+          "service_tier": null
+        }
+      }
+    }
+  },
+  "attempts": [
+    {
+      "url": "http://127.0.0.1:8080/v1/messages",
+      "request_shape": "message",
+      "request_body": {
+        "message": "What does error code E07 mean on the Kestrel K2?"
+      },
+      "response": {
+        "status": 400,
+        "content_type": "application/json",
+        "elapsed_ms": 22.4,
+        "body": {
+          "type": "error",
+          "error": {
+            "type": "invalid_request_error",
+            "message": "Invalid Request Error",
+            "detail": {
+              "code": "INVALID_REQUEST_ERROR",
+              "explanation": [
+                {
+                  "type": "missing",
+                  "loc": "('body', 'messages')",
+                  "msg": "Field required",
+                  "input": {
+                    "message": "What does error code E07 mean on the Kestrel K2?"
+                  }
+                }
+              ]
+            }
+          },
+          "request_id": null,
+          "exception": {
+            "type": "InvalidRequest",
+            "message": "Request validation failed"
+          },
+          "detail": [
+            {
+              "type": "missing",
+              "loc": "('body', 'messages')",
+              "msg": "Field required",
+              "input": {
+                "message": "What does error code E07 mean on the Kestrel K2?"
+              }
+            }
+          ]
+        },
+        "error": "HTTP 400"
+      }
+    },
+    {
+      "url": "http://127.0.0.1:8080/v1/messages",
+      "request_shape": "query",
+      "request_body": {
+        "query": "What does error code E07 mean on the Kestrel K2?"
+      },
+      "response": {
+        "status": 400,
+        "content_type": "application/json",
+        "elapsed_ms": 2.8,
+        "body": {
+          "type": "error",
+          "error": {
+            "type": "invalid_request_error",
+            "message": "Invalid Request Error",
+            "detail": {
+              "code": "INVALID_REQUEST_ERROR",
+              "explanation": [
+                {
+                  "type": "missing",
+                  "loc": "('body', 'messages')",
+                  "msg": "Field required",
+                  "input": {
+                    "query": "What does error code E07 mean on the Kestrel K2?"
+                  }
+                }
+              ]
+            }
+          },
+          "request_id": null,
+          "exception": {
+            "type": "InvalidRequest",
+            "message": "Request validation failed"
+          },
+          "detail": [
+            {
+              "type": "missing",
+              "loc": "('body', 'messages')",
+              "msg": "Field required",
+              "input": {
+                "query": "What does error code E07 mean on the Kestrel K2?"
+              }
+            }
+          ]
+        },
+        "error": "HTTP 400"
+      }
+    },
+    {
+      "url": "http://127.0.0.1:8080/v1/messages",
+      "request_shape": "question",
+      "request_body": {
+        "question": "What does error code E07 mean on the Kestrel K2?"
+      },
+      "response": {
+        "status": 400,
+        "content_type": "application/json",
+        "elapsed_ms": 1.5,
+        "body": {
+          "type": "error",
+          "error": {
+            "type": "invalid_request_error",
+            "message": "Invalid Request Error",
+            "detail": {
+              "code": "INVALID_REQUEST_ERROR",
+              "explanation": [
+                {
+                  "type": "missing",
+                  "loc": "('body', 'messages')",
+                  "msg": "Field required",
+                  "input": {
+                    "question": "What does error code E07 mean on the Kestrel K2?"
+                  }
+                }
+              ]
+            }
+          },
+          "request_id": null,
+          "exception": {
+            "type": "InvalidRequest",
+            "message": "Request validation failed"
+          },
+          "detail": [
+            {
+              "type": "missing",
+              "loc": "('body', 'messages')",
+              "msg": "Field required",
+              "input": {
+                "question": "What does error code E07 mean on the Kestrel K2?"
+              }
+            }
+          ]
+        },
+        "error": "HTTP 400"
+      }
+    },
+    {
+      "url": "http://127.0.0.1:8080/v1/messages",
+      "request_shape": "text",
+      "request_body": {
+        "text": "What does error code E07 mean on the Kestrel K2?"
+      },
+      "response": {
+        "status": 400,
+        "content_type": "application/json",
+        "elapsed_ms": 1.4,
+        "body": {
+          "type": "error",
+          "error": {
+            "type": "invalid_request_error",
+            "message": "Invalid Request Error",
+            "detail": {
+              "code": "INVALID_REQUEST_ERROR",
+              "explanation": [
+                {
+                  "type": "missing",
+                  "loc": "('body', 'messages')",
+                  "msg": "Field required",
+                  "input": {
+                    "text": "What does error code E07 mean on the Kestrel K2?"
+                  }
+                }
+              ]
+            }
+          },
+          "request_id": null,
+          "exception": {
+            "type": "InvalidRequest",
+            "message": "Request validation failed"
+          },
+          "detail": [
+            {
+              "type": "missing",
+              "loc": "('body', 'messages')",
+              "msg": "Field required",
+              "input": {
+                "text": "What does error code E07 mean on the Kestrel K2?"
+              }
+            }
+          ]
+        },
+        "error": "HTTP 400"
+      }
+    },
+    {
+      "url": "http://127.0.0.1:8080/v1/messages",
+      "request_shape": "input",
+      "request_body": {
+        "input": "What does error code E07 mean on the Kestrel K2?"
+      },
+      "response": {
+        "status": 400,
+        "content_type": "application/json",
+        "elapsed_ms": 1.7,
+        "body": {
+          "type": "error",
+          "error": {
+            "type": "invalid_request_error",
+            "message": "Invalid Request Error",
+            "detail": {
+              "code": "INVALID_REQUEST_ERROR",
+              "explanation": [
+                {
+                  "type": "missing",
+                  "loc": "('body', 'messages')",
+                  "msg": "Field required",
+                  "input": {
+                    "input": "What does error code E07 mean on the Kestrel K2?"
+                  }
+                }
+              ]
+            }
+          },
+          "request_id": null,
+          "exception": {
+            "type": "InvalidRequest",
+            "message": "Request validation failed"
+          },
+          "detail": [
+            {
+              "type": "missing",
+              "loc": "('body', 'messages')",
+              "msg": "Field required",
+              "input": {
+                "input": "What does error code E07 mean on the Kestrel K2?"
+              }
+            }
+          ]
+        },
+        "error": "HTTP 400"
+      }
+    },
+    {
+      "url": "http://127.0.0.1:8080/v1/messages",
+      "request_shape": "prompt",
+      "request_body": {
+        "prompt": "What does error code E07 mean on the Kestrel K2?"
+      },
+      "response": {
+        "status": 400,
+        "content_type": "application/json",
+        "elapsed_ms": 1.1,
+        "body": {
+          "type": "error",
+          "error": {
+            "type": "invalid_request_error",
+            "message": "Invalid Request Error",
+            "detail": {
+              "code": "INVALID_REQUEST_ERROR",
+              "explanation": [
+                {
+                  "type": "missing",
+                  "loc": "('body', 'messages')",
+                  "msg": "Field required",
+                  "input": {
+                    "prompt": "What does error code E07 mean on the Kestrel K2?"
+                  }
+                }
+              ]
+            }
+          },
+          "request_id": null,
+          "exception": {
+            "type": "InvalidRequest",
+            "message": "Request validation failed"
+          },
+          "detail": [
+            {
+              "type": "missing",
+              "loc": "('body', 'messages')",
+              "msg": "Field required",
+              "input": {
+                "prompt": "What does error code E07 mean on the Kestrel K2?"
+              }
+            }
+          ]
+        },
+        "error": "HTTP 400"
+      }
+    },
+    {
+      "url": "http://127.0.0.1:8080/v1/messages",
+      "request_shape": "openai-style",
+      "request_body": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "What does error code E07 mean on the Kestrel K2?"
+          }
+        ]
+      },
+      "response": {
+        "status": 200,
+        "content_type": "application/json",
+        "elapsed_ms": 14240.1,
+        "body": {
+          "id": "msg_311d148774ce45e2ad58beb19c7b5f7f",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "start_timestamp": "2026-11-30T19:57:11.174190Z",
+              "stop_timestamp": "2026-11-30T19:57:19.399922Z",
+              "cache_control": null,
+              "text": "On the **Kestrel K2** (and most other Kestrel weather instruments), the error code **E07** indicates a **sensor failure**, specifically that the instrument has detected an issue with its internal temperature sensor.\n\nHere is what you need to know about this error:\n\n*   **The Cause**: The device cannot accurately measure the ambient air temperature because the internal sensor is malfunctioning, disconnected, or providing inconsistent readings. Without accurate temperature data, the Kestrel cannot calculate wind speed (which relies on the temperature difference between the heated and unheated sensors) or other derived metrics like dew point.\n*   **Common Triggers**: This often happens if the instrument has been exposed to extreme cold for too long without being turned off, causing the sensor to freeze or become unstable. It can also occur due to internal component degradation over time.\n*   **The Fix**:\n    1.  **Power Cycle**: Turn the Kestrel completely off and wait at least 30 seconds before turning it back on. This allows the electronics to reset.\n    2.  **Warm Up**: If the unit was exposed to freezing temperatures, let it sit in a warm environment (above 5°C / 41°F) for at least an hour before attempting to use it again.\n    3.  **Replace the Sensor**: If the error persists after powering off and on, or if you suspect the unit has been subjected to severe abuse, the internal temperature sensor likely needs replacement. Unfortunately, Kestrel does not typically sell individual sensors for consumer models; in this case, you will usually need to send the device to an authorized service center or replace the entire instrument.\n\n**Summary**: E07 means your **temperature sensor is broken**. You cannot get valid weather data until the sensor is repaired or replaced."
+            }
+          ],
+          "model": "private-gpt",
+          "container": null,
+          "stop_details": null,
+          "stop_reason": "end_turn",
+          "stop_sequence": null,
+          "usage": {
+            "cache_creation": null,
+            "cache_creation_input_tokens": null,
+            "cache_read_input_tokens": null,
+            "inference_geo": null,
+            "input_tokens": 59,
+            "output_tokens": 380,
+            "output_tokens_details": null,
+            "server_tool_use": null,
+            "service_tier": null
+          }
+        }
+      }
+    }
+  ],
+  "probe_metadata": {
+    "url": "http://127.0.0.1:8080/v1/messages",
+    "message": "What does error code E07 mean on the Kestrel K2?",
+    "python": "3.9.6",
+    "captured_at": "2026-11-30T13:57:19-0600"
+  }
+}

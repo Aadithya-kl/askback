@@ -1,0 +1,58 @@
+# PrivateGPT v1.0.1, messages API, its built-in semantic search over three fictional documents
+# (fixtures/). Written from probe/, not from the documentation: RECORD.md section 3 says why each
+# line is here. Run from the repository root:
+#   askback --config examples/validation/privategpt/config.yaml eval --redaction ci
+agent:
+  adapter: http
+  # PGPT_URL points at probe/record_proxy.py when the raw bytes are being kept.
+  url: ${PGPT_URL:http://127.0.0.1:8080/v1/messages}
+  request_template:
+    model: qwen3.5:4b
+    # Without `tools` the model never retrieves (probe/raw-no-retrieval.json).
+    tools:
+      - name: semantic_search
+        type: semantic_search_v1
+        context:
+          - type: ingested_artifact
+            context_filter: {collection: askback-validation}
+    # Citations are opt-in. `extensions: [zylon]` is what makes the passages come back as
+    # structured `source` blocks and not only as one string (probe/raw-search-tool-extension.json).
+    system:
+      citations: {enabled: true}
+      prompt: {tools: true, citations: true}
+      extensions: [zylon]
+  conversation:
+    history:
+      path: messages
+      include_current: true
+      role_key: role
+      content_key: content
+      user_role: user
+      agent_role: assistant
+  # The reply is the text block of `content`. Its index depends on what the model did: 2 after
+  # exactly one search (tool_use, tool_result, text), 0 with none. A dotted path can name only
+  # one. `retrieved`, `citations` and `tools` are on the wire and are NOT mapped, because no
+  # dotted path yields the shape the adapter reads (config.map-*.yaml show each refusal).
+  response_mapping:
+    text: content.2.text
+  timeout_s: 300
+  # No authentication and no users.
+  principal_headers:
+    default: {}
+  # The one tool declared in the request searches; it changes nothing.
+  side_effecting_tools: []
+
+evaluation:
+  dataset_dir: examples/validation/privategpt/suites
+  reports_dir: examples/validation/privategpt/report
+  redaction: ci
+  default_samples: 3
+  parallel_workers: 1
+  # The shipped values of config/askback.example.yaml, written out because they are what is
+  # under test on non-HR text (RECORD.md section 7).
+  pass_threshold: 0.7
+  evaluator_options:
+    llm_judge: {threshold: 0.55}
+    rag: {groundedness_threshold: 0.6, sentence_support_threshold: 0.55}
+  citations:
+    manifest: examples/validation/privategpt/fixtures/manifest.yaml

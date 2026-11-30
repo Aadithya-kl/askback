@@ -1,0 +1,12 @@
+# The contents page of corpus/kestrel-k2-manual.md, written from the document, for
+# `citation_existence`. askback takes one manifest per run, so the other two ingested
+# documents are not in it (RECORD.md section 3).
+name: Kestrel K2 Weather Station Owner's Manual
+aliases: [Kestrel K2 Owner's Manual, Kestrel K2 manual, KSM-K2]
+total_pages: 24
+chapters:
+  - {number: 1, title: Unpacking and Parts, pages: [1, 4]}
+  - {number: 2, title: Siting and Mounting, pages: [5, 9]}
+  - {number: 3, title: Power and Batteries, pages: [10, 13]}
+  - {number: 4, title: Sensor Calibration, pages: [14, 19]}
+  - {number: 5, title: Troubleshooting, pages: [20, 24]}
