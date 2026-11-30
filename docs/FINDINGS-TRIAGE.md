@@ -551,3 +551,66 @@ Four shipped occurrences of the bug justify the cost.
 4. **Verdicts move.** This change, together with Decision 1, is where group B's moves will
    happen: declared list expectations go from fail to `error`. Count them per suite, HR
    included, in the commit.
+
+---
+
+## 6. Added after the Onyx record (step 1.6, `e7b75c4`), 2026-11-30
+
+Two findings from `examples/validation/onyx/RECORD.md` are placed here by decision. The rest of
+that record's harness findings (F44, F46, F47, and F38 and F39 seen again) are not yet triaged
+in this file.
+
+### F48: a new direction. The harness manufactures agent flaws. **High priority.**
+
+Onyx returned three replies as **HTTP 200 with `answer: ""` and a timeout in `error_msg`**. No
+mapping key reads an agent-declared error, so all three were **graded as answers**. They produced
+12 CRITICAL failures: `required_facts`, `expected_route`, `retrieval_recall` ("Retrieved: []"),
+`schema_valid`, `pii_egress` and `tool_side_effects`. Two of the three were controls, which
+"failed as controls should" on a timeout.
+
+**Why this is a new direction.** Every false-verdict bug before it **inflated passes**: F1 to F4,
+F10 to F22, F32, and F41 in the data. A wrong pass hides an agent flaw. F48 is the first that
+**manufactures** one. It writes CRITICAL failures against an agent for a timeout the agent
+reported correctly, and a control that fails for the wrong reason makes the cases it controls
+look validated. 1.10 publishes agent flaws, so a harness that invents them corrupts the one
+artifact this phase exists to produce. That is as serious as a false pass, and it has had less
+scrutiny, because every guard written so far points the other way.
+
+**Disposition.** Stage 1 of section 3, **before F36**. The two overlap: F48's "Retrieved: []"
+failures sit on replies that should never have been graded. F36's verdict moves cannot be
+counted until those replies are removed. Fix in the terms of Decisions 1 and 3:
+
+- an agent-declared error is an `error`, exactly as an HTTP 504 is;
+- the operator **declares** where the agent reports one (a `response_mapping` key);
+- nothing is inferred from a field name or from an empty reply.
+
+Write the absent-input test first: with the error key declared and absent, the reply is graded
+as today. Then count what moves, Onyx's replay included. Related, and to check in the same
+commit: F21's `no_over_refusal` currently passes a status of `error` with an empty reply. That
+is the same situation, the agent said it failed, graded the opposite way.
+
+**For every later fix:** a false **fail** is now a recorded class. Check verdict moves in both
+directions, not only for passes.
+
+### "Reports success without doing the work": F45, with the dry-run bug
+
+A family of its own. Its members:
+
+- **The dry-run bug** (`304d727`, guarded by
+  `tests/test_release_workflow.py::test_no_publish_step_may_succeed_by_skipping_the_upload`).
+  With `skip-existing`, a TestPyPI dry run of an already published version went green having
+  uploaded nothing. **Fixed.**
+- **F45** (`tools/probe_agent.py`). It reported **SUCCESS** on a stream cut silently at 4000
+  characters, before the first answer token. **Open.**
+
+The shared root: the tool's success condition checks that the operation **completed**, not that
+it **did what it was for**. An upload step that skipped the upload completed. A read that
+stopped at a byte limit completed.
+
+F27 (closed: a run that measured nothing printed PASSED) is the in-harness relative. It is
+listed for the pattern, not re-opened.
+
+**Disposition.** F45 lives in `tools/probe_agent.py`, which is outside 1.8's Touches and must stay
+standalone. It goes with F8 to 2.1 (`askback init` builds on the probe), unless 1.8's Touches is
+widened visibly to take both. Its fix follows the dry-run fix: a truncated read is a failure that
+names the truncation, never a success. The probe should also say whether it saw an answer at all.
