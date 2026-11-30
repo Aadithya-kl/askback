@@ -24,7 +24,7 @@ from .core.logging import setup_logging
 from .evaluation.results import RunReport
 from .harness import Decision, RunPlan, evaluate, gate
 
-__version__ = "0.2.1"
+__version__ = "0.2.2"
 
 __all__ = [
     "AppConfig",

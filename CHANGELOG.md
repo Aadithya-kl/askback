@@ -7,6 +7,15 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-11-30
+
+**Security: an agent's replies could reach the console, and so a CI log, whatever the redaction
+mode, `metrics_only` included.** Redaction governed report files; the log carried up to 200
+characters of any reply askback could not read, and with the GitHub Action that log can be
+public. Upgrade if you run askback in CI against an agent whose answers may carry personal,
+medical, financial or internal data. Nothing in a report file was affected beyond what its mode
+already allowed. Found against a real agent (Open WebUI, plan step 1.4).
+
 ### Fixed
 
 - **An agent's reply could reach the console, and so a CI log, in every redaction mode.** When
