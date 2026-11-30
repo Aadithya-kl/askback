@@ -400,3 +400,101 @@ how those runs are measured.
 | A1, A6, A7, A8 | L | no 1.8 work; evidence for 4.1, 4.7 and 1.10 |
 | A2, A5, A9 | M | harness correct; a result for 1.10 |
 | A3, A4 | M | model behaviour; no work |
+
+---
+
+## 5. Decisions taken, 2026-11-30
+
+Taken by the repository owner after reading sections 1 to 4. They replace D1 to D3 in section 2.
+Where a decision differs from what this document recommended, the recommendation is kept above
+as the record of what was weighed. **1.8 does not re-open these.**
+
+### Decision 1: absent input. Invariant 1 stands as written; the code changes to match it
+
+- A **declared** expectation whose input never arrives is an **`error`**. Examples: an
+  `expected_route` with no route sent, `expected_docs` with no list, `min_citations` with no
+  citations, `must_refuse` with no status, `expected_status` with no status.
+- An **opportunistic** evaluator with no input is **`skipped`** (or unmeasured). That is a check
+  the harness runs whether or not the case asked, such as `tenant_isolation`,
+  `tool_side_effects` or `no_over_refusal`.
+- **Neither passes.** CLAUDE.md does not change.
+
+**Why.** Invariant 1 already says "No route field → `error`". Section 1B found that the code does
+three different things for one situation, and the invariant is the one statement of the rule
+that is written down. Making the code match it is a correction. Rewriting the invariant to match
+the code would let the code win the argument it lost.
+
+The line between declared and opportunistic is the one that matters to a reader:
+
+- If the case **asked** a question and the agent sent nothing to answer it with, the run did
+  not do what the suite said it would. That is an error in the run, not a finding about the
+  agent.
+- If the harness **volunteered** a check and had nothing to read, there is nothing to report
+  beyond the skip.
+
+This also covers the goal of the comment at `rule_based.py:95`. A status-blind agent still
+cannot go green, because an error is not a pass.
+
+**Superseded:** option (c) in D1 (unmeasured that blocks the pass). Groups B and M still describe
+the effect on S2 and S5, which follows from either rule. **Consequence for 1.8 to measure, not
+decide:** declared expectations that used to *fail* on absent input will now *error*. On Ollama
+that covers 14 or 15 `expected_status` results (S2). Every such move is counted in its commit.
+1.8 must also say how these errors show up in the run summary's `errors` count and in the exit
+code.
+
+### Decision 2: close the class. Do not patch checks one by one
+
+- `ChatResponse.reported` is extended to the list fields (`retrieved`, `citations`,
+  `tool_calls`). That finishes the mechanism 1.3b added. It is not the redesign of `ChatResponse`
+  that CLAUDE.md §2 forbids: no field, type or name of the vocabulary changes.
+- The boundary test is added as well: an evaluator may not read a list field without consulting
+  `reported` / `.has()`.
+- **The field fixes the four known instances. The test prevents the fifth.**
+
+**Why.** Invariant 8 records that naming this bug did not close it. Patching F36's three checks
+would be the fourth instance closed by hand, with nothing to stop the fifth. Without the field,
+the test has nothing to check against. Without the test, the next evaluator simply forgets the
+field. Neither works alone.
+
+**Fact for 1.8, found while recording this.** At the adapter boundary, the list fields are
+already in `reported`. `adapters/payload.py` `reported_fields` adds `retrieved`, `tool_calls`
+and `citations` when their path holds a list, empty included, for HTTP and Socket.IO. The
+in-process adapter adds its declared reports (`in_process.py:92`). The gap is on the reading
+side: `rag_eval.py:53-60` and `rule_based.py:177-178` use the list directly and never ask
+`reported`. So "extend `reported` to the list fields" has to mean that **a list field cannot be
+read without its report being consulted**, plus a check that every adapter sets the report. It
+cannot mean only adding names to a set that already holds them. How that is enforced, beyond
+the boundary test, is 1.8's to design, within the constraint above that the vocabulary does not
+change.
+
+### Decision 3: F42. No second markup pattern
+
+Reply markup is removed in one of two ways:
+
+- **the adapter separates citations during mapping**, so the text it hands the evaluators is
+  already free of them; or
+- **the operator declares the markup shape in config**.
+
+It is **declared, never inferred**. No pattern for `<citation …>` is added beside `[XXXX]` in
+`rag_eval._CITATION_MARKER` or in the heuristic judge.
+
+**Why.** PrivateGPT writes `<citation …>` tags. Onyx is predicted to write `[[1]]()`. A pattern
+per agent is the vocabulary-growth trap that invariant 9 names for the clarification detector,
+and it would put two agents' formats into the core (invariant 6). The 1.3c precedent for history
+shape applies: one agent's wire format is configuration, not knowledge. Which of the two routes
+is used is left to 1.8. Both satisfy the decision. The adapter route depends on group D (F37
+and F38) landing first.
+
+### Two process notes
+
+- **Recording proxy for 1.6 and 1.7.** Run Onyx and Dify through the recording proxy (as
+  PrivateGPT run 1 was, `probe/record_proxy.py`), so that 1.8's mapping fixes (F37, F38) and
+  Decision 3 can be replayed on three retrieval agents, not one. This changes nothing about how
+  those runs measure.
+- **1.8's Touches must be corrected before 1.8 starts.** It omits `docs/VALIDATION.md` and
+  `examples/validation/*/RECORD.md`. 1.8's Done-when is phrased against `VALIDATION.md`, and each
+  fix has to be marked in its record, as 1.3b and 1.3d did. Under PLAN rule 8, the correction is
+  made visibly in the list, not by widening it silently. This is a PLAN edit and is not made from
+  this branch.
+
+**1.8 does not start until 1.6 and 1.7 are done.**
