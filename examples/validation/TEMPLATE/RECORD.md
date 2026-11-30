@@ -15,7 +15,8 @@
 | Operator | who ran it |
 | Outcome in one line | what the run showed, written last |
 
-**Order of work:** 0, 1, 2, then 4 (write the suite), then 3 (config), then run, then 5, 6, 7, 8.
+**Order of work:** 0, 1, 2, then 4 (write the suite), then 3 (config), then **one case end to
+end** (section 3), then run, then 5, 6, 7, 8.
 Sections are numbered by what they record, not by when you do them. The suite is written before
 the first run so that it cannot be shaped by the agent's answers; the config is written after the
 probe so that it is shaped by the wire.
@@ -115,6 +116,17 @@ For each fact the harness could use, mark what the **raw response** contains, an
 | `evaluation.redaction` | | | |
 | anything else | | | |
 
+- **One case, end to end, before the suite.** Commit the suite first, then run one case from it
+  alone (`askback --config ... eval --case <id>`) and read the result before running the rest.
+  Pick a case that exercises the mapping you declared: a reply, and retrieved passages or
+  citations if the agent sends them. Look for: an `AgentCallError` or mapping error that reads
+  as the agent's fault; an empty or error reply that was graded instead of reported as an error;
+  every evaluator either reaching a verdict or skipping for a reason you can name. If any of
+  these appear, fix the **config** and repeat; record each fix in the next bullet. This is a
+  check of the config, not a run: do not change an expectation because of its reply, and it is
+  not the record's run. **Why:** on Onyx a default mapping errored 12 of 16 cases (F47) and
+  timeout replies were graded as answers (F48), and it took a 50-minute run to find out what
+  one case would have shown in minutes. Paste the command and its result here.
 - **Hand edits made after the first run, and what each fixed.** Every one of them. A config that
   worked first time says so in one line.
 - **Settings left at shipped defaults that you were tempted to change.** Name them; section 7
@@ -281,6 +293,8 @@ For each (evaluator, cause) group that occurred:
 ```bash
 # stand the agent up (section 1)
 # probe it
+# one case end to end (section 3)
+askback --config examples/validation/<slug>/config.yaml eval --case <id>
 # run the suite
 askback --config examples/validation/<slug>/config.yaml eval --redaction ci
 ```
