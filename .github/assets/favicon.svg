@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+<style>.i{fill:#14161A}.a{fill:#B4530A}.si{stroke:#14161A}.sa{stroke:#B4530A}@media (prefers-color-scheme:dark){.i{fill:#E8E6E1}.a{fill:#F0A33C}.si{stroke:#E8E6E1}.sa{stroke:#F0A33C}}</style>
+<rect x="0" y="11.5" width="9" height="9" class="i"/>
+<rect x="11.5" y="11.5" width="9" height="9" class="i"/>
+<rect x="24" y="12.5" width="7" height="7" fill="none" class="sa" stroke-width="2"/>
+</svg>

@@ -36,10 +36,10 @@ narrower and it should say so in one line:
 > `askback` tests a deployed agent you may not own, over the wire it actually speaks, across
 > several turns, as more than one user.**
 
-**Canonical one-liner** (the one home for this text; the README's first line, the repository
-description and the social preview image copy it exactly, and it stays under 120 characters):
+**Canonical one-liner** (the one home for this text; the README logo, the package and repository
+descriptions and the social preview image copy it exactly, and it stays under 120 characters):
 
-> Test a deployed conversational agent over its own transport, across several turns, as more than one user.
+> Tests deployed conversational agents over the wire: multi-turn, cross-user, with a CI exit code.
 
 Four things follow from that, and all four are either rare or absent elsewhere:
 

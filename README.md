@@ -1,6 +1,12 @@
-# askback
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Raj-Purohith-Arjun/askback/main/.github/assets/logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Raj-Purohith-Arjun/askback/main/.github/assets/logo-light.svg">
+    <img alt="askback — tests deployed conversational agents over the wire: multi-turn, cross-user, with a CI exit code." src="https://raw.githubusercontent.com/Raj-Purohith-Arjun/askback/main/.github/assets/logo-light.svg" width="640">
+  </picture>
+</p>
 
-Test a deployed conversational agent over its own transport, across several turns, as more than one user.
+# askback
 
 [![PyPI version](https://img.shields.io/pypi/v/askback)](https://pypi.org/project/askback/)
 [![Python versions](https://img.shields.io/pypi/pyversions/askback)](https://pypi.org/project/askback/)

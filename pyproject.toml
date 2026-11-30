@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "askback"
 # Single-sourced: `askback.__version__` is the one place a version is written.
 dynamic = ["version"]
-description = "Test a conversational agent over several turns: routing, grounding, clarifying questions, citations, isolation, and CI gates."
+description = "Tests deployed conversational agents over the wire: multi-turn, cross-user, with a CI exit code."
 readme = "README.md"
 license = {text = "Apache-2.0"}
 # What has actually been run: 3.11 (a clean clone, every gate) and 3.14 (development).
