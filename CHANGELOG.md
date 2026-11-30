@@ -13,8 +13,24 @@ config key, an endpoint or a report field, and when it does the entry says so.
 mode, `metrics_only` included.** Redaction governed report files; the log carried up to 200
 characters of any reply askback could not read, and with the GitHub Action that log can be
 public. Upgrade if you run askback in CI against an agent whose answers may carry personal,
-medical, financial or internal data. Nothing in a report file was affected beyond what its mode
-already allowed. Found against a real agent (Open WebUI, plan step 1.4).
+medical, financial or internal data. Found against a real agent (Open WebUI, plan step 1.4).
+
+Report files, in 0.2.1 and earlier. `ci` reports could carry up to 200 characters of an
+unreadable body from the agent, with PII scrubbed. If such an excerpt began with a retrieved
+passage, `ci`'s promise to withhold passages would not have held; that follows from the code and
+was not observed. A model judge's response of an unexpected shape went further: a `ci` report
+could hold the whole of it, PII scrubbed and not cut to length, in the result's `degraded` field
+(observed on 0.2.1). `metrics_only` reports carried none of either.
+
+Measured on the installed packages, against a local server whose unreadable body held an internal
+sentence and PII, in three failures (a 200 that was not JSON, a 422, an exhausted 503) under
+each of `metrics_only`, `ci` and `full`: 0.2.1 from PyPI printed the body to stderr in all nine
+runs, `metrics_only` included. The 0.2.2 wheel from TestPyPI, built from `965b65e`, put none of
+it in stderr, stdout or a report file in any of the nine.
+
+**Not probed against the installed 0.2.2 wheel:** the Socket.IO error event, the judge path and
+the persona's declined answer (F31). The wheel's files under `askback/` are identical to
+`965b65e`, where tests cover all three; that is the whole of the evidence for them.
 
 What this release closes, and what it does not. Every error and warning that quoted an agent's
 reply, the judge's reply about it, or the simulated user's answer to it now names its type and
