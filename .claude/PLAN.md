@@ -653,6 +653,65 @@ record that found it, as 1.3b and 1.3d did. The first draft of the list omitted 
 proposes the order, and records three decisions taken 2026-11-30 (absent input, `None` for
 unreported list fields, F42's markup). Do not re-open them here.
 
+**Frozen order, 2026-11-30.** Work the numbered items in sequence. Stages, groups and reasons are
+in `docs/FINDINGS-TRIAGE.md` (sections 3, 6 and 7). Every finding ID (F1–F48, S1–S6, A1–A13, P1)
+appears in exactly one place below, either a numbered item or one of the unstaged lists. A finding
+raised later is added visibly, with a date.
+
+*Stage 1: false and non-evidential verdicts*
+
+1. **F48** — an agent-declared error is graded as an answer. High priority. Check in this commit
+   how `no_over_refusal` treats status `error` with an empty reply (item 2's situation).
+2. **F21, F22** — a check, then a case, passes on status alone. One commit.
+3. **P1** — skips carry no reason.
+4. **F28** — a case cannot be tied to its control. May move later if it grows.
+
+*Stage 2: absence made honest (Decisions 1 and 2, revised)*
+
+5. **F36, F9** (its remainder) — declared expectations on absent input. One commit per check, or
+   one for the class with its boundary test. Count the moves per suite, HR included.
+
+*Stage 3: the mapping*
+
+6. **F47** — the default mapping claims `tool_calls`.
+7. **F37** — select blocks by type and join text. F29's error wording rides here.
+8. **F38** — per-item key mapping. Then replay the recorded wire.
+
+*Stage 4: only measurable after stage 3*
+
+9. **F42, F40** — markup scored as reply words (Decision 3), then re-measure 0.55. No threshold
+   change; that is 4.7.
+10. **F35** — a denial fails as an invented citation. Defer with the reason if the structured
+    route does not close it.
+11. **F33** — say when the title was not checked. Reading new forms is 4.2.
+12. **F23** — tenant isolation on ungraded replies.
+13. **F44** — adopt a server-issued session id, declared in config.
+
+*Unstaged, in 1.8: independent, any time, each with the test that proves it*
+
+- **F24**, **F39**.
+- **F43** — in the `askback-action` repository, outside this step's Touches.
+
+*Unstaged, deferred: 1.8 writes each reason in `docs/BACKLOG.md`*
+
+- **F25**, **F30** — 4.3, escalated; recorded as known misses, no vocabulary added.
+- **F29** — 2.0.
+- **F8**, **F45** — 2.1, unless Touches is widened visibly to take `tools/`.
+- **F46** — new capability, needs F44 first, one agent's evidence.
+
+*Unstaged, not `src/` work*
+
+- Suite edits, before any re-run that 1.9 or 1.10 quotes, each recorded: **S1**, **S2**, **S4**,
+  **S5**, **S6**. (The loader warning S1 suggests is optional.)
+- Agent behaviour, no 1.8 work: **A1**, **A2**, **A3**, **A4**, **A5**, **A6**, **A7**, **A8**,
+  **A9**, **A10**, **A11**, **A12**, **A13**.
+
+*Closed before this step; do not re-open*
+
+- **F1**, **F2**, **F3**, **F4**, **F5**, **F6**, **F7** (its detector goes with F25), **F10**,
+  **F11**, **F12**, **F13**, **F14**, **F15**, **F16**, **F17**, **F18**, **F19**, **F20**,
+  **F26**, **F27**, **F31**, **F32**, **F34**, **F41**, **S3**.
+
 **Do.** One commit per defect. For each: a fixture from the real reply that exposes it, the
 fix, and **the count of verdicts it moves across every suite in the repository** written in the
 commit message. If a change moves verdicts in the HR example, that is data: decide which verdict

@@ -557,8 +557,7 @@ Four shipped occurrences of the bug justify the cost.
 ## 6. Added after the Onyx record (step 1.6, `e7b75c4`), 2026-11-30
 
 Two findings from `examples/validation/onyx/RECORD.md` are placed here by decision. The rest of
-that record's harness findings (F44, F46, F47, and F38 and F39 seen again) are not yet triaged
-in this file.
+that record is placed in section 7.
 
 ### F48: a new direction. The harness manufactures agent flaws. **High priority.**
 
@@ -614,3 +613,65 @@ listed for the pattern, not re-opened.
 standalone. It goes with F8 to 2.1 (`askback init` builds on the probe), unless 1.8's Touches is
 widened visibly to take both. Its fix follows the dry-run fix: a truncated read is a failure that
 names the truncation, never a success. The probe should also say whether it saw an answer at all.
+
+---
+
+## 7. The rest of the Onyx record: F44, F46, F47, 2026-11-30
+
+Triaged from `examples/validation/onyx/RECORD.md` alone. Nothing was run or measured again, and
+unlike sections 1 to 4, no mechanism here was checked against the source.
+
+### F47: group D, the mapping family
+
+The default mapping reads `tool_calls` although the config never mentioned it. Onyx uses that
+name for another shape (`tool_name`, not `name`), so 12 of 16 cases errored as `AgentCallError`,
+which reads as the agent's fault. Their remaining samples and turns were never sent, and the
+errored cases counted as failures in the pass rate. The record shows nothing that puts it outside
+the mapping family.
+
+**Confident** it belongs with F37 and F38. **It is not the same fix.** F37 and F38 are shapes the
+mapping cannot address. F47 is the mapping claiming a field nobody asked it to read, with no way
+to switch that off. F38 is also waiting behind it: with the tools renamed or unmapped, Onyx's
+passages and citations still cannot be read.
+
+**Disposition.** Stage 3, **first**, so that Onyx can be replayed without the workaround
+(`tools: askback_not_mapped`, which has produced no verdict). The record names two acceptable
+behaviours: map only what is declared, or name the default that was read and say how to unset it.
+1.8 chooses and counts what moves. One known place to look: the defaults also delivered empty
+tool lists, on which `tool_side_effects` failed 4 times CRITICAL (record section 7). The record
+expects unmeasured with the tools unmapped, and says that was not run.
+
+### F44: group N, a server-issued session id
+
+Onyx creates the session id. `askback` can send only its own (HTTP 422) and cannot read one from
+a reply into the next request. Without a stand-in, every request opens a new session, and
+declaring `state: server` would grade turn 2 without turn 1: a false measurement. It is its own
+root (**confident**, from the record): the reply's field has a mapping key (`session`, left
+unmapped by our config), and what is missing is sending the value back.
+
+**Disposition.** Stage 4, last. No Onyx reply can be graded as a conversation until stage 3 is
+in. This placement is a judgement made here; the record only calls the finding open. Adopting the
+id is declared in config, never inferred (as 1.3c settled for conversation state). Write the
+absent-input test first: adoption declared and no id returned means later replies are unmeasured.
+
+### F46: group O, no cross-principal request
+
+A suite case sends a message and grades a reply. It cannot replay another principal's session id
+or call a second route, so Onyx's 403 and session list were checked by hand. The record calls it
+a capability gap.
+
+**Disposition.** Deferred to `BACKLOG.md`, to be written there in 1.8. Reasons: it is a new
+capability, not a wrong verdict; replaying a session id needs F44 first; and the evidence is one
+agent. It is not F28, which ties a case to its control among replies the suite can already get.
+
+### The rest of that record
+
+| ID | Disposition |
+|---|---|
+| F38, F39 seen again | unchanged: stage 3, and independent |
+| F8 seen again (fourth agent) | unchanged: 2.1 |
+| S6 | suite edit before any re-run 1.9 or 1.10 quotes. F28 would let the suite tie the cases to their controls; it does not by itself require an answer |
+| A10 to A13 | no 1.8 work. A10 and A13 are replies that are wrong or are not answers, evidence for 1.10; A11 is the agent's API; A12 is a deployment default, and `askback` reported it correctly |
+
+The frozen order, with every finding ID in one place, is in `.claude/PLAN.md` under 1.8. Where it
+differs from section 3 (F48, F47 and F44 are added), PLAN is current.
