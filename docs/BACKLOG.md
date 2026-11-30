@@ -86,3 +86,12 @@ against, and building them on the simulator's replies would fit them to the simu
   refresh; the `/signin` and `/verifyotp` request fields, and where a test identity's OTP
   comes from, are the target's. `examples/socketio-agent/auth.py` is the shape, not the
   contract.
+
+## GitHub Action
+
+- **The action's install step does not retry.** It failed once, about five minutes after the
+  0.2.2 upload (askback-action run 46497211955); earlier invocations in the same job had
+  installed and run askback. PyPI index propagation is suspected and **unconfirmed**: reading
+  the log needed authentication. It passed on a new run with no changes to the action (an
+  empty commit). If it recurs on a fresh release, the fix is a retry with backoff in the
+  action's install step, not a rerun.
