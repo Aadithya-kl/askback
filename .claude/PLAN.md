@@ -60,7 +60,7 @@ Markers: `[ ]` not done · `[~]` work landed, verification blocked externally (r
 done and observed.
 
 Phase 0 — a stranger can install it
-- [x] `0.1` Publish to PyPI through trusted publishing — **merged with 0.2 and done FIRST** (see 0.1). `179eb7d`, `a8772fd`; the released version is now **0.2.0** (`7be0905`). Observed 2026-11-29, **not in a container**: a fresh unpinned `pip install askback` from PyPI into a new Windows virtualenv installed 0.2.0 and passed the demo with the simulator absent; CI's clean-runner install job (the wheel built from the checkout) passed on every push to `main` that completed it; the published wheel and sdist are byte-identical to the release run's (run 46326034406)
+- [x] `0.1` Publish to PyPI through trusted publishing — **merged with 0.2 and done FIRST** (see 0.1). `179eb7d`, `a8772fd`; the released version is now **0.2.1** (`6fb5886`). Observed 2026-11-29 with 0.2.0, **not in a container**: a fresh unpinned `pip install askback` from PyPI into a new Windows virtualenv installed 0.2.0 and passed the demo with the simulator absent; CI's clean-runner install job (the wheel built from the checkout) passed on every push to `main` that completed it; the published wheel and sdist are byte-identical to the release run's (run 46326034406)
 - ~~`0.2` Tag v0.1.0 and cut the release~~ — **struck 2026-11-29** (rule 4): merged into 0.1, no commit of its own. Released as v0.1.0, since superseded by v0.2.0
 - [x] `0.2b` Make CI honest: checks on push, no masked failures, a nightly that says it did not run — **jumped the queue ahead of 0.4** (see 0.2b). `d3ccb72`, `2b7ce48`. Verified 2026-11-29: four green `checks` jobs on pull request #1 at `2b7ce48` (run 44992974182); scheduled runs with no judge configured show `nightly-skipped` and skip `nightly`
 - [x] `0.3` Widen the Python matrix to what actually works — `2f82e17`. Verified 2026-11-29: four green `checks` legs, 3.11 to 3.14, on `ed10608` (run 46331442084); no prose claims an untested version
@@ -164,7 +164,7 @@ What was observed instead is in the index line: a fresh virtualenv on the develo
 CI's install job on a clean runner (which installs the wheel built from the checkout, not from
 PyPI), and a byte comparison of PyPI's files with the release run's. This is a goalpost moved
 after the work, recorded as such. A Linux install *from PyPI* has not been observed. The
-versions named in this section and in 0.2 are the plan as written; the current release is 0.2.0.
+versions named in this section and in 0.2 are the plan as written; the current release is 0.2.1.
 
 **Watch.** Invariant 10. The release workflow must not be the only thing proving a plain
 install works — the existing `wheel` job stays on every pull request.
