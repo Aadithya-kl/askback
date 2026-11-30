@@ -108,6 +108,11 @@ jobs:
         run: |
           coverage run --source=askback -m pytest --strict-env
           coverage report --show-missing --skip-covered
+          # `coverage report` says nothing about the floor when it passes, so the line is printed
+          # here. Reached only if the report above passed: this shell stops at the first failure.
+          floor=$(python -c 'import tomllib; print(float(tomllib.load(open("pyproject.toml", "rb"))["tool"]["coverage"]["report"]["fail_under"]))')
+          total=$(coverage report --format=total --precision=2)
+          echo "Required test coverage of ${floor}% reached. Total coverage: ${total}%"
 
   wheel:
     name: a plain install works

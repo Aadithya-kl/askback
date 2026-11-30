@@ -124,6 +124,11 @@ def test_coverage_is_a_ci_only_line_coverage_floor_on_the_3_14_leg_and_not_in_ad
     # package, which read as 67% on the same tests that measure 92%.
     assert "coverage run --source=askback -m pytest --strict-env" in run
     assert "coverage report" in run, "the report is what enforces fail_under"
+    # The floor line in the log: after the report that gates, and read from the config.
+    gated = run.index("coverage report --show-missing")
+    assert run.index('echo "Required test coverage of ${floor}% reached.') > gated
+    assert '["tool"]["coverage"]["report"]["fail_under"]' in run
+    assert "||" not in run and "set +e" not in run, "a failed report must stop the script"
     plain = [s for s in steps if s.get("run", "").startswith("pytest")]
     assert plain and all(s["if"] == "matrix.python != '3.14'" for s in plain), "no leg runs tests twice"
 
