@@ -85,11 +85,14 @@ If the `askback gates` test was deselected (`-k "not gates"`), the session fails
 the `askback` summary says why. The case tests keep their verdicts: the case did pass on
 what was measured.
 
+It is the same gate as `askback eval --fail-on-unmeasured` and
+`gate(fail_on_unmeasured=True)` (both after 0.2.0).
+
 It is **off by default**, because unmeasured is often expected: an agent that does not
 return retrieved passages leaves every grounding check unmeasured, and that is a fact about
 the agent's API, not a failure. Turn it on when your agent does send those fields, so that
-one going missing is a failure and not a warning. This is stricter than `askback eval`,
-which reports unmeasured checks and does not fail on them.
+one going missing is a failure and not a warning. `askback eval` without the flag reports
+unmeasured checks and does not fail on them.
 
 Failure messages are built from the report redacted to the config's `redaction` mode
 (default `ci`). A CI log is as easy to download as a report file.

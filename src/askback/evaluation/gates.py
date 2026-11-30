@@ -32,6 +32,7 @@ SUITE_FLOOR = "suite_floor"
 JUDGE_DEGRADED = "judge_degraded"
 JUDGE_BUDGET = "judge_budget"
 BASELINE = "baseline"
+UNMEASURED = "unmeasured"
 
 
 @dataclass(frozen=True, slots=True)
@@ -305,6 +306,50 @@ def judge_degraded_gate(report: RunReport, settings: Mapping[str, Any]) -> GateV
             )
             for case, result in degraded
         ),
+    )
+
+
+def unmeasured_gate(report: RunReport) -> GateVerdict:
+    """Fail when anything went unmeasured. Asked for by the caller, never run by default.
+
+    Off unless asked, because an agent whose API sends no passages leaves every grounding
+    check unmeasured, which is a fact about the API. Counts a case that could not be
+    measured, a check whose input never arrived, and an unmeasured sample of a case that
+    passed anyway (a failed case already says so).
+    """
+    offenders: list[Offender] = []
+    for case in report.cases:
+        found: list[tuple[str, str]] = []
+        if case.unmeasured is not None:
+            found.append(("the case", case.unmeasured))
+        found += [
+            (f"{r.evaluator}.{name}", why)
+            for r in case.results
+            for name, why in r.unmeasured.items()
+        ]
+        if case.passed:
+            found += [
+                (f"sample {s.index}", s.unmeasured)
+                for s in case.samples
+                if s.unmeasured is not None
+            ]
+        # Once per case: every sample of a case misses the same input.
+        offenders += [
+            Offender(case.case_id, case.suite, check, why) for check, why in dict.fromkeys(found)
+        ]
+    if not offenders:
+        return GateVerdict(
+            gate=UNMEASURED, passed=True, exit_code=EXIT_OK, reason="nothing went unmeasured."
+        )
+    return GateVerdict(
+        gate=UNMEASURED,
+        passed=False,
+        exit_code=EXIT_FAILED,
+        reason=(
+            f"{len(offenders)} unmeasured, neither passed nor failed, and failing on "
+            "unmeasured was asked for."
+        ),
+        offenders=tuple(offenders),
     )
 
 

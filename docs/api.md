@@ -51,7 +51,8 @@ carry personal data. Do not log it or serialise it yourself.
 ## `gate`
 
 ```python
-gate(report, config, *, compare_baseline=False, baseline=None, redaction=None) -> Decision
+gate(report, config, *, compare_baseline=False, baseline=None, redaction=None,
+     fail_on_unmeasured=False) -> Decision
 ```
 
 Pass the same config you ran with. `gate` reads `report.selection`, so you never repeat the
@@ -76,6 +77,12 @@ earlier version) is refused.
 A comparison you ask for either happens or the run does not pass: with a baseline that is
 absent or unreadable, `exit_code` is `3`, the run could not be judged, and
 `regression_skipped` says why.
+
+`fail_on_unmeasured=True` (after 0.2.0; `askback eval --fail-on-unmeasured`) adds an
+`unmeasured` gate: a run that would pass exits `1` if any check or case went unmeasured, or any
+sample of a passing case did. A run already failing keeps its exit code, and an incomplete run
+is not given the gate. It is off by default, because what an agent's API never sends is often
+expected.
 
 One thing a passing `Decision` does **not** mean:
 

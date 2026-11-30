@@ -228,6 +228,71 @@ class TestBaseline:
             gate(report, config, baseline=tmp_path / "baseline.json")
 
 
+class TestFailOnUnmeasured:
+    CLEAN = {**REPLIES, "e": "fine"}
+
+    def test_it_turns_a_pass_into_exit_1_and_is_off_by_default(self, tmp_path: Path) -> None:
+        config = _config(tmp_path)
+        report = evaluate(config, adapter=_agent(self.CLEAN))
+        assert report.unmeasured_checks and gate(report, config).passed
+
+        decision = gate(report, config, fail_on_unmeasured=True)
+
+        assert decision.exit_code == 1
+        failed = [v for v in decision.verdicts if not v.passed]
+        assert [v.gate for v in failed] == ["unmeasured"]
+        assert len(failed[0].offenders) == report.unmeasured_checks
+
+    def test_an_unmeasured_case_counts(self, tmp_path: Path) -> None:
+        config = _config(tmp_path, suite_pass_rate=0.5)
+        report = evaluate(config, adapter=_agent(self.CLEAN))
+        for case in report.cases:
+            for result in case.results:
+                result.unmeasured.clear()
+        report.cases[0].passed = False
+        report.cases[0].unmeasured = "the agent asked something the suite cannot answer"
+        assert gate(report, config).passed
+
+        assert gate(report, config, fail_on_unmeasured=True).exit_code == 1
+
+    def test_a_run_with_nothing_unmeasured_still_passes(self, tmp_path: Path) -> None:
+        config = _config(tmp_path)
+        report = evaluate(config, adapter=_agent(self.CLEAN))
+        for case in report.cases:
+            for result in case.results:
+                result.unmeasured.clear()
+
+        assert gate(report, config, fail_on_unmeasured=True).passed
+
+    def test_a_run_that_could_not_be_judged_keeps_exit_3(self, tmp_path: Path) -> None:
+        config = _config(tmp_path, suite_must_pass={"other": 1.0})
+        report = evaluate(config, adapter=_agent(self.CLEAN))
+
+        assert gate(report, config, fail_on_unmeasured=True).exit_code == 3
+
+    def test_a_regression_keeps_exit_2(self, tmp_path: Path) -> None:
+        from askback.evaluation.regression import save_baseline
+
+        config = _config(tmp_path, suite_pass_rate=0.0)
+        save_baseline(evaluate(config, adapter=_agent(self.CLEAN)), tmp_path / "baseline.json")
+        worse = evaluate(config, adapter=_agent({**self.CLEAN, "a": "no"}))
+
+        decision = gate(worse, config, compare_baseline=True, fail_on_unmeasured=True)
+
+        assert decision.exit_code == 2
+
+    def test_the_command_takes_the_flag(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        # The demo passes with checks unmeasured.
+        argv = ["eval", "--quiet", "--reports-dir", str(tmp_path), "--format", "json"]
+        assert main(argv) == 0
+        capsys.readouterr()
+
+        assert main([*argv, "--fail-on-unmeasured"]) == 1
+        assert "unmeasured, neither passed nor failed" in capsys.readouterr().out
+
+
 class TestRunsDoNotShareDeclarations:
     @pytest.fixture(autouse=True)
     def no_other_declarations(self, monkeypatch: pytest.MonkeyPatch) -> None:

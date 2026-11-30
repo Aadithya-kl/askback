@@ -7,6 +7,18 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+### Added
+
+- **`askback eval --fail-on-unmeasured`**, and `gate(fail_on_unmeasured=True)`. A passing run
+  in which any check, case or sample of a passing case went unmeasured exits 1, through an
+  `unmeasured` gate that names each one; a run already failing keeps its exit code. Off by
+  default. The pytest plugin's `--askback-fail-on-unmeasured` now calls the same gate, so its
+  `askback gates` test reports exit 1 for it.
+
+### Changed
+
+- `askback.pytest_plugin.unmeasured` is removed; the logic is the gate's.
+
 ## [0.2.0] - 2026-11-29
 
 **A 0.1.0 run could report a green verdict on checks that never ran. Upgrade before relying

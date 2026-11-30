@@ -214,6 +214,7 @@ def cmd_eval(args: argparse.Namespace) -> int:
             compare_baseline=args.compare_baseline,
             baseline=args.baseline if args.compare_baseline else None,
             redaction=redaction,
+            fail_on_unmeasured=args.fail_on_unmeasured,
         )
     finally:
         written = write_reports(
@@ -549,6 +550,11 @@ def build_parser() -> argparse.ArgumentParser:
     ev.add_argument("--quiet", action="store_true", help="Do not print per-case lines")
     ev.add_argument("--compare-baseline", action="store_true", help="Also run the regression gate")
     ev.add_argument("--baseline", help="Baseline report path")
+    ev.add_argument(
+        "--fail-on-unmeasured",
+        action="store_true",
+        help="Also fail (exit 1) a passing run in which any check, case or sample was unmeasured",
+    )
     ev.set_defaults(func=cmd_eval)
 
     cal = sub.add_parser("calibrate", help="Measure the judge's agreement with human labels")

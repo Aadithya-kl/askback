@@ -59,6 +59,7 @@ from .evaluation.gates import (
     Offender,
     RunVerdict,
     evaluate_gates,
+    unmeasured_gate,
 )
 from .evaluation.regression import RegressionComparator, RegressionReport, load_baseline
 from .evaluation.results import CaseResult, RunReport
@@ -241,6 +242,7 @@ def gate(
     compare_baseline: bool = False,
     baseline: str | Path | None = None,
     redaction: str | None = None,
+    fail_on_unmeasured: bool = False,
 ) -> Decision:
     """Decide whether `report` passed, by the gates `config` sets.
 
@@ -248,7 +250,9 @@ def gate(
     what is being decided against. `compare_baseline` also fails a regression. A comparison
     that was asked for and cannot be made is exit 3, the run could not be judged, with the
     reason in `regression_skipped`: passing would vouch for a check that never ran. `redaction` is the mode the
-    gate details are built in (default: the config's, else `ci`).
+    gate details are built in (default: the config's, else `ci`). `fail_on_unmeasured` adds a
+    gate that turns a pass into exit 1 when anything went unmeasured; a run already failing
+    keeps its code.
     """
     if report.selection is None:
         raise AskbackError(
@@ -264,9 +268,12 @@ def gate(
     # Gated on the redacted view, not the run: the verdict names each offending check
     # with its detail, and a log is as downloadable as a report file. Redaction keeps
     # every verdict and severity, so the gates decide the same.
-    verdict = evaluate_gates(
-        redacted(report, mode), settings, selection_filtered=bool(report.selection)
-    )
+    view = redacted(report, mode)
+    verdict = evaluate_gates(view, settings, selection_filtered=bool(report.selection))
+    # An incomplete run has its one verdict already. The worst code wins, so this gate's 1
+    # replaces only a 0.
+    if fail_on_unmeasured and report.incomplete is None:
+        verdict = RunVerdict(gates=(*verdict.gates, unmeasured_gate(view)))
     exit_code = verdict.exit_code
 
     comparison: RegressionReport | None = None

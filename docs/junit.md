@@ -23,7 +23,8 @@ exception, or an agent's reply, is written as it came, and can hold a path. Adde
 
 The first suite, `askback gates`, holds one testcase per gate: `pass_rate`,
 `critical_severity`, `suite_floor: <suite>`, `judge_degraded` when a model judge took part,
-and `baseline` when `--compare-baseline` was given.
+`baseline` when `--compare-baseline` was given, and `unmeasured` when `--fail-on-unmeasured`
+was.
 
 | Gate | JUnit |
 |---|---|

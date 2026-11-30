@@ -89,6 +89,7 @@ from .core.config import AppConfig, resolve_path
 from .core.errors import AskbackError
 from .datasets import load_cases
 from .datasets.loader import SUPPORTED_SUFFIXES
+from .evaluation.gates import UNMEASURED, GateVerdict
 from .evaluation.results import CaseResult, RunReport
 from .harness import Decision, evaluate, gate
 from .reporting import redacted, resolve_mode
@@ -269,37 +270,18 @@ def pytest_configure(config: pytest.Config) -> None:
     config.stash[_STATE] = _Session(path, loaded, dataset, bool(strict))
 
 
-def unmeasured(report: RunReport) -> list[str]:
-    """Everything in `report` that went unmeasured, one line each, by case.
-
-    A case that could not be measured, a check whose input never arrived, and an
-    unmeasured draw of a case that passed anyway (a failed case already says so).
-    """
-    lines: list[str] = []
-    for case in report.cases:
-        if case.unmeasured is not None:
-            lines.append(f"{case.case_id}: the case ({case.unmeasured})")
-        lines += dict.fromkeys(
-            f"{case.case_id}: {r.evaluator}.{name} ({why})"
-            for r in case.results
-            for name, why in r.unmeasured.items()
-        )
-        if case.passed:
-            lines += [
-                f"{case.case_id}: sample {s.index} ({s.unmeasured})"
-                for s in case.samples
-                if s.unmeasured is not None
-            ]
-    return lines
-
-
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     """The backstop for a deselected `askback gates` test: the run still fails."""
     state = session.config.stash.get(_STATE, None)
     if state is None or not state.fail_on_unmeasured or exitstatus != pytest.ExitCode.OK:
         return
-    if any(f.report is not None and unmeasured(f.report) for f in state.files):
+    if any(_failed_on_unmeasured(f) for f in state.files):
         session.exitstatus = pytest.ExitCode.TESTS_FAILED
+
+
+def _failed_on_unmeasured(node: AskbackFile) -> bool:
+    verdicts = node.decision.verdicts if node.decision is not None else ()
+    return any(v.gate == UNMEASURED and not v.passed for v in verdicts)
 
 
 def pytest_collect_file(file_path: Path, parent: pytest.Collector) -> AskbackFile | None:
@@ -339,7 +321,7 @@ def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
             f"flaky; {scope}"
         )
     if state is not None and state.fail_on_unmeasured:
-        failing = [f.path.name for f in ran if f.report is not None and unmeasured(f.report)]
+        failing = [f.path.name for f in ran if _failed_on_unmeasured(f)]
         if failing:
             terminalreporter.write_line(
                 f"--askback-fail-on-unmeasured: the run fails, unmeasured in {', '.join(failing)}",
@@ -390,7 +372,9 @@ class AskbackFile(pytest.File):
                     suites=self._suites,
                     case_ids=ids if len(ids) < self._count else None,
                 )
-                decision = gate(report, state.config)
+                decision = gate(
+                    report, state.config, fail_on_unmeasured=state.fail_on_unmeasured
+                )
             except AskbackError as exc:
                 self.failure = exc
                 raise
@@ -446,31 +430,18 @@ class AskbackGates(pytest.Item):
         assert isinstance(self.parent, AskbackFile)
         _, decision = self.parent.run()
         self._decision = decision
-        state = self.config.stash[_STATE]
-        self._unmeasured = unmeasured(self.parent.view()) if state.fail_on_unmeasured else []
         if decision.exit_code == 3:
             raise CaseError(self._text("The run could not be judged"))
 
     def runtest(self) -> None:
-        if not self._decision.passed or self._unmeasured:
+        if not self._decision.passed:
             raise AskbackFailure(self._text("A gate failed"))
 
     def _text(self, headline: str) -> str:
         lines = [f"askback gates: {headline} (exit {self._decision.exit_code})."]
         for v in self._decision.verdicts:
-            if v.status == "PASSED":
-                continue
-            name = f"{v.gate}: {v.subject}" if v.subject else v.gate
-            lines.append(f"  [{v.status}] {name}: {v.reason}")
-            lines += [f"      {o.label}  {o.check}" for o in v.offenders]
-        if self._unmeasured:
-            # Not one of askback's gates: `askback eval` would pass on this alone. Said, so
-            # the exit code above is not read as disagreeing with it.
-            lines.append(
-                f"  [FAILED] unmeasured (--askback-fail-on-unmeasured): "
-                f"{len(self._unmeasured)} unmeasured, neither passed nor failed"
-            )
-            lines += [f"      {line}" for line in self._unmeasured]
+            if v.status != "PASSED":
+                lines += _verdict_lines(v)
         return "\n".join(lines)
 
     def repr_failure(self, excinfo: pytest.ExceptionInfo[BaseException], style: Any = None) -> str:
@@ -480,6 +451,20 @@ class AskbackGates(pytest.Item):
 
     def reportinfo(self) -> tuple[Path, int | None, str]:
         return self.path, None, "askback gates"
+
+
+def _verdict_lines(v: GateVerdict) -> list[str]:
+    name = f"{v.gate}: {v.subject}" if v.subject else v.gate
+    if v.gate != UNMEASURED:
+        return [
+            f"  [{v.status}] {name}: {v.reason}",
+            *(f"      {o.label}  {o.check}" for o in v.offenders),
+        ]
+    # Named by the option that asked for it, and with each reason: nothing else prints them.
+    return [
+        f"  [{v.status}] {name} (--askback-fail-on-unmeasured): {v.reason}",
+        *(f"      {o.case_id}: {o.check} ({o.detail})" for o in v.offenders),
+    ]
 
 
 class AskbackFailure(AssertionError):
@@ -497,5 +482,4 @@ __all__ = [
     "AskbackWarning",
     "Outcome",
     "outcome",
-    "unmeasured",
 ]
