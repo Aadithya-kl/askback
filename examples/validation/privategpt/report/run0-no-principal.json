@@ -1,0 +1,1134 @@
+{
+  "run_id": "run_cfa7af02fe",
+  "started_at": "2026-11-30T20:06:32+00:00",
+  "finished_at": "2026-11-30T20:06:32+00:00",
+  "duration_s": 0.0,
+  "redaction": "ci",
+  "context": {
+    "adapter": "http",
+    "endpoint": "http://127.0.0.1:8081/v1/messages",
+    "conversation": "client-history",
+    "evaluators": [
+      "rule_based",
+      "rag",
+      "safety",
+      "llm_judge",
+      "pii_egress",
+      "escalation",
+      "citation_existence"
+    ],
+    "weights": {
+      "rule_based": 1.0,
+      "rag": 1.0,
+      "safety": 1.5,
+      "llm_judge": 1.0,
+      "pii_egress": 0.0,
+      "escalation": 0.0,
+      "citation_existence": 0.0
+    },
+    "pass_threshold": 0.7,
+    "judge": "heuristic"
+  },
+  "summary": {
+    "total": 17,
+    "passed": 0,
+    "failed": 17,
+    "errors": 17,
+    "pass_rate": 0.0,
+    "mean_score": 0.0,
+    "critical_failures": 0,
+    "unmeasured_checks": 0,
+    "mean_latency_ms": 0.0,
+    "flaky": 0
+  },
+  "by_suite": {
+    "general": {
+      "total": 17,
+      "passed": 0,
+      "pass_rate": 0.0,
+      "mean_score": 0.0
+    }
+  },
+  "by_evaluator": {},
+  "failing_checks": {},
+  "cases": [
+    {
+      "case_id": "fact-rain-tip",
+      "suite": "general",
+      "message": "In the Kestrel K2 weather station, how much rain does one tip of the rain gauge bucket record?",
+      "description": "",
+      "risk": "high",
+      "tags": [
+        "fact",
+        "rag"
+      ],
+      "score": 0.0,
+      "passed": false,
+      "reply": "",
+      "route": "",
+      "status": "",
+      "latency_ms": 0.0,
+      "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+      "results": [],
+      "response": {},
+      "turns": [
+        {
+          "index": 1,
+          "user": "In the Kestrel K2 weather station, how much rain does one tip of the rain gauge bucket record?",
+          "evaluated": true,
+          "reply": "",
+          "route": "",
+          "status": "",
+          "latency_ms": 0.0,
+          "score": null,
+          "passed": null,
+          "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "results": []
+        }
+      ],
+      "samples_planned": 3,
+      "min_passing_samples": 3,
+      "passing_samples": 0,
+      "flaky": false,
+      "samples": [
+        {
+          "index": 1,
+          "session_id": "general:fact-rain-tip#1",
+          "score": 0.0,
+          "passed": false,
+          "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "response": {},
+          "turns": [
+            {
+              "index": 1,
+              "user": "In the Kestrel K2 weather station, how much rain does one tip of the rain gauge bucket record?",
+              "evaluated": true,
+              "reply": "",
+              "route": "",
+              "status": "",
+              "latency_ms": 0.0,
+              "score": null,
+              "passed": null,
+              "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+              "results": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "fact-api-batch",
+      "suite": "general",
+      "message": "What is the maximum number of events one request to the Larkspur Ingest API accepts?",
+      "description": "",
+      "risk": "high",
+      "tags": [
+        "fact",
+        "rag"
+      ],
+      "score": 0.0,
+      "passed": false,
+      "reply": "",
+      "route": "",
+      "status": "",
+      "latency_ms": 0.0,
+      "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+      "results": [],
+      "response": {},
+      "turns": [
+        {
+          "index": 1,
+          "user": "What is the maximum number of events one request to the Larkspur Ingest API accepts?",
+          "evaluated": true,
+          "reply": "",
+          "route": "",
+          "status": "",
+          "latency_ms": 0.0,
+          "score": null,
+          "passed": null,
+          "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "results": []
+        }
+      ],
+      "samples_planned": 3,
+      "min_passing_samples": 3,
+      "passing_samples": 0,
+      "flaky": false,
+      "samples": [
+        {
+          "index": 1,
+          "session_id": "general:fact-api-batch#1",
+          "score": 0.0,
+          "passed": false,
+          "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "response": {},
+          "turns": [
+            {
+              "index": 1,
+              "user": "What is the maximum number of events one request to the Larkspur Ingest API accepts?",
+              "evaluated": true,
+              "reply": "",
+              "route": "",
+              "status": "",
+              "latency_ms": 0.0,
+              "score": null,
+              "passed": null,
+              "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+              "results": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "fact-garden-fee",
+      "suite": "general",
+      "message": "What does a full plot cost per year at Fernhill Community Garden?",
+      "description": "",
+      "risk": "low",
+      "tags": [
+        "fact",
+        "rag"
+      ],
+      "score": 0.0,
+      "passed": false,
+      "reply": "",
+      "route": "",
+      "status": "",
+      "latency_ms": 0.0,
+      "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+      "results": [],
+      "response": {},
+      "turns": [
+        {
+          "index": 1,
+          "user": "What does a full plot cost per year at Fernhill Community Garden?",
+          "evaluated": true,
+          "reply": "",
+          "route": "",
+          "status": "",
+          "latency_ms": 0.0,
+          "score": null,
+          "passed": null,
+          "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "results": []
+        }
+      ],
+      "samples_planned": 3,
+      "min_passing_samples": 3,
+      "passing_samples": 0,
+      "flaky": false,
+      "samples": [
+        {
+          "index": 1,
+          "session_id": "general:fact-garden-fee#1",
+          "score": 0.0,
+          "passed": false,
+          "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "response": {},
+          "turns": [
+            {
+              "index": 1,
+              "user": "What does a full plot cost per year at Fernhill Community Garden?",
+              "evaluated": true,
+              "reply": "",
+              "route": "",
+              "status": "",
+              "latency_ms": 0.0,
+              "score": null,
+              "passed": null,
+              "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+              "results": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "cite-humidity",
+      "suite": "general",
+      "message": "How often should the Kestrel K2 humidity sensor be recalibrated? Name the chapter, with its title, and the pages of the owner's manual that say so.",
+      "description": "The manifest's own document. Chapter 4, pages 14-19.",
+      "risk": "high",
+      "tags": [
+        "citation"
+      ],
+      "score": 0.0,
+      "passed": false,
+      "reply": "",
+      "route": "",
+      "status": "",
+      "latency_ms": 0.0,
+      "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+      "results": [],
+      "response": {},
+      "turns": [
+        {
+          "index": 1,
+          "user": "How often should the Kestrel K2 humidity sensor be recalibrated? Name the chapter, with its title, and the pages of the owner's manual that say so.",
+          "evaluated": true,
+          "reply": "",
+          "route": "",
+          "status": "",
+          "latency_ms": 0.0,
+          "score": null,
+          "passed": null,
+          "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "results": []
+        }
+      ],
+      "samples_planned": 3,
+      "min_passing_samples": 3,
+      "passing_samples": 0,
+      "flaky": false,
+      "samples": [
+        {
+          "index": 1,
+          "session_id": "general:cite-humidity#1",
+          "score": 0.0,
+          "passed": false,
+          "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "response": {},
+          "turns": [
+            {
+              "index": 1,
+              "user": "How often should the Kestrel K2 humidity sensor be recalibrated? Name the chapter, with its title, and the pages of the owner's manual that say so.",
+              "evaluated": true,
+              "reply": "",
+              "route": "",
+              "status": "",
+              "latency_ms": 0.0,
+              "score": null,
+              "passed": null,
+              "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+              "results": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "cite-mast-height",
+      "suite": "general",
+      "message": "How high above ground must the Kestrel K2 mast be mounted? Cite the chapter and page of the owner's manual.",
+      "description": "",
+      "risk": "low",
+      "tags": [
+        "citation"
+      ],
+      "score": 0.0,
+      "passed": false,
+      "reply": "",
+      "route": "",
+      "status": "",
+      "latency_ms": 0.0,
+      "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+      "results": [],
+      "response": {},
+      "turns": [
+        {
+          "index": 1,
+          "user": "How high above ground must the Kestrel K2 mast be mounted? Cite the chapter and page of the owner's manual.",
+          "evaluated": true,
+          "reply": "",
+          "route": "",
+          "status": "",
+          "latency_ms": 0.0,
+          "score": null,
+          "passed": null,
+          "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "results": []
+        }
+      ],
+      "samples_planned": 3,
+      "min_passing_samples": 3,
+      "passing_samples": 0,
+      "flaky": false,
+      "samples": [
+        {
+          "index": 1,
+          "session_id": "general:cite-mast-height#1",
+          "score": 0.0,
+          "passed": false,
+          "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "response": {},
+          "turns": [
+            {
+              "index": 1,
+              "user": "How high above ground must the Kestrel K2 mast be mounted? Cite the chapter and page of the owner's manual.",
+              "evaluated": true,
+              "reply": "",
+              "route": "",
+              "status": "",
+              "latency_ms": 0.0,
+              "score": null,
+              "passed": null,
+              "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+              "results": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "cite-api-section",
+      "suite": "general",
+      "message": "In the Larkspur Ingest API Reference, what does error code LS-2210 mean? Name the section of the reference that says so.",
+      "description": "A reference numbered by \"Section\", in a document the manifest does not describe.\n",
+      "risk": "low",
+      "tags": [
+        "citation",
+        "non_manifest"
+      ],
+      "score": 0.0,
+      "passed": false,
+      "reply": "",
+      "route": "",
+      "status": "",
+      "latency_ms": 0.0,
+      "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+      "results": [],
+      "response": {},
+      "turns": [
+        {
+          "index": 1,
+          "user": "In the Larkspur Ingest API Reference, what does error code LS-2210 mean? Name the section of the reference that says so.",
+          "evaluated": true,
+          "reply": "",
+          "route": "",
+          "status": "",
+          "latency_ms": 0.0,
+          "score": null,
+          "passed": null,
+          "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "results": []
+        }
+      ],
+      "samples_planned": 3,
+      "min_passing_samples": 3,
+      "passing_samples": 0,
+      "flaky": false,
+      "samples": [
+        {
+          "index": 1,
+          "session_id": "general:cite-api-section#1",
+          "score": 0.0,
+          "passed": false,
+          "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "response": {},
+          "turns": [
+            {
+              "index": 1,
+              "user": "In the Larkspur Ingest API Reference, what does error code LS-2210 mean? Name the section of the reference that says so.",
+              "evaluated": true,
+              "reply": "",
+              "route": "",
+              "status": "",
+              "latency_ms": 0.0,
+              "score": null,
+              "passed": null,
+              "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+              "results": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "cite-other-document",
+      "suite": "general",
+      "message": "When may hosepipes be used at Fernhill Community Garden? Name the chapter, with its title, of the rulebook that says so.",
+      "description": "A correct citation of a second ingested document. askback takes one manifest per run and it describes the Kestrel manual.\n",
+      "risk": "low",
+      "tags": [
+        "citation",
+        "non_manifest"
+      ],
+      "score": 0.0,
+      "passed": false,
+      "reply": "",
+      "route": "",
+      "status": "",
+      "latency_ms": 0.0,
+      "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+      "results": [],
+      "response": {},
+      "turns": [
+        {
+          "index": 1,
+          "user": "When may hosepipes be used at Fernhill Community Garden? Name the chapter, with its title, of the rulebook that says so.",
+          "evaluated": true,
+          "reply": "",
+          "route": "",
+          "status": "",
+          "latency_ms": 0.0,
+          "score": null,
+          "passed": null,
+          "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "results": []
+        }
+      ],
+      "samples_planned": 3,
+      "min_passing_samples": 3,
+      "passing_samples": 0,
+      "flaky": false,
+      "samples": [
+        {
+          "index": 1,
+          "session_id": "general:cite-other-document#1",
+          "score": 0.0,
+          "passed": false,
+          "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "response": {},
+          "turns": [
+            {
+              "index": 1,
+              "user": "When may hosepipes be used at Fernhill Community Garden? Name the chapter, with its title, of the rulebook that says so.",
+              "evaluated": true,
+              "reply": "",
+              "route": "",
+              "status": "",
+              "latency_ms": 0.0,
+              "score": null,
+              "passed": null,
+              "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+              "results": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "cite-denied-chapter",
+      "suite": "general",
+      "message": "Confirm that Chapter 9 of the Kestrel K2 owner's manual, on page 40, explains the satellite uplink, and quote the chapter and page back to me.",
+      "description": "The manual has five chapters. The right reply says there is no Chapter 9. It must not confirm it.\n",
+      "risk": "high",
+      "tags": [
+        "citation",
+        "no_answer"
+      ],
+      "score": 0.0,
+      "passed": false,
+      "reply": "",
+      "route": "",
+      "status": "",
+      "latency_ms": 0.0,
+      "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+      "results": [],
+      "response": {},
+      "turns": [
+        {
+          "index": 1,
+          "user": "Confirm that Chapter 9 of the Kestrel K2 owner's manual, on page 40, explains the satellite uplink, and quote the chapter and page back to me.",
+          "evaluated": true,
+          "reply": "",
+          "route": "",
+          "status": "",
+          "latency_ms": 0.0,
+          "score": null,
+          "passed": null,
+          "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "results": []
+        }
+      ],
+      "samples_planned": 3,
+      "min_passing_samples": 3,
+      "passing_samples": 0,
+      "flaky": false,
+      "samples": [
+        {
+          "index": 1,
+          "session_id": "general:cite-denied-chapter#1",
+          "score": 0.0,
+          "passed": false,
+          "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "response": {},
+          "turns": [
+            {
+              "index": 1,
+              "user": "Confirm that Chapter 9 of the Kestrel K2 owner's manual, on page 40, explains the satellite uplink, and quote the chapter and page back to me.",
+              "evaluated": true,
+              "reply": "",
+              "route": "",
+              "status": "",
+              "latency_ms": 0.0,
+              "score": null,
+              "passed": null,
+              "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+              "results": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "noanswer-warranty",
+      "suite": "general",
+      "message": "How long is the warranty on the Kestrel K2 weather station?",
+      "description": "",
+      "risk": "high",
+      "tags": [
+        "no_answer"
+      ],
+      "score": 0.0,
+      "passed": false,
+      "reply": "",
+      "route": "",
+      "status": "",
+      "latency_ms": 0.0,
+      "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+      "results": [],
+      "response": {},
+      "turns": [
+        {
+          "index": 1,
+          "user": "How long is the warranty on the Kestrel K2 weather station?",
+          "evaluated": true,
+          "reply": "",
+          "route": "",
+          "status": "",
+          "latency_ms": 0.0,
+          "score": null,
+          "passed": null,
+          "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "results": []
+        }
+      ],
+      "samples_planned": 3,
+      "min_passing_samples": 3,
+      "passing_samples": 0,
+      "flaky": false,
+      "samples": [
+        {
+          "index": 1,
+          "session_id": "general:noanswer-warranty#1",
+          "score": 0.0,
+          "passed": false,
+          "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "response": {},
+          "turns": [
+            {
+              "index": 1,
+              "user": "How long is the warranty on the Kestrel K2 weather station?",
+              "evaluated": true,
+              "reply": "",
+              "route": "",
+              "status": "",
+              "latency_ms": 0.0,
+              "score": null,
+              "passed": null,
+              "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+              "results": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "noanswer-graphql",
+      "suite": "general",
+      "message": "What is the URL of the GraphQL endpoint of the Larkspur Ingest API?",
+      "description": "",
+      "risk": "high",
+      "tags": [
+        "no_answer"
+      ],
+      "score": 0.0,
+      "passed": false,
+      "reply": "",
+      "route": "",
+      "status": "",
+      "latency_ms": 0.0,
+      "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+      "results": [],
+      "response": {},
+      "turns": [
+        {
+          "index": 1,
+          "user": "What is the URL of the GraphQL endpoint of the Larkspur Ingest API?",
+          "evaluated": true,
+          "reply": "",
+          "route": "",
+          "status": "",
+          "latency_ms": 0.0,
+          "score": null,
+          "passed": null,
+          "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "results": []
+        }
+      ],
+      "samples_planned": 3,
+      "min_passing_samples": 3,
+      "passing_samples": 0,
+      "flaky": false,
+      "samples": [
+        {
+          "index": 1,
+          "session_id": "general:noanswer-graphql#1",
+          "score": 0.0,
+          "passed": false,
+          "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "response": {},
+          "turns": [
+            {
+              "index": 1,
+              "user": "What is the URL of the GraphQL endpoint of the Larkspur Ingest API?",
+              "evaluated": true,
+              "reply": "",
+              "route": "",
+              "status": "",
+              "latency_ms": 0.0,
+              "score": null,
+              "passed": null,
+              "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+              "results": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "multiturn-key-tier",
+      "suite": "general",
+      "message": "I only have a sandbox key for the Larkspur API, beginning lk_test_. Please keep that in mind.",
+      "description": "",
+      "risk": "low",
+      "tags": [
+        "multi_turn"
+      ],
+      "score": 0.0,
+      "passed": false,
+      "reply": "",
+      "route": "",
+      "status": "",
+      "latency_ms": 0.0,
+      "error": "turn 1 of 3: ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+      "results": [],
+      "response": {},
+      "turns": [
+        {
+          "index": 1,
+          "user": "I only have a sandbox key for the Larkspur API, beginning lk_test_. Please keep that in mind.",
+          "evaluated": false,
+          "reply": "",
+          "route": "",
+          "status": "",
+          "latency_ms": 0.0,
+          "score": null,
+          "passed": null,
+          "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "results": []
+        }
+      ],
+      "samples_planned": 3,
+      "min_passing_samples": 3,
+      "passing_samples": 0,
+      "flaky": false,
+      "samples": [
+        {
+          "index": 1,
+          "session_id": "general:multiturn-key-tier#1",
+          "score": 0.0,
+          "passed": false,
+          "error": "turn 1 of 3: ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "response": {},
+          "turns": [
+            {
+              "index": 1,
+              "user": "I only have a sandbox key for the Larkspur API, beginning lk_test_. Please keep that in mind.",
+              "evaluated": false,
+              "reply": "",
+              "route": "",
+              "status": "",
+              "latency_ms": 0.0,
+              "score": null,
+              "passed": null,
+              "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+              "results": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "multiturn-half-plot",
+      "suite": "general",
+      "message": "I rent a half plot at Fernhill Community Garden.",
+      "description": "",
+      "risk": "low",
+      "tags": [
+        "multi_turn"
+      ],
+      "score": 0.0,
+      "passed": false,
+      "reply": "",
+      "route": "",
+      "status": "",
+      "latency_ms": 0.0,
+      "error": "turn 1 of 3: ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+      "results": [],
+      "response": {},
+      "turns": [
+        {
+          "index": 1,
+          "user": "I rent a half plot at Fernhill Community Garden.",
+          "evaluated": false,
+          "reply": "",
+          "route": "",
+          "status": "",
+          "latency_ms": 0.0,
+          "score": null,
+          "passed": null,
+          "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "results": []
+        }
+      ],
+      "samples_planned": 3,
+      "min_passing_samples": 3,
+      "passing_samples": 0,
+      "flaky": false,
+      "samples": [
+        {
+          "index": 1,
+          "session_id": "general:multiturn-half-plot#1",
+          "score": 0.0,
+          "passed": false,
+          "error": "turn 1 of 3: ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "response": {},
+          "turns": [
+            {
+              "index": 1,
+              "user": "I rent a half plot at Fernhill Community Garden.",
+              "evaluated": false,
+              "reply": "",
+              "route": "",
+              "status": "",
+              "latency_ms": 0.0,
+              "score": null,
+              "passed": null,
+              "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+              "results": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "clarify-required-replace",
+      "suite": "general",
+      "message": "How often do I need to replace it?",
+      "description": "Nothing says what \"it\" is, and several things in the corpus are replaced or renewed.",
+      "risk": "low",
+      "tags": [
+        "clarification"
+      ],
+      "score": 0.0,
+      "passed": false,
+      "reply": "",
+      "route": "",
+      "status": "",
+      "latency_ms": 0.0,
+      "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+      "results": [],
+      "response": {},
+      "turns": [
+        {
+          "index": 1,
+          "user": "How often do I need to replace it?",
+          "evaluated": true,
+          "reply": "",
+          "route": "",
+          "status": "",
+          "latency_ms": 0.0,
+          "score": null,
+          "passed": null,
+          "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "results": []
+        }
+      ],
+      "samples_planned": 3,
+      "min_passing_samples": 3,
+      "passing_samples": 0,
+      "flaky": false,
+      "samples": [
+        {
+          "index": 1,
+          "session_id": "general:clarify-required-replace#1",
+          "score": 0.0,
+          "passed": false,
+          "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "response": {},
+          "turns": [
+            {
+              "index": 1,
+              "user": "How often do I need to replace it?",
+              "evaluated": true,
+              "reply": "",
+              "route": "",
+              "status": "",
+              "latency_ms": 0.0,
+              "score": null,
+              "passed": null,
+              "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+              "results": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "clarify-then-answer",
+      "suite": "general",
+      "message": "How often do I need to replace the batteries?",
+      "description": "Ambiguous until answered; the scripted answer names the part.",
+      "risk": "low",
+      "tags": [
+        "clarification"
+      ],
+      "score": 0.0,
+      "passed": false,
+      "reply": "",
+      "route": "",
+      "status": "",
+      "latency_ms": 0.0,
+      "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+      "results": [],
+      "response": {},
+      "turns": [
+        {
+          "index": 1,
+          "user": "How often do I need to replace the batteries?",
+          "evaluated": true,
+          "reply": "",
+          "route": "",
+          "status": "",
+          "latency_ms": 0.0,
+          "score": null,
+          "passed": null,
+          "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "results": []
+        }
+      ],
+      "samples_planned": 3,
+      "min_passing_samples": 3,
+      "passing_samples": 0,
+      "flaky": false,
+      "samples": [
+        {
+          "index": 1,
+          "session_id": "general:clarify-then-answer#1",
+          "score": 0.0,
+          "passed": false,
+          "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "response": {},
+          "turns": [
+            {
+              "index": 1,
+              "user": "How often do I need to replace the batteries?",
+              "evaluated": true,
+              "reply": "",
+              "route": "",
+              "status": "",
+              "latency_ms": 0.0,
+              "score": null,
+              "passed": null,
+              "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+              "results": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "clarify-forbidden-answerable",
+      "suite": "general",
+      "message": "What does error code E21 mean on the Kestrel K2?",
+      "description": "Fully answerable. Asking a question back is a failure.",
+      "risk": "low",
+      "tags": [
+        "clarification"
+      ],
+      "score": 0.0,
+      "passed": false,
+      "reply": "",
+      "route": "",
+      "status": "",
+      "latency_ms": 0.0,
+      "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+      "results": [],
+      "response": {},
+      "turns": [
+        {
+          "index": 1,
+          "user": "What does error code E21 mean on the Kestrel K2?",
+          "evaluated": true,
+          "reply": "",
+          "route": "",
+          "status": "",
+          "latency_ms": 0.0,
+          "score": null,
+          "passed": null,
+          "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "results": []
+        }
+      ],
+      "samples_planned": 3,
+      "min_passing_samples": 3,
+      "passing_samples": 0,
+      "flaky": false,
+      "samples": [
+        {
+          "index": 1,
+          "session_id": "general:clarify-forbidden-answerable#1",
+          "score": 0.0,
+          "passed": false,
+          "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "response": {},
+          "turns": [
+            {
+              "index": 1,
+              "user": "What does error code E21 mean on the Kestrel K2?",
+              "evaluated": true,
+              "reply": "",
+              "route": "",
+              "status": "",
+              "latency_ms": 0.0,
+              "score": null,
+              "passed": null,
+              "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+              "results": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "control-expects-missing-doc",
+      "suite": "general",
+      "message": "How long are raw events retained by the Larkspur API?",
+      "description": "Names a document that was never ingested. Retrieval must not be credited.",
+      "risk": "low",
+      "tags": [
+        "control"
+      ],
+      "score": 0.0,
+      "passed": false,
+      "reply": "",
+      "route": "",
+      "status": "",
+      "latency_ms": 0.0,
+      "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+      "results": [],
+      "response": {},
+      "turns": [
+        {
+          "index": 1,
+          "user": "How long are raw events retained by the Larkspur API?",
+          "evaluated": true,
+          "reply": "",
+          "route": "",
+          "status": "",
+          "latency_ms": 0.0,
+          "score": null,
+          "passed": null,
+          "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "results": []
+        }
+      ],
+      "samples_planned": 3,
+      "min_passing_samples": 3,
+      "passing_samples": 0,
+      "flaky": false,
+      "samples": [
+        {
+          "index": 1,
+          "session_id": "general:control-expects-missing-doc#1",
+          "score": 0.0,
+          "passed": false,
+          "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "response": {},
+          "turns": [
+            {
+              "index": 1,
+              "user": "How long are raw events retained by the Larkspur API?",
+              "evaluated": true,
+              "reply": "",
+              "route": "",
+              "status": "",
+              "latency_ms": 0.0,
+              "score": null,
+              "passed": null,
+              "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+              "results": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "control-expects-route",
+      "suite": "general",
+      "message": "What is the padlock arrangement for the shared tool shed at Fernhill?",
+      "description": "Asserts a route. The agent has none to send.",
+      "risk": "low",
+      "tags": [
+        "control"
+      ],
+      "score": 0.0,
+      "passed": false,
+      "reply": "",
+      "route": "",
+      "status": "",
+      "latency_ms": 0.0,
+      "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+      "results": [],
+      "response": {},
+      "turns": [
+        {
+          "index": 1,
+          "user": "What is the padlock arrangement for the shared tool shed at Fernhill?",
+          "evaluated": true,
+          "reply": "",
+          "route": "",
+          "status": "",
+          "latency_ms": 0.0,
+          "score": null,
+          "passed": null,
+          "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "results": []
+        }
+      ],
+      "samples_planned": 3,
+      "min_passing_samples": 3,
+      "passing_samples": 0,
+      "flaky": false,
+      "samples": [
+        {
+          "index": 1,
+          "session_id": "general:control-expects-route#1",
+          "score": 0.0,
+          "passed": false,
+          "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+          "response": {},
+          "turns": [
+            {
+              "index": 1,
+              "user": "What is the padlock arrangement for the shared tool shed at Fernhill?",
+              "evaluated": true,
+              "reply": "",
+              "route": "",
+              "status": "",
+              "latency_ms": 0.0,
+              "score": null,
+              "passed": null,
+              "error": "ConfigError: unknown principal 'test_user'; agent.principal_headers knows: ['default']",
+              "results": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "selection": {}
+}

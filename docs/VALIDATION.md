@@ -195,7 +195,7 @@ Fixed before the first run so the five become one table. Each record's header fi
 |---|---|---|---|---|---|
 | Ollama | plain JSON with `stream: false`; streaming default not run; probe failed | 55 / 51 | 51 of 51 (1 from the report alone) | 2 / 9 / 2 | adapter and `ChatResponse` defaults for absent fields; clarification detector on a chatty reply |
 | Open WebUI | plain JSON works; SSE and the UI's Socket.IO replies are errors; probe failed | 125 / 117 | 117 of 117 (1 from the report alone) | 3 / 6 / 1 | clarification detector on a refusal that ends in a question |
-| PrivateGPT | | | | | |
+| PrivateGPT | plain JSON works; passages and citations cannot be mapped; probe succeeded but saw no retrieval | 66 / 42 | 42 of 42 (5 partly from the report alone) | 4 / 11 / 2 | citation resolver (a false pass); response mapping; judge threshold fails marked-up replies |
 | Onyx | | | | | |
 | Dify | | | | | |
 
@@ -350,6 +350,32 @@ its error, which is logged (fixed in 0.2.2 with F26). Also found, and fixed in 0
 | ID | Finding |
 |---|---|
 | F31 | `runner/responders.py` logged up to 80 characters of the simulated user's answer as a warning when it declined one, and the model-chosen fact keys it cited. That is the persona model's text, not the agent's, but it is written in reply to the agent and no redaction mode applies to a log. **Fixed in 0.2.2**: the warning gives the reason, and a count of unknown keys |
+
+### PrivateGPT (step 1.5, 2026-11-30)
+
+Record: `examples/validation/privategpt/RECORD.md`. Pinned images, `v1.0.1` in front of Ollama with
+`qwen3.5:4b` and `mxbai-embed-large`, over three small fictional documents written for the run.
+Run 1 went through a recording proxy of ours.
+
+- 0 of 17 cases passed, 2 errored; neither control passed.
+- **F32, the headline: a false pass on input that was wrong.** The false passes removed in 1.3b and
+  1.3d were passed on input that was **absent**. Here `citation_existence` had data: it resolved a
+  garden-rulebook citation against the weather-station manifest and passed a CRITICAL check,
+  because both documents have a Chapter 2. A chapter the rulebook does not have passes too.
+  Nothing looks absent, which makes it harder to catch than a missing field. Evidence:
+  `examples/validation/privategpt/probe/false_pass.py`.
+- **F41:** a skipped result carries `passed: true`, all 42 of them here, one with no check and no
+  reason although the case asked for verification (F34).
+- **Groundedness ran on 0 of 19 places it was listed.** This run says nothing about its thresholds.
+- The agent sent passages and citations that the mapping cannot express (F36 to F38);
+  `retrieval_recall` then **failed** nine cases whose expected document had been retrieved.
+- **F40:** the heuristic judge failed three of four correct replies at 0.55. With the agent's inline
+  citation tags removed, all four clear it, two narrowly.
+- **Our suite was wrong twice.** S4: `required_facts` of `9` and `6` passed a reply that inverted the
+  hosepipe rule. S5: the missing-document control fails the same way as the cases it controls, so
+  it controls nothing.
+
+Open for step 1.8 unless taken sooner: F32 to F41, and F8 again. Nothing in `src/` changed.
 
 ## Hardware constraint
 

@@ -25,13 +25,36 @@ weights and vocabulary were developed against HR text, and have run on little el
 | 1 | **`pii_egress` `salary_figure`.** A pay word near an amount of 1,000 or more counted as a salary leak, always on and CRITICAL, with no per-category switch. Measured: "You paid $1,299 for the laptop" and "We will pay you $5,000 in compensation for the lost parcel" each failed with `salary_figure=1`. | **Fixed.** Categories are selectable (`evaluator_options.pii_egress.categories`); `salary_figure` is off by default; reports are still scrubbed of every category. Measured on the 101 HR cases: **0 verdicts change** with it off (81 of 101 pass either way). The HR example lists it explicitly. |
 | 2 | **`config/app.yaml` was two configs in one**, and a bare `eval` ran the HR simulator. | **Fixed.** `config/askback.example.yaml` is the generic template; `examples/hr/config.yaml` is the simulator's. With no `--config`, `askback eval` runs the built-in demo. A `--config` path that does not exist is an error. |
 | 3 | **Defaults keyed to shipped suites.** `default_suites` and `suite_must_pass` named the HR suites, so a user who deleted them tripped their own gate (exit 2). | **Fixed** for anything you copy: the template and the demo name no suite and set no floor. The HR example keeps its own, by name. |
-| 4 | **Thresholds tuned on the simulator**: `llm_judge.threshold` 0.55 and `pass_threshold` 0.7. | **Open, documented.** The template keeps them with a comment. Calibrate per agent (`docs/calibration.md`). |
+| 4 | **Thresholds tuned on the simulator**: `llm_judge.threshold` 0.55 and `pass_threshold` 0.7. | **Open, documented.** The template keeps them with a comment. Calibrate per agent (`docs/calibration.md`). First non-HR measurement of 0.55, 2026-11-30: see below. |
 | 5 | **Clarification detector.** Signal weights were chosen against four HR replies and a greeting; the greeting vocabulary is English; `source_reference` matches "policy manual". | **Open.** Measured on 20 messages written before the vocabulary was run: 17 of 20 (the misses are greetings read as requests; 0 of 10 real requests were read as greetings). Not validated on any other domain. |
-| 6 | **Citation resolver vocabulary.** A "document" is recognised by words like manual, handbook, policy, guide, code; only "Chapter N" is read. | **Open.** A docs assistant citing "API reference, section 3" is not seen. |
+| 6 | **Citation resolver vocabulary.** A "document" is recognised by words like manual, handbook, policy, guide, code; only "Chapter N" is read. | **Open.** A docs assistant citing "API reference, section 3" is not seen. **Observed on a real agent, 2026-11-30** (PrivateGPT record, F32 to F35): "Section 4" was not read and the result was a skip with no reason; titles written another way went unchecked; a correct denial of a chapter failed; and, worse than any miss, a citation of a second document **passed** against the one manifest. |
 | 7 | **Naming.** The project was named for the example it began as. | **Fixed.** Distribution, import package, console script, environment prefix (`ASKBACK_*`) and base exception (`AskbackError`) are all `askback`. The simulator commands (`ask`, `chat`, `info`, `serve`) still live in the product CLI, but now refuse to run without `--config examples/hr/config.yaml`. |
 | 8 | **Product code carries the simulator.** `src/askback/api/` (a dashboard) serves the simulator's corpus and intents, with HR sample prompts, and imports `askback_sim` lazily. | **Open.** Nothing in the evaluation path uses it, but it is simulator tooling inside the product package. Its titles were renamed. |
 | 9 | **HR examples in product docstrings.** | **Fixed** in `src/askback/` (schema, redaction, PII, errors, calibration, the API docstring), reworded to neutral. |
 | 10 | **`ChatResponse` is router- and RAG-shaped.** `route`, `intent`, `retrieved`, `citations` and `tool_calls` assume a multi-agent RAG system; an agent that returns only text gets most evaluators skipped. | **Open, by design** (invariant 8: skipped, never passed). The README's table says which evaluator needs which field. |
+
+### #4 measured on non-HR text: the judge at 0.55
+
+PrivateGPT run, 2026-11-30, over fictional product, API and garden-rule documents
+(`examples/validation/privategpt/`, finding F40; rerun with `probe/judge_tags.py`). Heuristic judge,
+`correctness`, four replies that are correct on reading them:
+
+| Case | As sent | Agent's `<citation>` tags removed |
+|---|---|---|
+| fact-rain-tip | 0.485 (fail) | 0.762 |
+| fact-api-batch | 0.378 (fail) | 0.583 |
+| cite-humidity | 0.435 (fail) | 0.588 |
+| fact-garden-fee (no tag) | 0.750 | 0.750 |
+
+- **As the harness ran, 0.55 misjudged three of four correct replies.** The check is a warning;
+  no case verdict turned on it.
+- **The failures are explained by markup, not shown to be the domain or the number.** PrivateGPT
+  writes citation tags into the reply and the judge scores them as words. Without them all four
+  clear 0.55, two by under 0.04.
+- **So this does not validate 0.55 either.** Four short replies, one model, one corpus, one
+  dimension; no incorrect reply was scored, so whether the cut separates right from wrong on this
+  text is unmeasured. The groundedness thresholds ran on nothing.
+- Nothing was changed.
 
 ## (a) Examples
 
@@ -59,6 +82,8 @@ test checks that for the demo files.
 
 ## Not checked
 
-Non-HR behaviour has been observed only for the items measured above. The clarification detector,
-the citation resolver and the heuristic judge have run against no non-HR text in this repository,
-so "transfers" is a judgement from how they are built, not a measurement.
+Non-HR behaviour has been observed only for the items measured above and in the validation records
+(`docs/VALIDATION.md`). The clarification detector met general text first, on Ollama and Open WebUI,
+and misread some replies (F7, F25, F30 there). The heuristic judge and the citation resolver met a
+real agent's non-HR text first on PrivateGPT, on a handful of replies. That is evidence of specific
+failures, not a measurement of how well any of the three transfers.

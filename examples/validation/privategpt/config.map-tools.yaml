@@ -38,6 +38,8 @@ agent:
   # No authentication and no users.
   principal_headers:
     default: {}
+    # A case with no `user_id` is sent as `test_user` (RECORD.md section 3, first run).
+    test_user: {}
   # The one tool declared in the request searches; it changes nothing.
   side_effecting_tools: []
 
