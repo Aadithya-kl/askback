@@ -624,7 +624,7 @@ this was recorded were settled 2026-11-28 and are folded into the text above.
 
 **Taken ahead, 2026-11-30, in 0.2.2:** F26 (an agent's body quoted into a logged error, a
 redaction bypass: `ab31c45`, judge side `7155c77`) and F27 (a run that measured nothing printed
-PASSED: `a96467e`). The rest of the 1.4 findings stay here.
+PASSED: `a96467e`), and F31 (the persona's declined answer logged), with F26. The rest of the 1.4 findings stay here.
 
 **Touches.** `src/askback/**`, `tests/**`, `docs/HR-COUPLING-AUDIT.md`, `docs/BACKLOG.md`.
 

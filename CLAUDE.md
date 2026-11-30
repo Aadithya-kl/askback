@@ -49,9 +49,11 @@ the framework must still import and run, including the default `askback eval`.
   (`examples/hr/README.md`). Do not make it green by relaxing an expectation (invariant 9).
 
 **Never present any of these numbers as results about a real agent.** Which real agents the
-framework has been run against, and what each run found, is recorded only in
-`docs/VALIDATION.md`: read it before stating a count, and do not copy the count elsewhere. Every
-one is a container started locally from a public release, not a deployed production agent.
+framework has been run against, and what each run found, is recorded in `docs/VALIDATION.md`:
+read it before stating a count. The count appears in two places only, that record and the
+README's Status table (whose job is to say what has and has not been validated); everywhere
+else points at the record. Every one is a container started locally from a public release, not
+a deployed production agent.
 
 ---
 
@@ -258,7 +260,7 @@ reason is that it needs traffic from a real system to be built against.
 ### Blocked on a real agent
 The adapters' code is done and its tests pass against the demo agent, the simulator and our own
 example servers. Runs against real agents, which transport each used and what broke, are recorded
-in `docs/VALIDATION.md`, the only place that keeps the count. None is a production deployment.
+in `docs/VALIDATION.md`. None is a production deployment.
 Before pointing an adapter at a real system, find out:
 1. Does the API expose the resolved sub-agent / route per turn?
 2. Does it return the retrieved chunks and citations?

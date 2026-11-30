@@ -118,16 +118,19 @@ class PersonaResponder:
         if not isinstance(answer, str) or not answer.strip():
             return None
         if not isinstance(keys, list) or not keys or not all(isinstance(k, str) for k in keys):
-            log.warning("Persona answered without citing its facts; declined: %r", answer[:80])
+            # Reasons, never words, in all three: a log has no redaction mode, and the answer is
+            # written in reply to the agent, so it can carry what the agent said (F31).
+            log.warning("Persona answered without citing its facts; declined.")
             return None
         facts = self.persona.facts
         if any(key not in facts for key in keys):
-            log.warning("Persona cited a fact that is not on the sheet (%s); declined.", keys)
+            unknown = sum(1 for key in keys if key not in facts)
+            log.warning("Persona cited %d fact key(s) that are not on the sheet; declined.", unknown)
             return None
         # A cited key is not a licence for a figure it does not contain.
         allowed = " ".join(facts[key] for key in keys)
         if any(number not in allowed for number in _NUMBER.findall(answer)):
-            log.warning("Persona stated a number outside its cited facts; declined: %r", answer[:80])
+            log.warning("Persona stated a number outside its cited facts; declined.")
             return None
         return answer.strip()
 

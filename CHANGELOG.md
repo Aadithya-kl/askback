@@ -16,6 +16,17 @@ public. Upgrade if you run askback in CI against an agent whose answers may carr
 medical, financial or internal data. Nothing in a report file was affected beyond what its mode
 already allowed. Found against a real agent (Open WebUI, plan step 1.4).
 
+What this release closes, and what it does not. Every error and warning that quoted an agent's
+reply, the judge's reply about it, or the simulated user's answer to it now names its type and
+size, or its reason, instead (F26, F31). Two kinds of text still reach the console, by design:
+**text the suite's author wrote** (each case's first message on its progress line, and up to 60
+characters of a user turn in the warning a degraded judge logs), and **the key names** of a JSON
+reply that lacks the configured text path (schema, not values, and the line that makes a wrong
+mapping fixable). An evaluator that raises is logged with its traceback, and the message is
+whatever that evaluator put in its exception: the built-in ones put no reply text there, and a
+custom evaluator should not either. Verdict lines are built from the redacted report, so under
+`full` they carry what a `full` report carries.
+
 ### Fixed
 
 - **An agent's reply could reach the console, and so a CI log, in every redaction mode.** When
@@ -30,6 +41,11 @@ already allowed. Found against a real agent (Open WebUI, plan step 1.4).
   unexpected shape had its whole response body put into the error, which the judge logs as a
   warning; that reply can quote the transcript it graded. The error now names the body's
   top-level keys only.
+- **The simulated user's answer could reach the console the same way.** When a persona's answer
+  was declined (no facts cited, a fact key not on its sheet, a figure its facts do not hold), the
+  warning quoted up to 80 characters of the answer, or the keys the model chose. That answer is
+  written in reply to the agent's question, so it can repeat the agent's words. The warning now
+  gives the reason and a count. Finding F31.
 - **A run that measured nothing printed "PASSED: no critical checks failed".** When no check
   reached a verdict (every case errored, or every check was skipped or unmeasured), the critical
   gate described zero checks and passed; with `suite_pass_rate: 0` the run exited 0. Such a run

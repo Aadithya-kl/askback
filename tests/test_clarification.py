@@ -587,6 +587,29 @@ class TestPersona:
         assert round_.source == "declined" and round_.answer == declined
         assert "Group A" not in [c[0] for c in adapter.calls]
 
+    @pytest.mark.parametrize(
+        "model_says",
+        [
+            '{"answer": "jane.doe@example.com, Group A.", "fact_keys": ["jane.doe@example.com"]}',
+            '{"answer": "jane.doe@example.com, Group A.", "fact_keys": []}',
+            '{"answer": "jane.doe@example.com has 9 years.", "fact_keys": ["years"]}',
+        ],
+        ids=["key-off-the-sheet", "cites-nothing", "figure-off-the-sheet"],
+    )
+    def test_a_declined_answer_is_logged_by_reason_never_by_its_words(
+        self, model_says: str, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """Finding F31, the class of F26: a log has no redaction mode, and the persona's answer
+        is written in reply to the agent's question, so it can carry what the agent said."""
+        declined = self.PERSONA.unknown_response
+        adapter = ScriptedAdapter(replies={"q": _reply(QUESTION_1), declined: _reply(ANSWER_2)})
+        with caplog.at_level("WARNING"):
+            self._run(FakeLLM(model_says), adapter)
+
+        logged = " ".join(r.getMessage() for r in caplog.records)
+        assert "declined" in logged
+        assert "jane.doe" not in logged and "Group A" not in logged
+
 
 class TestJudgeHistory:
     def _judge_prompt(self, rounds: list[Round]) -> str:

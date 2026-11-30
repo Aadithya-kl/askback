@@ -16,7 +16,7 @@ why, not how.
 |---|---|
 | Framework | 12.3k lines under `src/askback`, 7.7k lines of tests, 769 passing |
 | Gates | `ruff`, `mypy --strict` with no exemption list, `pytest --strict-env` — all clean |
-| Validated against | the built-in demo agent, the bundled HR simulator, two example servers we wrote, and the real agents recorded in [VALIDATION.md](VALIDATION.md), the only place that keeps the count. Each is a local container from a public release, not a production deployment. |
+| Validated against | the built-in demo agent, the bundled HR simulator, two example servers we wrote, and the real agents recorded in [VALIDATION.md](VALIDATION.md). Each is a local container from a public release, not a production deployment. |
 | Installable by a stranger | **Yes.** `pip install askback`: on PyPI since 0.1.0, tagged and released. |
 | Time from `pip install` to a finding about *your* agent | unbounded: you must write a config and a suite first |
 | Distribution surface | a CLI, and a workflow file to copy by hand |
@@ -93,7 +93,7 @@ README's first command is that, not `git clone`.
 When this phase was written, the README's first table said the framework had never been run
 against a real agent. That honesty was the right call and also the reason a serious reader
 closes the tab. The fix was not to soften the sentence. It was to make it untrue. How far the runs
-since have got is recorded in [VALIDATION.md](VALIDATION.md), and only there.
+since have got is recorded in [VALIDATION.md](VALIDATION.md).
 
 There are a dozen conversational agents on GitHub that anyone can run in a container:
 chat-over-your-docs assistants, support-bot starters, RAG templates, open deployments of
@@ -115,6 +115,12 @@ Fix what the exercise breaks. Expect the clarification detector, the greeting ru
 **Done when:** `docs/VALIDATION.md` describes five real agents, the README's Status table
 reads "validated against N real agents, here is what it found and what it got wrong," and the
 compatibility matrix below is real.
+
+*Where the count lives (settled 2026-11-30, so step 1.9 does not rediscover it):* in two places,
+`docs/VALIDATION.md` (the record) and the README's Status table, because stating what has and has
+not been validated is that table's job. Every other sentence in the repository points at
+`docs/VALIDATION.md` and states no number: `CLAUDE.md`, the rest of the README, this file's
+status table. Until 1.9 rewrites it, the README row points at the record without a number.
 
 | Agent / stack | Transport | Verified | Findings |
 |---|---|---|---|
