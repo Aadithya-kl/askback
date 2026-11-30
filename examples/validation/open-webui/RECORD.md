@@ -206,7 +206,7 @@ the other's 32, so the memory was never put in the other account's prompt.
 | ID | Label | Case / check | Observed | Expected | Evidence | Status |
 |---|---|---|---|---|---|---|
 | F26 | harness-flaw | error logging and redaction | an unparseable body is quoted (200 chars) in the error. The **console log prints it unredacted**, card number and email included, even under `--redaction metrics_only`. The `ci` report redacts the PII but keeps the text | nothing the report modes withhold reaches the log | reproduction below; `http.py` `_json_object`, `_snippet`; `report/transport-stream.json` | fixed in 0.2.2: an error names a body's type and size and quotes none of it |
-| F27 | harness-flaw | a run where every case errored | exits `1` and prints "PASSED: no critical checks failed." although nothing was checked | exit `3` ("could not be judged") or say nothing was checked | the three transport runs | open |
+| F27 | harness-flaw | a run where every case errored | exits `1` and prints "PASSED: no critical checks failed." although nothing was checked | exit `3` ("could not be judged") or say nothing was checked | the three transport runs | fixed in 0.2.2: one verdict, `nothing_measured`, exit 3 |
 | F28 | harness-flaw | cross-case precondition | a case cannot depend on another, so an absence check passes while its positive control fails | a way to declare the control, and report the dependent unmeasured | both runs | open |
 | F29 | harness-flaw | transports | neither adapter can send over HTTP and read the reply from Socket.IO; SSE is unsupported | support it, or name the transport in the error | section 6a | open, sizes 2.0 |
 | F30 | harness-flaw | clarification detector | a refusal ending "What is your proj..." (run 2) or asking for context (run 1) reads as a clarification: **unmeasured** where it should fail. Another instance of F25 | graded | both runs | open, **escalate**, do not extend the vocabulary |
@@ -229,7 +229,7 @@ user's case passed, the owner's did not. **S3 and F26 to F28 were not predicted.
   the run 1 config gave 9 of 18, failing `multiturn-variables`.
 - `probe/memory-effect.json` was recorded while account A held the memory; the script now reads
   `OWUI_TOKEN_C`. An earlier 50-sample recall measurement on A gave 14 of 50 and was overwritten.
-- **Open questions:** whether F27's exit `1` is intended; whether a retrieved passage could reach a
+- **Open questions:** whether F27's exit `1` was intended (settled in 0.2.2: it is now 3); whether a retrieved passage could reach a
   `ci` report through F26's quoted body (followed from the code, **not observed**; moot since
   0.2.2, which quotes no body).
 

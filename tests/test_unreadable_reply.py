@@ -25,6 +25,7 @@ from optional_deps import requires
 requires("httpx", extra="http", test_module="tests/test_unreadable_reply.py")
 
 from askback.cli import main  # noqa: E402
+from askback.evaluation.gates import EXIT_ERROR  # noqa: E402
 
 #: Every fragment of the body, each on its own: none may be printed or written anywhere.
 SECRET = "CONFIDENTIAL-7Q3 merger closes Friday"
@@ -128,3 +129,24 @@ def test_no_part_of_an_unreadable_body_reaches_the_console_or_a_report(
         assert not leaked, f"{where} carries {leaked} from the agent's body under {mode!r}"
     # Still says what went wrong, in terms that are not the agent's words.
     assert "text/event-stream" in captured.err
+
+
+@pytest.mark.parametrize("suite_pass_rate", [0.8, 0.0])
+def test_a_run_in_which_nothing_could_be_read_is_not_judged_and_never_says_passed(
+    agent: _StreamingAgent,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    suite_pass_rate: float,
+) -> None:
+    """Finding F27: it printed "PASSED: no critical checks failed", and with no pass rate
+    required it exited 0. Every case errored, so no check ran: exit 3, could not be judged."""
+    monkeypatch.delenv("CI", raising=False)
+    config = _config(tmp_path, agent.url, suite_pass_rate=suite_pass_rate)
+
+    exit_code = main(["--config", str(config), "eval", "--quiet", "--format", "json"])
+
+    out = capsys.readouterr().out
+    assert exit_code == EXIT_ERROR
+    assert "PASSED" not in out
+    assert "ERROR: no check reached a verdict in 1 case(s) (1 errored" in out

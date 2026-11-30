@@ -30,7 +30,7 @@ was.
 |---|---|
 | met | passed |
 | failed, a regression included | `failure` |
-| could not be judged (exit `3`): a missing floor suite, an unreadable baseline | `error` |
+| could not be judged (exit `3`): a missing floor suite, an unreadable baseline, a run in which no check reached a verdict | `error` |
 | a floor your selection left out | `skipped` |
 
 So a run that fails only on a gate, with every case green or skipped, is not green here.

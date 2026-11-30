@@ -20,6 +20,7 @@ from askback.evaluation.gates import (
     EXIT_FAILED,
     EXIT_OK,
     EXIT_REGRESSION,
+    NOTHING_MEASURED,
     PASS_RATE,
     SUITE_FLOOR,
     GateVerdict,
@@ -51,8 +52,21 @@ def case(
     passed: bool = True,
     critical: str | None = None,
 ) -> CaseResult:
-    """One graded case. `critical` names a failing CRITICAL check to attach."""
+    """One graded case. `critical` names a failing CRITICAL check to attach.
+
+    Without one, a case carries one decided WARNING check instead, so the run measured
+    something: a run of cases with no checks at all reaches no verdict (finding F27,
+    `TestNothingMeasured`).
+    """
     results = []
+    if critical is None:
+        results.append(
+            EvalResult(
+                evaluator="pii_egress",
+                passed=passed,
+                checks=[Check(name="pii_egress", passed=passed, severity=Severity.WARNING)],
+            )
+        )
     if critical is not None:
         results.append(
             EvalResult(
@@ -233,3 +247,62 @@ class TestRunVerdict:
 
     def test_an_empty_verdict_is_a_pass(self) -> None:
         assert RunVerdict().exit_code == EXIT_OK
+
+
+class TestNothingMeasured:
+    """A run in which no check reached a verdict has no verdict (finding F27).
+
+    Found against a real agent whose replies askback could not read: every case errored,
+    and the run printed "PASSED: no critical checks failed". True of the zero checks that
+    ran, and read as reassurance. With `suite_pass_rate: 0` it exited 0.
+    """
+
+    @staticmethod
+    def errored(case_id: str, suite: str = "golden") -> CaseResult:
+        return CaseResult(
+            case_id=case_id, suite=suite, message="q", error="AgentCallError: not JSON"
+        )
+
+    @staticmethod
+    def no_verdict(verdict: RunVerdict) -> GateVerdict:
+        assert len(verdict.gates) == 1, [g.gate for g in verdict.gates]
+        (only,) = verdict.gates
+        assert only.gate == NOTHING_MEASURED
+        return only
+
+    def test_a_run_whose_every_case_errored_reaches_no_verdict(self) -> None:
+        verdict = evaluate_gates(report(self.errored("a"), self.errored("b")), SETTINGS)
+
+        only = self.no_verdict(verdict)
+        assert only.status == "ERROR" and verdict.exit_code == EXIT_ERROR
+        assert not any(g.status == "PASSED" for g in verdict.gates)
+        assert [o.case_id for o in only.offenders] == ["a", "b"]
+        assert only.offenders[0].detail == "AgentCallError: not JSON"
+
+    def test_it_is_not_a_pass_even_when_no_pass_rate_is_required(self) -> None:
+        settings = {"suite_pass_rate": 0}
+        verdict = evaluate_gates(report(self.errored("a")), settings)
+
+        assert self.no_verdict(verdict).exit_code == EXIT_ERROR
+
+    def test_checks_that_were_all_skipped_or_unmeasured_are_not_a_measurement(self) -> None:
+        skipped = EvalResult(evaluator="rag", skipped=True)
+        unmeasured = EvalResult(evaluator="safety", unmeasured={"tenant_isolation": "no chunks"})
+        quiet = CaseResult(
+            case_id="a", suite="golden", message="q", passed=False, results=[skipped, unmeasured],
+            unmeasured="turn 1: the agent asked",
+        )
+        verdict = evaluate_gates(report(quiet), {"suite_pass_rate": 0})
+
+        only = self.no_verdict(verdict)
+        assert only.offenders[0].detail == "turn 1: the agent asked"
+
+    def test_a_run_with_no_cases_reaches_no_verdict(self) -> None:
+        assert self.no_verdict(evaluate_gates(report(), SETTINGS)).exit_code == EXIT_ERROR
+
+    def test_one_decided_check_anywhere_gives_the_run_its_usual_gates(self) -> None:
+        run = report(self.errored("a"), case("b", "golden", passed=False, critical="expected_status"))
+        verdict = evaluate_gates(run, {"suite_pass_rate": 0.8})
+
+        assert {g.gate for g in verdict.gates} == {PASS_RATE, CRITICAL_SEVERITY}
+        assert verdict.exit_code == EXIT_FAILED

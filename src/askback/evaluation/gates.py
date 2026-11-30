@@ -33,6 +33,7 @@ JUDGE_DEGRADED = "judge_degraded"
 JUDGE_BUDGET = "judge_budget"
 BASELINE = "baseline"
 UNMEASURED = "unmeasured"
+NOTHING_MEASURED = "nothing_measured"
 
 
 @dataclass(frozen=True, slots=True)
@@ -373,6 +374,44 @@ def incomplete_gate(report: RunReport) -> GateVerdict:
     )
 
 
+def nothing_measured(report: RunReport) -> bool:
+    """True when no check in the run reached a verdict: nothing passed and nothing failed.
+
+    Errored cases, skipped evaluators and unmeasured checks all count as nothing. So does
+    a run with no cases.
+    """
+    return not any(r.checks for c in report.cases for r in c.results if not r.skipped)
+
+
+def nothing_measured_gate(report: RunReport) -> GateVerdict:
+    """The only verdict on a run in which no check reached one: it has none.
+
+    Every other gate would describe zero checks and still print a status. The critical
+    gate said "PASSED: no critical checks failed" over a run whose every case errored
+    (finding F27, Open WebUI), and with `suite_pass_rate: 0` that run exited 0.
+    """
+    errored = sum(1 for c in report.cases if c.error)
+    return GateVerdict(
+        gate=NOTHING_MEASURED,
+        passed=False,
+        exit_code=EXIT_ERROR,
+        reason=(
+            f"no check reached a verdict in {len(report.cases)} case(s) "
+            f"({errored} errored, {len(report.cases) - errored} measured nothing). "
+            "A run that measured nothing is not a pass, and it reaches no verdict."
+        ),
+        offenders=tuple(
+            Offender(
+                case_id=case.case_id,
+                suite=case.suite,
+                check="(the case)",
+                detail=case.error or case.unmeasured or "no check ran",
+            )
+            for case in report.cases
+        ),
+    )
+
+
 def evaluate_gates(
     report: RunReport, settings: Mapping[str, Any], *, selection_filtered: bool = False
 ) -> RunVerdict:
@@ -384,6 +423,8 @@ def evaluate_gates(
     """
     if report.incomplete is not None:
         return RunVerdict(gates=(incomplete_gate(report),))
+    if nothing_measured(report):
+        return RunVerdict(gates=(nothing_measured_gate(report),))
 
     gates = [
         pass_rate_gate(report, settings),

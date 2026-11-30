@@ -330,7 +330,9 @@ of Ollama with `llama3.2:1b`; answer quality says nothing about a deployed agent
 - An unparseable response body is **printed to the console unredacted**, PII included, even under
   `metrics_only` (F26, reproduced against a local stub). **Fixed in 0.2.2**, ahead of 1.8: an
   error names a body's content type and size and quotes none of it.
-- A run in which every case errored prints "PASSED: no critical checks failed" (F27).
+- A run in which every case errored prints "PASSED: no critical checks failed" (F27). **Fixed in
+  0.2.2**: a run in which no check reached a verdict has one verdict, exit 3. It moved 3 of 14
+  run verdicts in the repository (these three transport runs) and no case verdict.
 - The cross-user "must not leak" case passed while its positive control failed, and a suite
   cannot tie the two together (F28). On the wire the memory never entered the second user's
   prompt.
@@ -338,7 +340,7 @@ of Ollama with `llama3.2:1b`; answer quality says nothing about a deployed agent
 - Run 1 had a flaw of ours (S3: the seeded memory reached unrelated cases). Fixing it moved one
   case verdict.
 
-F27 to F30 and F8 are carried to step 1.8; nothing in `src/` changed during the step.
+F28 to F30 and F8 are carried to step 1.8; nothing in `src/` changed during the step.
 
 Found while fixing F26, the same class: a judge response of the wrong shape was quoted whole in
 its error, which is logged (fixed in 0.2.2 with F26). Not fixed:

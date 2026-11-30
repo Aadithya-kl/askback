@@ -193,7 +193,7 @@ askback calibrate                                     # judge vs human labels
 There is no `validate` command: a suite is checked when `eval` loads it, and a bad one is
 exit `3`. Exit codes: `0` pass, `1` a case or gate failed (pass rate, a critical check, a
 suite floor), `2` regression vs baseline, `3` the run could not be judged (bad config,
-missing file, exhausted judge budget). A `--config` path that does not exist is an error;
+missing file, exhausted judge budget, a run in which no check reached a verdict). A `--config` path that does not exist is an error;
 it never falls back to a default.
 
 ---

@@ -21,6 +21,12 @@ config key, an endpoint or a report field, and when it does the entry says so.
   unexpected shape had its whole response body put into the error, which the judge logs as a
   warning; that reply can quote the transcript it graded. The error now names the body's
   top-level keys only.
+- **A run that measured nothing printed "PASSED: no critical checks failed".** When no check
+  reached a verdict (every case errored, or every check was skipped or unmeasured), the critical
+  gate described zero checks and passed; with `suite_pass_rate: 0` the run exited 0. Such a run
+  now has one verdict, `nothing_measured`, exit `3` (could not be judged), naming each case and
+  why. Found against Open WebUI (finding F27): its three unreadable-transport runs move from
+  exit 1 to 3. No other run in the repository moves, and no case verdict does.
 
 ## [0.2.1] - 2026-11-29
 
