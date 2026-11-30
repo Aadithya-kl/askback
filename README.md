@@ -370,7 +370,8 @@ and a degradation gate.
 matches, cuts replies to 200 characters and withholds retrieved passages; `metrics_only` keeps
 verdicts and scores and no text; `full` is for your own machine and is refused when `CI` is
 set. `ci` does **not** promise that a 200-character excerpt is free of internal content: for
-anything where the answer itself is sensitive, use `metrics_only`. The JSON is canonical; HTML,
+anything where the answer itself is sensitive, use `metrics_only`. An error about a reply that could not be read is logged, and a log has no
+redaction mode, so it says what kind of body arrived and how large, never what it said. The JSON is canonical; HTML,
 Excel, markdown, [JUnit XML](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/junit.md) and [SARIF](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/sarif.md) are rendered from it.
 `reports/` is gitignored.
 

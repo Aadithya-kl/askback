@@ -222,8 +222,10 @@ class TestCompletion:
 class TestFailures:
     def test_an_error_event_fails_the_turn_and_leaves_the_session_usable(self, server: Any) -> None:
         with _adapter(server) as adapter:
-            with pytest.raises(AgentCallError, match="oops.*upstream failed"):
+            with pytest.raises(AgentCallError, match="error event 'oops'") as caught:
                 adapter.send("boom", session_id="s1")
+            # Named, never quoted: the message is logged, and a log has no redaction mode (F26).
+            assert "upstream failed" not in str(caught.value)
             assert adapter.send("hi", session_id="s1").reply == "You said: hi"
         assert len(server.state.connects) == 1
 

@@ -143,6 +143,26 @@ class TestRetry:
 
         assert isinstance(caught.value.__cause__, httpx.ReadTimeout)
 
+    @pytest.mark.parametrize(
+        ("status", "content_type", "attempts"),
+        [(200, "text/event-stream", 1), (422, "application/json", 1), (503, "text/plain", 2)],
+        ids=["not-json", "not-retried", "exhausted"],
+    )
+    def test_an_error_names_the_body_but_never_quotes_it(
+        self, router, sleeps: Sleeps, status: int, content_type: str, attempts: int
+    ) -> None:
+        """The message is logged as well as reported, and a log has no redaction mode (F26)."""
+        body = "jane.doe@example.com paid with 4111 1111 1111 1111"
+        router.post(URL).mock(
+            return_value=httpx.Response(status, text=body, headers={"content-type": content_type})
+        )
+        with make(sleeps, max_attempts=attempts) as adapter, pytest.raises(AgentCallError) as caught:
+            adapter.send("leave?", session_id="s")
+
+        message = str(caught.value)
+        assert "jane.doe" not in message and "4111" not in message and "paid" not in message
+        assert content_type in message and f"{len(body)} bytes" in message
+
     def test_one_attempt_means_no_retry_at_all(self, router, sleeps: Sleeps) -> None:
         route = router.post(URL).mock(return_value=httpx.Response(503))
         with make(sleeps, max_attempts=1) as adapter, pytest.raises(AgentCallError):

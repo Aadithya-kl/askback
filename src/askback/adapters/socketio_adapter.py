@@ -670,8 +670,8 @@ class SocketIOAdapter(AdapterLifecycle):
             last = time.monotonic()
             if kind == "error":
                 raise AgentCallError(
-                    f"{self._endpoint} sent error event {event!r} for session {session_id!r}: "
-                    f"{_snippet(payload)}"
+                    f"{self._endpoint} sent error event {event!r} for session {session_id!r} "
+                    f"({_described(payload)})"
                 )
             if isinstance(payload, dict):
                 _merge(merged, payload)
@@ -762,9 +762,12 @@ def _merge(into: dict[str, Any], payload: Mapping[str, Any]) -> None:
             into[key] = list(value) if isinstance(value, list) else value
 
 
-def _snippet(payload: Any) -> str:
-    text = " ".join(str(payload).split())
-    return text[:200] + ("..." if len(text) > 200 else "") or "(empty)"
+def _described(payload: Any) -> str:
+    """An event payload as an error message may name it: its type and size, never its content.
+
+    The message is logged as well as reported, and a log has no redaction mode (finding F26).
+    """
+    return f"a {type(payload).__name__} of {len(str(payload))} characters; payload not shown"
 
 
 def _events_from(raw: Any) -> Events:

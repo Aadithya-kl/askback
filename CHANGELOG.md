@@ -7,6 +7,17 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+### Fixed
+
+- **An agent's reply could reach the console, and so a CI log, in every redaction mode.** When
+  a reply could not be read (not JSON, a non-retried HTTP status, retries exhausted, a Socket.IO
+  error event), the adapter quoted up to 200 characters of it into the error, and the runner
+  logged that error. Redaction governs report files, not the log, so the excerpt was printed
+  under `metrics_only` too. Errors now name the body's content type and size and quote none of
+  it; `tools/probe_agent.py` shows the bytes on your own terminal. Found against a real agent
+  (Open WebUI, plan step 1.4, finding F26). `AgentCallError` already promised "never include a
+  payload value"; the adapters now keep that promise.
+
 ## [0.2.1] - 2026-11-29
 
 ### Added

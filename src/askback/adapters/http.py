@@ -328,12 +328,12 @@ class HTTPAdapter(AdapterLifecycle):
             if response.status_code not in RETRYABLE_STATUSES:
                 raise AgentCallError(
                     f"{self._endpoint} answered HTTP {response.status_code}, which is not "
-                    f"retried: {_snippet(response)}"
+                    f"retried ({_described(response)})"
                 )
             if last:
                 raise AgentCallError(
                     f"{self._endpoint} still answering HTTP {response.status_code} after "
-                    f"{attempt} attempt(s): {_snippet(response)}"
+                    f"{attempt} attempt(s) ({_described(response)})"
                 )
             self._wait(
                 attempt,
@@ -470,8 +470,7 @@ def _json_object(response: httpx.Response) -> dict[str, Any]:
         payload = response.json()
     except ValueError as exc:
         raise AgentCallError(
-            f"response was not JSON (HTTP {response.status_code}, "
-            f"content-type {response.headers.get('content-type', 'none')!r}): {_snippet(response)}"
+            f"response was not JSON (HTTP {response.status_code}, {_described(response)})"
         ) from exc
     if not isinstance(payload, dict):
         raise AgentCallError(
@@ -497,10 +496,18 @@ def _retry_after(value: str | None) -> float | None:
     return max(0.0, (when - datetime.now(UTC)).total_seconds())
 
 
-def _snippet(response: httpx.Response) -> str:
-    """A short, single-line look at a body, for an error message."""
-    text = " ".join(response.text.split())
-    return text[:200] + ("..." if len(text) > 200 else "") or "(empty body)"
+def _described(response: httpx.Response) -> str:
+    """A body as an error message may name it: its type and size, never a byte of it.
+
+    The message is logged as well as reported, and a log has no redaction mode, so an
+    excerpt here reached the console under `metrics_only` (finding F26). The probe exists
+    to show the bytes, on the operator's own terminal.
+    """
+    kind = response.headers.get("content-type", "none")
+    return (
+        f"content-type {kind!r}, {len(response.content)} bytes; body not shown, as it may hold "
+        "personal data (tools/probe_agent.py shows it)"
+    )
 
 
 __all__ = [
