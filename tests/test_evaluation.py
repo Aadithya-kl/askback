@@ -18,7 +18,7 @@ from askback.core.contracts import (
 )
 from askback.core.errors import ConfigError, DatasetError
 from askback.datasets.schema import Expectations, TestCase, Turn
-from askback.evaluation.base import EvalResult
+from askback.evaluation.base import EvalResult, Evaluator
 from askback.evaluation.calibration import load_calibration
 from askback.evaluation.engine import EvaluationEngine
 from askback.evaluation.llm_judge import (
@@ -715,6 +715,72 @@ class TestEvaluationEngine:
         results, score, passed = grade(engine, one_turn(), make_response())
         assert all(r.skipped for r in results)
         assert score == 0.0 and not passed
+
+
+class TestASkippedResultNeverPassed:
+    """F41: a skipped result graded nothing, so it must not say it passed.
+
+    Found on PrivateGPT (step 1.5): all 42 skipped results in the run carried `passed: true`.
+    Nothing in this repository read the field on a skip, but the JSON report serialises it,
+    and any consumer reading `results[].passed` counted every skip as a pass.
+    """
+
+    def test_an_evaluator_with_nothing_to_assert_does_not_pass(self) -> None:
+        # Absent input: no expected docs, nothing retrieved.
+        result = grade(RagEvaluator(), one_turn(), make_response(retrieved=[], citations=[]))
+        assert result.skipped and not result.passed
+
+    def test_a_judge_with_no_reference_answer_does_not_pass(self) -> None:
+        result = grade(LLMJudgeEvaluator(), one_turn(), make_response())
+        assert result.skipped and not result.passed
+
+    def test_a_citation_check_the_turn_did_not_ask_for_does_not_pass(self) -> None:
+        from askback.evaluation.citation_eval import CitationExistenceEvaluator
+
+        result = grade(CitationExistenceEvaluator(), one_turn(), make_response())
+        assert result.skipped and not result.passed
+
+    def test_a_skipped_result_built_as_passed_does_not_pass(self) -> None:
+        # Wrong input: a constructor that says both. Skipped wins, whatever its checks say.
+        passing = Evaluator.check("c", True)
+        result = EvalResult(evaluator="x", score=1.0, passed=True, checks=[passing], skipped=True)
+        assert not result.passed
+        assert result.to_dict()["passed"] is False
+
+    def test_an_old_report_row_saying_both_loads_as_not_passed(self) -> None:
+        # Reports and baselines written before the fix carry `skipped: true, passed: true`.
+        row = {"evaluator": "rag", "score": 1.0, "passed": True, "skipped": True, "checks": []}
+        assert not EvalResult.from_dict(row).passed
+
+    def test_the_verdict_of_a_turn_is_unchanged(self) -> None:
+        # The engine never read `passed` on a skip; flipping it must not move a verdict.
+        engine = EvaluationEngine([RuleBasedEvaluator(), LLMJudgeEvaluator()])
+        results, score, passed = grade(engine, one_turn(), make_response())
+        assert [r.passed for r in results if r.skipped] == [False]
+        assert score == 1.0 and passed
+
+
+class TestTheReportSaysWhyOnlyWhenItKnows:
+    """F41, the HTML half: every skip was captioned "the case declares nothing for this
+    evaluator". On PrivateGPT that was false for a case that asked for citation verification."""
+
+    def _html(self, result: EvalResult) -> str:
+        from askback.reporting.html_report import _checks_table
+
+        return _checks_table([result])
+
+    def test_a_skip_with_no_recorded_reason_does_not_invent_one(self) -> None:
+        html = self._html(EvalResult(evaluator="citation_existence", skipped=True))
+        assert "declares nothing" not in html
+        assert "does not record why" in html
+
+    def test_a_skip_that_holds_its_reason_shows_it(self) -> None:
+        check = Evaluator.check(
+            "citations_found", False, detail="no chapter, page or document citation could be read"
+        )
+        html = self._html(EvalResult(evaluator="citation_existence", checks=[check], skipped=True))
+        assert "no chapter, page or document citation could be read" in html
+        assert "declares nothing" not in html
 
 
 class TestRegression:

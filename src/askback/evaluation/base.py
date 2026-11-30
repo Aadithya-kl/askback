@@ -118,7 +118,9 @@ class EvalResult:
     score: float = 0.0
     passed: bool = True
     checks: list[Check] = field(default_factory=list)
-    #: True when the case declared nothing for this evaluator to assert.
+    #: True when this result graded nothing: the case asked nothing of the evaluator, or it had
+    #: nothing it could verify. Why, when recorded, is in `checks` or `unmeasured`; often it is
+    #: not recorded at all (finding P1). A skipped result never passed: see `__post_init__`.
     skipped: bool = False
     #: Check name -> why it could not run: its input was never sent. Neither a pass nor a
     #: failure, and listed so that a missing check is visible rather than absent.
@@ -128,6 +130,14 @@ class EvalResult:
     degraded: str | None = None
     #: Set only when a metered judge was involved, so a free run says nothing.
     judge: JudgeUsage | None = None
+
+    def __post_init__(self) -> None:
+        # A result that graded nothing did not pass (finding F41). Every skip used to carry
+        # `passed: true`, and the JSON report published it; nothing here read it, but a
+        # consumer of the file would count each skip as a pass. Enforced here, not at each
+        # constructor, so that no evaluator and no report written before the fix brings it back.
+        if self.skipped:
+            self.passed = False
 
     @property
     def failures(self) -> list[Check]:
@@ -243,7 +253,7 @@ class Evaluator(ABC):
             return EvalResult(
                 evaluator=self.name,
                 score=1.0,
-                passed=True,
+                passed=False,
                 skipped=True,
                 unmeasured=dict(unmeasured or {}),
             )

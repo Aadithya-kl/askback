@@ -269,9 +269,14 @@ def _checks_table(results: Sequence[EvalResult]) -> str:
                 f'<td colspan="3" class="meta">not measured &mdash; {escape(reason)}</td></tr>'
             )
         if result.skipped:
+            # Say why only when the result says why. "The case declares nothing" was printed
+            # for every skip, and was false for one that had been asked and verified nothing
+            # (finding F41): a stated wrong reason is worse than none.
+            reasons = "; ".join(c.detail for c in result.checks if c.detail)
+            why = escape(reasons) if reasons else "the report does not record why"
             rows.append(
                 f'<tr><td><code>{escape(result.evaluator)}</code></td><td colspan="3" class="meta">'
-                "skipped &mdash; the case declares nothing for this evaluator</td></tr>"
+                f"skipped &mdash; {why}</td></tr>"
             )
             continue
         for check in result.checks:

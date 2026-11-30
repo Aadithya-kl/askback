@@ -306,7 +306,7 @@ class LLMJudgeEvaluator(Evaluator):
     def _grade(self, turn: Turn, response: ChatResponse, rounds: Sequence[Round]) -> EvalResult:
         # Without a reference answer there is nothing to judge against.
         if not turn.expect.reference_answer.strip():
-            return EvalResult(evaluator=self.name, score=1.0, passed=True, skipped=True)
+            return EvalResult(evaluator=self.name, score=1.0, passed=False, skipped=True)
 
         # A judge written before rounds existed takes (turn, response) only.
         verdict = self.judge.score(turn, response, rounds) if rounds else self.judge.score(turn, response)
