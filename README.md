@@ -379,6 +379,19 @@ nightly run with a model judge under a spending ceiling. The nightly runs only w
 configured; with none it reports itself **skipped, with the reason**, and a nightly that cannot
 grade is red, never green. Actions are pinned by commit SHA and dev tools by `constraints.txt`.
 
+### In GitHub Actions
+
+```yaml
+- uses: Raj-Purohith-Arjun/askback-action@v1
+  with:
+    config: askback.yaml
+```
+
+That is the askback step, not a whole workflow: before it, check your repository out and start
+your agent, or point the config at a deployed one. It runs askback 0.2.0 and fails the job on its
+exit code. The job summary says how much went unmeasured.
+[Inputs and outputs](https://github.com/Raj-Purohith-Arjun/askback-action#readme).
+
 ## From Python
 
 > **A pass rate is not a verdict.** A run can pass most of its cases and still fail on one

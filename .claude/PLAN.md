@@ -95,7 +95,7 @@ Phase 3 — where the users already are
 - [x] `3.2` `pytest-askback` — `58e9a3b`. xdist declared unsupported, not run
 - [x] `3.3` JUnit XML output — `e21d2ab` and the gates commit after it. Done-when amended 2026-11-29, see the step
 - [x] `3.4` SARIF output — `bc409be`. Annotation seen on throwaway pull request #6, closed unmerged, 2026-11-29
-- [ ] `3.5` The GitHub Action (separate repository)
+- [x] `3.5` The GitHub Action (separate repository) — `Raj-Purohith-Arjun/askback-action`, `86c4935` (`v1.0.0`, `v1`), and the README block here. Gate observed on a scratch repository 2026-11-29, see the step
 - [ ] `3.6` The pull-request comment
 - [ ] `3.7` Evaluator plugin discovery (entry points)
 
@@ -900,6 +900,22 @@ exit code, pass rate and report path; SARIF upload and the pull-request comment 
 own CI runs it against `examples/toy-agent` so the action is tested, not just published.
 
 **Done when.** A three-line workflow in a scratch repository gates on a finding.
+
+**Observed 2026-11-29**, in `askback-action-scratch`, a public repository made for this and then
+to be deleted, so what it showed is recorded here.
+
+**What "three-line" means.** The three lines are the askback step: `uses: …@v1`, `with:`,
+`config: askback.yaml`. The workflow also checked the repository out and started the toy agent.
+Those are the user's own context, which any real user has too, and are not part of the three
+lines. The repository held the toy agent, its suite and its config from `v0.2.0`.
+
+| Agent | askback step | Printed | Run (gone with the repository) |
+|---|---|---|---|
+| with its flaw | failure, exit 1 | 3 of 4 passed; pass rate and critical gates failed, both naming `faq/faq-parking`; 23 checks unmeasured | 46330862673, commit `ff12616` |
+| `--fixed`, the control | success | 4 of 4 passed; 22 checks unmeasured | 46330908165, commit `064c1a9` |
+
+Both resolved `@v1` to `86c4935`. **Not shown:** the pull request comment against a real pull
+request, a fork's pull request, or a runner other than `ubuntu-latest`.
 
 ## 3.6 The pull-request comment
 
