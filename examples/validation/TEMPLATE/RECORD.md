@@ -52,6 +52,10 @@ valid, but it is no longer a validation record and belongs in a private note.
   commands. A tag alone can be moved.
 - **Exact commands, verbatim, in order:** (a code block; include every manual step such as
   creating an admin account, building an app in a UI, importing a document set)
+- **State the agent keeps between conversations** (per-user memory, saved preferences, documents
+  attached to an account): seed it on an account only the cases written for it use, and say which.
+  On a shared test account it reaches every case and moves scores in either direction, silently
+  (Open WebUI record, S3).
 - **Model behind it:** name, size, quantisation or version, and how it was obtained. Answers
   depend on it, so two agents on the same model will correlate (see `docs/VALIDATION.md`).
 - **What the agent was given to answer from:** documents ingested, knowledge base, system

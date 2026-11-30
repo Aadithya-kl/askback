@@ -334,11 +334,13 @@ of Ollama with `llama3.2:1b`; answer quality says nothing about a deployed agent
   0.2.2**: a run in which no check reached a verdict has one verdict, exit 3. It moved 3 of 14
   run verdicts in the repository (these three transport runs) and no case verdict.
 - The cross-user "must not leak" case passed while its positive control failed, and a suite
-  cannot tie the two together (F28). On the wire the memory never entered the second user's
-  prompt.
+  cannot tie the two together (F28). **The isolation result is therefore not trustworthy for this
+  agent and is not reported as a pass.** A token count on the wire is consistent with isolation;
+  it is a manual observation, not a harness result.
 - A refusal ending in a question was read as a clarification again (F30, the F25 detector).
-- Run 1 had a flaw of ours (S3: the seeded memory reached unrelated cases). Fixing it moved one
-  case verdict.
+- Run 1 had a flaw of ours (S3, suite-flaw): saved test memory bled into unrelated cases.
+  Fixing it flipped `multiturn-recall` from fail to pass. Any agent with persistent memory sets
+  this trap, and it moves a score silently in either direction; the template now says so.
 
 F28 to F30 and F8 are carried to step 1.8; nothing in `src/` changed during the step.
 
