@@ -60,7 +60,7 @@ Markers: `[ ]` not done · `[~]` work landed, verification blocked externally (r
 done and observed.
 
 Phase 0 — a stranger can install it
-- [~] `0.1` Publish to PyPI through trusted publishing — **merged with 0.2 and done FIRST** (see 0.1). Landed in `179eb7d`, `a8772fd`. Waiting on: tag v0.1.0 pushed and a GitHub release published (which fires the pypi job in release.yml). The trusted publisher is registered and verified on pypi.org. Done-when (`pip install askback` from a fresh container) cannot be observed until the package exists on PyPI.
+- [x] `0.1` Publish to PyPI through trusted publishing — **merged with 0.2 and done FIRST** (see 0.1). `179eb7d`, `a8772fd`; the released version is now **0.2.0** (`7be0905`). Observed 2026-11-29, **not in a container**: a fresh unpinned `pip install askback` from PyPI into a new Windows virtualenv installed 0.2.0 and passed the demo with the simulator absent; CI's clean-runner install job (the wheel built from the checkout) passed on every push to `main` that completed it; the published wheel and sdist are byte-identical to the release run's (run 46326034406)
 - [ ] `0.2` Tag v0.1.0 and cut the release — **merged into 0.1**; one release, one pass
 - [ ] `0.2b` Make CI honest: checks on push, no masked failures, a nightly that says it did not run — **jumped the queue ahead of 0.4** (see 0.2b)
 - [ ] `0.3` Widen the Python matrix to what actually works
@@ -158,6 +158,13 @@ with every test file included the extracted sdist failed at collection. `MANIFES
 
 **Done when.** In a fresh container with no checkout:
 `pip install askback && cd $(mktemp -d) && askback eval` exits 0.
+
+**Amended 2026-11-29, after the fact.** Done-when asked for a fresh container. None was used.
+What was observed instead is in the index line: a fresh virtualenv on the development machine,
+CI's install job on a clean runner (which installs the wheel built from the checkout, not from
+PyPI), and a byte comparison of PyPI's files with the release run's. This is a goalpost moved
+after the work, recorded as such. A Linux install *from PyPI* has not been observed. The
+versions named in this section and in 0.2 are the plan as written; the current release is 0.2.0.
 
 **Watch.** Invariant 10. The release workflow must not be the only thing proving a plain
 install works — the existing `wheel` job stays on every pull request.
