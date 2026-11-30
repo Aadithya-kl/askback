@@ -194,7 +194,7 @@ Fixed before the first run so the five become one table. Each record's header fi
 | Agent | Transport result | Evaluator results ran / skipped | Skips traced to a cause (of all) | Findings: agent / harness / suite | Defaults wrong |
 |---|---|---|---|---|---|
 | Ollama | plain JSON with `stream: false`; streaming default not run; probe failed | 55 / 51 | 51 of 51 (1 from the report alone) | 2 / 9 / 2 | adapter and `ChatResponse` defaults for absent fields; clarification detector on a chatty reply |
-| Open WebUI | | | | | |
+| Open WebUI | plain JSON works; SSE and the UI's Socket.IO replies are errors; probe failed | 125 / 117 | 117 of 117 (1 from the report alone) | 3 / 6 / 1 | clarification detector on a refusal that ends in a question |
 | PrivateGPT | | | | | |
 | Onyx | | | | | |
 | Dify | | | | | |
@@ -317,6 +317,28 @@ reading only a status that was sent: `rule_based.expected_status` (`answered` ma
 - Only a list of two-key entries is supported. Whether agents 2 to 5 fit it is unknown until
   steps 1.4 to 1.7.
 
+### Open WebUI (step 1.4, 2026-11-29)
+
+Record: `examples/validation/open-webui/RECORD.md`. Pinned container images, `v0.13.4` in front
+of Ollama with `llama3.2:1b`; answer quality says nothing about a deployed agent.
+
+- Run 2: 11 of 18 passed, every passing check on reply text alone, 275 checks unmeasured. Neither
+  control passed.
+- **The slot's question:** the plain JSON API works. SSE, the web UI's request shape (reply over
+  Socket.IO) and the `socketio` adapter each end in an error with score 0; only the SSE error
+  names the transport. No hang past the timeout, no fragment graded, nothing green (F29).
+- An unparseable response body is **printed to the console unredacted**, PII included, even under
+  `metrics_only` (F26, reproduced against a local stub).
+- A run in which every case errored prints "PASSED: no critical checks failed" (F27).
+- The cross-user "must not leak" case passed while its positive control failed, and a suite
+  cannot tie the two together (F28). On the wire the memory never entered the second user's
+  prompt.
+- A refusal ending in a question was read as a clarification again (F30, the F25 detector).
+- Run 1 had a flaw of ours (S3: the seeded memory reached unrelated cases). Fixing it moved one
+  case verdict.
+
+F26 to F30 and F8 are carried to step 1.8; nothing in `src/` changed.
+
 ## Hardware constraint
 
 Recorded 2026-11-22. Phase 1 started on a Windows machine with about 7.9 GB of RAM, where four of
@@ -325,3 +347,6 @@ expected around 2026-12-02; no lighter agent is substituted, because the shortli
 wire-format coverage. `2.0` waits on those runs. In the meantime `3.1`, `3.3` and `3.4` may run
 out of plan order. Step 1.3 ran on the small machine with the deviations its record states.
 
+**Update, 2026-11-29:** the 24 GB machine is in use, with Docker Desktop. Step 1.4 ran on it with
+a 15.5 GiB Docker memory limit. Steps 1.5 to 1.7 are no longer blocked by hardware; whether
+Onyx's estimated 8 to 16 GB fits that limit is not yet known.

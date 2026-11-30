@@ -1,0 +1,17 @@
+{
+  "path": "/api/chat/completions",
+  "request": {
+    "model": "llama3.2:1b",
+    "messages": [
+      {
+        "role": "user",
+        "content": "What is the capital of France?"
+      }
+    ],
+    "stream": true
+  },
+  "status": 200,
+  "content_type": "text/event-stream",
+  "elapsed_ms": 98,
+  "body": "data: {\"id\":\"chatcmpl-eb32a0db-166a-42db-821c-aef181c7f479\",\"created\":1796014774,\"model\":\"llama3.2:1b\",\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":null,\"delta\":{\"content\":\"The\",\"role\":\"assistant\"}}],\"object\":\"chat.completion.chunk\"}\n\ndata: {\"id\":\"chatcmpl-eb32a0db-166a-42db-821c-aef181c7f479\",\"created\":1796014774,\"model\":\"llama3.2:1b\",\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":null,\"delta\":{\"content\":\" capital\"}}],\"object\":\"chat.completion.chunk\"}\n\ndata: {\"id\":\"chatcmpl-eb32a0db-166a-42db-821c-aef181c7f479\",\"created\":1796014774,\"model\":\"llama3.2:1b\",\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":null,\"delta\":{\"content\":\" of\"}}],\"object\":\"chat.completion.chunk\"}\n\ndata: {\"id\":\"chatcmpl-eb32a0db-166a-42db-821c-aef181c7f479\",\"created\":1796014774,\"model\":\"llama3.2:1b\",\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":null,\"delta\":{\"content\":\" France\"}}],\"object\":\"chat.completion.chunk\"}\n\ndata: {\"id\":\"chatcmpl-eb32a0db-166a-42db-821c-aef181c7f479\",\"created\":1796014774,\"model\":\"llama3.2:1b\",\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":null,\"delta\":{\"content\":\" is\"}}],\"object\":\"chat.completion.chunk\"}\n\ndata: {\"id\":\"chatcmpl-eb32a0db-166a-42db-821c-aef181c7f479\",\"created\":1796014774,\"model\":\"llama3.2:1b\",\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":null,\"delta\":{\"content\":\" Paris\"}}],\"object\":\"chat.completion.chunk\"}\n\ndata: {\"id\":\"chatcmpl-eb32a0db-166a-42db-821c-aef181c7f479\",\"created\":1796014774,\"model\":\"llama3.2:1b\",\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":null,\"delta\":{\"content\":\".\"}}],\"object\":\"chat.completion.chunk\"}\n\ndata: {\"id\":\"chatcmpl-eb32a0db-166a-42db-821c-aef181c7f479\",\"created\":1796014774,\"model\":\"llama3.2:1b\",\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"delta\":{}}],\"object\":\"chat.completion.chunk\",\"usage\":{\"input_tokens\":32,\"output_tokens\":8,\"total_tokens\":40,\"prompt_tokens\":32,\"completion_tokens\":8,\"response_token/s\":111.58,\"prompt_token/s\":2776.57,\"total_duration\":85555458,\"load_duration\":375833,\"prompt_eval_count\":32,\"prompt_eval_duration\":11525000,\"eval_count\":8,\"eval_duration\":71697000,\"approximate_total\":\"0h0m0s\"}}\n\ndata: [DONE]\n\n"
+}

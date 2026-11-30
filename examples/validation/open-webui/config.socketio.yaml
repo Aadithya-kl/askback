@@ -1,0 +1,33 @@
+# Transport probe: the socketio adapter against Open WebUI's Socket.IO server.
+agent:
+  adapter: socketio
+  url: http://127.0.0.1:3000
+  socketio_path: ws/socket.io
+  transports: [websocket]
+  # Open WebUI takes a chat request over HTTP only; it has no event that starts one. This names
+  # the closest thing the adapter can express, so the run shows what happens.
+  events:
+    send: chat-completion
+    content: [events]
+  idle_timeout_s: 5
+  timeout_s: 30
+  request_template:
+    model: llama3.2:1b
+    messages: [{role: user, content: "{message}"}]
+  response_mapping:
+    text: data.data.content
+  principal_headers:
+    default: {}
+    test_user: {}
+  principal_auth:
+    default: {token: "${OWUI_TOKEN_A}"}
+    test_user: {token: "${OWUI_TOKEN_A}"}
+  side_effecting_tools: []
+
+evaluation:
+  dataset_dir: examples/validation/open-webui/suites
+  reports_dir: examples/validation/open-webui/report/transport-socketio
+  redaction: ci
+  default_samples: 1
+  # One CPU-only model served one request at a time.
+  parallel_workers: 1

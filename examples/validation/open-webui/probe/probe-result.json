@@ -1,0 +1,146 @@
+{
+  "transport": "http",
+  "accepted": null,
+  "attempts": [
+    {
+      "url": "http://127.0.0.1:3000/api/chat/completions",
+      "request_shape": "message",
+      "request_body": {
+        "message": "What is the capital of France?"
+      },
+      "response": {
+        "status": 400,
+        "content_type": "application/json",
+        "elapsed_ms": 21.0,
+        "body": {
+          "detail": "Model not found"
+        },
+        "error": "HTTP 400"
+      }
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/chat/completions",
+      "request_shape": "query",
+      "request_body": {
+        "query": "What is the capital of France?"
+      },
+      "response": {
+        "status": 400,
+        "content_type": "application/json",
+        "elapsed_ms": 4.4,
+        "body": {
+          "detail": "Model not found"
+        },
+        "error": "HTTP 400"
+      }
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/chat/completions",
+      "request_shape": "question",
+      "request_body": {
+        "question": "What is the capital of France?"
+      },
+      "response": {
+        "status": 400,
+        "content_type": "application/json",
+        "elapsed_ms": 3.8,
+        "body": {
+          "detail": "Model not found"
+        },
+        "error": "HTTP 400"
+      }
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/chat/completions",
+      "request_shape": "text",
+      "request_body": {
+        "text": "What is the capital of France?"
+      },
+      "response": {
+        "status": 400,
+        "content_type": "application/json",
+        "elapsed_ms": 3.7,
+        "body": {
+          "detail": "Model not found"
+        },
+        "error": "HTTP 400"
+      }
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/chat/completions",
+      "request_shape": "input",
+      "request_body": {
+        "input": "What is the capital of France?"
+      },
+      "response": {
+        "status": 400,
+        "content_type": "application/json",
+        "elapsed_ms": 3.9,
+        "body": {
+          "detail": "Model not found"
+        },
+        "error": "HTTP 400"
+      }
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/chat/completions",
+      "request_shape": "prompt",
+      "request_body": {
+        "prompt": "What is the capital of France?"
+      },
+      "response": {
+        "status": 400,
+        "content_type": "application/json",
+        "elapsed_ms": 3.6,
+        "body": {
+          "detail": "Model not found"
+        },
+        "error": "HTTP 400"
+      }
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/chat/completions",
+      "request_shape": "openai-style",
+      "request_body": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "What is the capital of France?"
+          }
+        ]
+      },
+      "response": {
+        "status": 400,
+        "content_type": "application/json",
+        "elapsed_ms": 3.0,
+        "body": {
+          "detail": "Model not found"
+        },
+        "error": "HTTP 400"
+      }
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/chat/completions",
+      "request_shape": "message+session",
+      "request_body": {
+        "message": "What is the capital of France?",
+        "session_id": "probe-session-1"
+      },
+      "response": {
+        "status": 400,
+        "content_type": "application/json",
+        "elapsed_ms": 2.9,
+        "body": {
+          "detail": "Model not found"
+        },
+        "error": "HTTP 400"
+      }
+    }
+  ],
+  "probe_metadata": {
+    "url": "http://127.0.0.1:3000/api/chat/completions",
+    "message": "What is the capital of France?",
+    "python": "3.12.16",
+    "captured_at": "2026-11-29T22:59:22-0600"
+  }
+}

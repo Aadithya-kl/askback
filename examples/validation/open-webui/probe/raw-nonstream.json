@@ -1,0 +1,17 @@
+{
+  "path": "/api/chat/completions",
+  "request": {
+    "model": "llama3.2:1b",
+    "messages": [
+      {
+        "role": "user",
+        "content": "What is the capital of France?"
+      }
+    ],
+    "stream": false
+  },
+  "status": 200,
+  "content_type": "application/json",
+  "elapsed_ms": 1973,
+  "body": "{\"id\":\"llama3.2:1b-657e0a5d-3f97-4384-847a-8e45660b3c6b\",\"created\":1796014774,\"model\":\"llama3.2:1b\",\"choices\":[{\"index\":0,\"logprobs\":null,\"finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"The capital of France is Paris.\"}}],\"object\":\"chat.completion\",\"usage\":{\"input_tokens\":32,\"output_tokens\":8,\"total_tokens\":40,\"prompt_tokens\":32,\"completion_tokens\":8,\"response_token/s\":114.85,\"prompt_token/s\":592.72,\"total_duration\":1938652543,\"load_duration\":1803821126,\"prompt_eval_count\":32,\"prompt_eval_duration\":53988000,\"eval_count\":8,\"eval_duration\":69654000,\"approximate_total\":\"0h0m1s\"}}"
+}

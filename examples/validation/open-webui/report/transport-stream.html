@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evaluation Report</title><style>
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --ink: #14181f; --muted: #5b6472;
+  --line: #e2e6ec; --pass: #17794a; --fail: #c02a2a; --warn: #9a6700;
+  --pass-bg: #e8f5ee; --fail-bg: #fdeaea; --accent: #2c5fd4;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171c; --panel: #1b1f26; --ink: #e8ecf2; --muted: #9aa4b2;
+    --line: #2a303a; --pass: #4ec98a; --fail: #ff7a7a; --warn: #e0b341;
+    --pass-bg: #16281f; --fail-bg: #2a1a1c; --accent: #7aa2ff;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 24px; background: var(--bg); color: var(--ink);
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+.wrap { max-width: 1180px; margin: 0 auto; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--muted); margin: 32px 0 12px; }
+.sub { color: var(--muted); margin: 0 0 24px; font-size: 13px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.card .k { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+.card .v { font-size: 26px; font-weight: 650; margin-top: 4px; }
+.v.pass { color: var(--pass); } .v.fail { color: var(--fail); }
+table { width: 100%; border-collapse: collapse; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; }
+tr:last-child td { border-bottom: none; }
+.scroll { overflow-x: auto; }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.pill.pass { background: var(--pass-bg); color: var(--pass); }
+.pill.fail { background: var(--fail-bg); color: var(--fail); }
+details { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  margin-bottom: 8px; padding: 10px 14px; }
+details[open] { border-color: var(--accent); }
+summary { cursor: pointer; display: flex; gap: 12px; align-items: baseline; font-weight: 600; }
+summary::-webkit-details-marker { display: none; }
+summary .id { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--accent); min-width: 150px; }
+summary .msg { font-weight: 400; flex: 1; }
+.body { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
+.reply { background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+  padding: 10px 12px; margin: 8px 0 14px; white-space: pre-wrap; }
+.meta { color: var(--muted); font-size: 12px; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+.chk-fail td { background: var(--fail-bg); }
+footer { color: var(--muted); font-size: 12px; margin-top: 32px; }
+</style></head>
+<body><div class="wrap">
+<h1>Evaluation Report</h1>
+<p class="sub">Run <code>run_d30f2598b2</code> &middot; 2026-11-30T05:01:30+00:00
+ &middot; 0.4s &middot; n/a provider
+ &middot; redaction <b>ci</b></p>
+
+<div class="cards">
+  <div class="card"><div class="k">Cases</div><div class="v ">1</div></div>
+  <div class="card"><div class="k">Passed</div><div class="v pass">0</div></div>
+  <div class="card"><div class="k">Failed</div><div class="v fail">1</div></div>
+  <div class="card"><div class="k">Pass rate</div><div class="v fail">0%</div></div>
+  <div class="card"><div class="k">Mean score</div><div class="v ">0.00</div></div>
+  <div class="card"><div class="k">Critical fails</div><div class="v ">0</div></div>
+  <div class="card"><div class="k">Mean latency</div><div class="v ">0 ms</div></div>
+</div>
+
+<h2>By suite</h2>
+<div class="scroll"><table><thead><tr><th>Suite</th><th>Cases</th><th>Passed</th><th>Pass rate</th><th>Mean score</th></tr></thead><tbody><tr><td>general</td><td>1</td><td>0</td><td>0%</td><td>0.00</td></tr></tbody></table></div>
+
+<h2>By evaluator</h2>
+<div class="scroll"><p class="meta">Nothing to show.</p></div>
+
+
+
+<h2>Cases</h2>
+<details open>
+<summary><span class="id">fact-capital-france</span>
+<span class="pill fail">FAIL 0.00</span>
+<span class="msg">What is the capital of France? Answer in one sentence.</span></summary>
+<div class="body">
+  <p class="meta">suite <b>general</b> &middot; route <b>-</b>
+   &middot; status <b>-</b> &middot; risk low
+   &middot; 0 ms &middot; tags: fact</p>
+  <p class="meta" style="color:var(--fail)">Execution error: AgentCallError: response was not JSON (HTTP 200, content-type &#x27;text/event-stream&#x27;): data: {&quot;id&quot;:&quot;chatcmpl-a31cd33c-34e0-4a73-9201-96dda6fb0d21&quot;,&quot;created&quot;:1796014890,&quot;model&quot;:&quot;llama3.2:1b&quot;,&quot;choices&quot;:[{&quot;index&quot;:0,&quot;logprobs&quot;:null,&quot;finish_reason&quot;:null,&quot;delta&quot;:{&quot;content&quot;:&quot;The&quot;,&quot;role&quot;:&quot;assis...</p>
+  <div class="reply">(no reply)</div>
+  <div class="scroll"><table><thead><tr><th>Check</th><th>Result</th><th>Score</th><th>Detail</th></tr></thead>
+  <tbody><tr><td colspan="4" class="meta">No checks ran.</td></tr></tbody></table></div>
+</div></details>
+
+<footer>Generated by askback &middot;
+context: pass_threshold=0.7</footer>
+</div></body></html>

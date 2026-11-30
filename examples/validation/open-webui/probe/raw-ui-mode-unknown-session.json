@@ -1,0 +1,20 @@
+{
+  "path": "/api/chat/completions",
+  "request": {
+    "model": "llama3.2:1b",
+    "messages": [
+      {
+        "role": "user",
+        "content": "What is the capital of France?"
+      }
+    ],
+    "stream": true,
+    "session_id": "no-such-session",
+    "chat_id": "7e5f9159-cbff-4e1f-b3ed-8df7fc41ef0d",
+    "id": "fc62a3b7-0bec-499d-8b9b-c6fc3b9f759e"
+  },
+  "status": 404,
+  "content_type": "application/json",
+  "elapsed_ms": 8,
+  "body": "{\"detail\":\"We could not find what you're looking for :/\"}"
+}

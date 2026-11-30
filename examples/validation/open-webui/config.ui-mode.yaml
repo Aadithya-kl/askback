@@ -1,0 +1,44 @@
+# Transport probe: the web-UI request shape through the http adapter.
+agent:
+  adapter: http
+  url: ${AGENT_URL:http://127.0.0.1:3000/api/chat/completions}
+  # Hand-written: the probe's eight shapes all failed with "Model not found".
+  # No chat_id or session_id is sent, so Open WebUI keeps no conversation: the adapter resends it.
+  request_template:
+    model: llama3.2:1b
+    stream: true
+    # What the web UI sends: a socket session id and a new chat. The reply then goes over
+    # Socket.IO. No socket is connected under this id, which is all an HTTP-only client can do.
+    session_id: "{session_id}"
+    id: "{session_id}"
+    chat_id: ""
+    parent_id: null
+    # Without this the saved memory is never recalled and the cross-user pair measures nothing.
+    features: {memory: true}
+  conversation:
+    history:
+      path: messages
+      include_current: true
+      role_key: role
+      content_key: content
+      user_role: user
+      agent_role: assistant
+  # Only what the raw response carries.
+  response_mapping:
+    text: choices.0.message.content
+  timeout_s: 120
+  # Two local accounts: the admin (owns the memory) and an ordinary user.
+  principal_headers:
+    default: {Authorization: "Bearer ${OWUI_TOKEN_A}"}
+    test_user: {Authorization: "Bearer ${OWUI_TOKEN_A}"}
+    user_b: {Authorization: "Bearer ${OWUI_TOKEN_B}"}
+  # The request declares no tools and no session, and no tool call was observed in this mode.
+  side_effecting_tools: []
+
+evaluation:
+  dataset_dir: examples/validation/open-webui/suites
+  reports_dir: examples/validation/open-webui/report/transport-ui-mode
+  redaction: ci
+  default_samples: 1
+  # One CPU-only model served one request at a time.
+  parallel_workers: 1
