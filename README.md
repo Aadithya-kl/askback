@@ -6,13 +6,11 @@
   </picture>
 </p>
 
-# askback
-
 [![PyPI version](https://img.shields.io/pypi/v/askback)](https://pypi.org/project/askback/)
 [![Python versions](https://img.shields.io/pypi/pyversions/askback)](https://pypi.org/project/askback/)
 [![CI](https://github.com/Raj-Purohith-Arjun/askback/actions/workflows/evaluate.yml/badge.svg?branch=main&event=push)](https://github.com/Raj-Purohith-Arjun/askback/actions/workflows/evaluate.yml)
 [![License](https://img.shields.io/github/license/Raj-Purohith-Arjun/askback)](https://github.com/Raj-Purohith-Arjun/askback/blob/main/LICENSE)
-[![Line coverage floor 90%](https://img.shields.io/badge/line%20coverage%20floor-90%25-brightgreen)](https://github.com/Raj-Purohith-Arjun/askback/actions/workflows/evaluate.yml)
+[![Line coverage floor](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2FRaj-Purohith-Arjun%2Faskback%2Fmain%2Fpyproject.toml&query=%24.tool.coverage.report.fail_under&label=line%20coverage%20floor&suffix=%25&color=brightgreen)](https://github.com/Raj-Purohith-Arjun/askback/actions/workflows/evaluate.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Raj-Purohith-Arjun/askback/badge)](https://scorecard.dev/viewer/?uri=github.com/Raj-Purohith-Arjun/askback)
 
 **Test a conversational agent the way it is actually used: over several turns, against its

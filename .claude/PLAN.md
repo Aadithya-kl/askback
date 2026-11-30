@@ -64,7 +64,7 @@ Phase 0 — a stranger can install it
 - ~~`0.2` Tag v0.1.0 and cut the release~~ — **struck 2026-11-29** (rule 4): merged into 0.1, no commit of its own. Released as v0.1.0, since superseded by v0.2.0
 - [x] `0.2b` Make CI honest: checks on push, no masked failures, a nightly that says it did not run — **jumped the queue ahead of 0.4** (see 0.2b). `d3ccb72`, `2b7ce48`. Verified 2026-11-29: four green `checks` jobs on pull request #1 at `2b7ce48` (run 44992974182); scheduled runs with no judge configured show `nightly-skipped` and skip `nightly`
 - [x] `0.3` Widen the Python matrix to what actually works — `2f82e17`. Verified 2026-11-29: four green `checks` legs, 3.11 to 3.14, on `ed10608` (run 46331442084); no prose claims an untested version
-- [ ] `0.4` Badges and repository metadata — `0e8f1e3`, image `9119fb9`. **Unmet, checked 2026-11-29:** `.github/social-preview.png` is not uploaded (`usesCustomOpenGraphImage` false), and the repository description and the image use a different sentence from the canonical one-liner in `docs/ROADMAP.md`, which the step says they copy exactly
+- [x] `0.4` Badges and repository metadata — `0e8f1e3`, image `9119fb9`, `1b5ebfe`. Verified 2026-11-29: the owner uploaded the social preview (`usesCustomOpenGraphImage` true); the description is the canonical one-liner; every badge reads a live source, the coverage floor from `pyproject.toml` on `main`
 - [x] `0.5` Issue and PR templates, CODEOWNERS — `0571c1f`. The owner confirmed the four forms live on the New issue page, 2026-11-29 (not observable from the session: it needs a sign-in); the mismatch form asks for `probe-result.json`
 - [x] `0.6` Dependabot, CodeQL, OpenSSF Scorecard — `dd221d6`; bumps `948ef8d`, `55abecb`. Verified 2026-11-29: badge live at **6.1** (run 46340103804), workflow tests pass, CodeQL green, Dependabot's first sha bump (#2) updated the comments. Branch-Protection scores 0: `main` has none. The 2026-11-24 failure was upstream (ossf/scorecard-action#1752); the pin was correct and did not change
 - [x] `0.7` Coverage measured, floor set, ratchet documented — `d14beca`, `f8340bb`. Verified 2026-11-29: floor line in the 3.14 log of run 46283520221; raising `fail_under` to 99 locally fails `coverage report`; badge and §10 present. Since `f8340bb` a passing log shows the total (92%) but no floor line
@@ -360,6 +360,9 @@ repository's dependency and secrets posture. What shipped is a static badge stat
 enforced floor, with `tests/test_workflow_files.py` failing if it drifts from `fail_under`.
 This is a goalpost moved after the work, recorded as such: a tested floor badge cannot lie,
 where a live number nobody reads can. Revisit if a coverage service is adopted anyway.
+
+**Amended 2026-11-29.** The badge now reads `fail_under` from `pyproject.toml` on `main`
+through shields, so it is no longer a typed-in string. It is still the floor, not a measurement.
 
 ## 0.8 README: install first, clone second
 

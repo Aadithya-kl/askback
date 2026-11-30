@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 import tomllib
+import urllib.parse
 from pathlib import Path
 from typing import Any
 
@@ -127,16 +128,23 @@ def test_coverage_is_a_ci_only_line_coverage_floor_on_the_3_14_leg_and_not_in_ad
     assert plain and all(s["if"] == "matrix.python != '3.14'" for s in plain), "no leg runs tests twice"
 
 
-def test_coverage_tools_are_pinned_and_the_readme_badge_states_the_floor() -> None:
+def test_coverage_tools_are_pinned_and_the_readme_badge_reads_the_floor() -> None:
     pinned = {
         line.split("==")[0].lower()
         for line in (ROOT / "constraints.txt").read_text("utf-8").splitlines()
         if "==" in line and not line.startswith("#")
     }
     assert {"coverage", "pytest-cov"} <= pinned, "the measuring tools move the number"
-    floor = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))["tool"]["coverage"]["report"][
-        "fail_under"
-    ]
-    badge = re.search(r"line%20coverage%20floor-(\d+)%25", (ROOT / "README.md").read_text("utf-8"))
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))
+    assert isinstance(pyproject["tool"]["coverage"]["report"]["fail_under"], int)
+    # The badge reads the number CI enforces, from main. A typed-in percentage is a claim
+    # nothing checks once the badge is looked at.
+    readme = (ROOT / "README.md").read_text("utf-8")
+    badge = re.search(r"\[!\[Line coverage floor\]\((\S+?)\)\]", readme)
     assert badge, "the README has no line-coverage badge"
-    assert int(badge.group(1)) == floor, "the badge and fail_under have drifted apart"
+    url = urllib.parse.urlsplit(badge[1])
+    query = urllib.parse.parse_qs(url.query)
+    assert (url.netloc, url.path) == ("img.shields.io", "/badge/dynamic/toml")
+    assert query["query"] == ["$.tool.coverage.report.fail_under"]
+    assert query["url"][0].endswith("/askback/main/pyproject.toml")
+    assert not re.search(r"img\.shields\.io/badge/(?!dynamic/)", readme), "a static badge"
