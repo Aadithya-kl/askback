@@ -16,7 +16,7 @@ why, not how.
 |---|---|
 | Framework | 12.3k lines under `src/askback`, 7.7k lines of tests, 769 passing |
 | Gates | `ruff`, `mypy --strict` with no exemption list, `pytest --strict-env` — all clean |
-| Validated against | the built-in demo agent, the bundled HR simulator, two example servers we wrote, and **one real agent, the degenerate case**: Ollama `v0.40.17` serving `llama3.2:1b` on a developer machine, a model server and not a deployed agent. Four more are pending ([VALIDATION.md](VALIDATION.md)). |
+| Validated against | the built-in demo agent, the bundled HR simulator, two example servers we wrote, and the real agents recorded in [VALIDATION.md](VALIDATION.md), the only place that keeps the count. Each is a local container from a public release, not a production deployment. |
 | Installable by a stranger | **Yes.** `pip install askback`: on PyPI since 0.1.0, tagged and released. |
 | Time from `pip install` to a finding about *your* agent | unbounded: you must write a config and a suite first |
 | Distribution surface | a CLI, and a workflow file to copy by hand |
@@ -92,9 +92,8 @@ README's first command is that, not `git clone`.
 
 When this phase was written, the README's first table said the framework had never been run
 against a real agent. That honesty was the right call and also the reason a serious reader
-closes the tab. The fix was not to soften the sentence. It was to make it untrue. One run since,
-against the degenerate case (Ollama serving a 1B model, a model server), has only begun that;
-four agents are pending.
+closes the tab. The fix was not to soften the sentence. It was to make it untrue. How far the runs
+since have got is recorded in [VALIDATION.md](VALIDATION.md), and only there.
 
 There are a dozen conversational agents on GitHub that anyone can run in a container:
 chat-over-your-docs assistants, support-bot starters, RAG templates, open deployments of
