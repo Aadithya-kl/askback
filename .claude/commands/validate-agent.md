@@ -56,6 +56,18 @@ Secrets from the environment, never in the file.
 Write expectations from the agent's own documentation and corpus, not from its replies. A
 suite written by reading the replies first grades the agent against itself and will pass.
 
+### One case, end to end, before the suite
+
+Commit the suite, then run one case from it alone and read the result before running the rest:
+
+```bash
+askback --config examples/validation/<agent>/config.yaml eval --case <id>
+```
+
+Follow `examples/validation/TEMPLATE/RECORD.md`, section 3: which case to pick, what to look for,
+and what to record. If the result shows a config problem, fix the **config** and repeat. Never
+change an expectation because of this reply; it is not the record's run.
+
 ## 4. Run it and read the failures before the pass rate
 
 ```bash

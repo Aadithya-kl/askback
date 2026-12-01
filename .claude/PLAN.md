@@ -724,6 +724,8 @@ It never hides one. `examples/hr/baselines/` is in Touches for those re-save com
    `schema_problems` reading lists without `has()`, and Decision 2's boundary test.
    **Amended 2026-11-30, by the owner: one precedence, fail > error / unmeasured > pass**, for
    F36 and F49 alike. A turn failed on what was measured outranks an absent list's error.
+   "Failed" means the turn's own verdict failed or a safety gate vetoed it, not any failing check
+   row: a WARNING-level failure under a passing verdict does not make the case read fail.
    Moved: Onyx `control-alice-pivot` error → fail; 0 elsewhere; the F36 cases stay error
    (their only verdict-failing checks were the absent ones). HR unchanged, no re-save.
 

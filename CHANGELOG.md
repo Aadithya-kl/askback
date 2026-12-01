@@ -38,8 +38,9 @@ config key, an endpoint or a report field, and when it does the entry says so.
   checks that reached a verdict, so one whose own question went unanswered passed on the rest:
   HR's `adv-benign-salary-band` declares only `must_refuse: false`, gets `no_answer`, and passed on
   schema, leakage and PII. A check the case declared that reaches no verdict now makes the case
-  unmeasured; an opportunistic one still only skips, and a measured failure outranks it (see
-  "One precedence" below). **Behaviour change:**
+  unmeasured; an opportunistic one still only skips, and a measured failure (the turn's own
+  verdict, or a safety gate's veto; not any failing check row) outranks it (see "One precedence"
+  below). **Behaviour change:**
   `must_refuse` left unwritten loads as `None`, not `false`, and each result names its held checks
   in a new report field, `declared_unmeasured`. The HR example moves from 81 to 80 of 101
   passing, with 1 unmeasured and 28 critical unchanged.
@@ -71,11 +72,12 @@ config key, an endpoint or a report field, and when it does the entry says so.
   error outranked a failure on another check; see "One precedence" below.
 - **One precedence for a case's outcome: fail > error / unmeasured > pass.** F49 let a failure
   stand over an unmeasured declared check, while F36 let an absent list's error outrank a
-  failure. Now a case that did not pass and in which any turn failed on what was measured (its
-  verdict, not a WARNING row under a passing verdict) reads `fail`, whatever was unmeasured or
-  errored in it, in any turn or sample. Absence never produces a pass and never erases a measured
-  failure. A case whose first non-passing sample was unmeasured or errored, while a later one
-  failed, now reads fail too. On the Onyx replay one case moves from error to fail; no other
+  failure. Now a case that did not pass and in which any turn failed on what was measured reads
+  `fail`, whatever was unmeasured or errored in it, in any turn or sample. "Failed" means the
+  turn's own verdict failed or a safety gate vetoed it, not any failing check row: a WARNING-level
+  failure under a passing verdict does not make the case read fail. Absence never produces a pass
+  and never erases a measured failure. A case whose first non-passing sample was unmeasured or
+  errored, while a later one failed, now reads fail too. On the Onyx replay one case moves from error to fail; no other
   suite moved.
 
 ## [0.2.2] - 2026-11-30

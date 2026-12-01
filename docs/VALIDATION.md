@@ -482,7 +482,9 @@ below.
 Taken from stage 2 ahead of the rest (`docs/FINDINGS-TRIAGE.md`, section 8). A case reaches `pass`
 only if every check it **declared** reached a verdict; a declared check left unmeasured makes the
 case unmeasured. An opportunistic check with no input still only skips. A measured failure
-outranks it: one precedence, fail > error / unmeasured > pass (see "One precedence" below).
+outranks it: one precedence, fail > error / unmeasured > pass, where "failed" means the turn's own
+verdict failed or a safety gate vetoed it, not any failing check row, so a WARNING-level failure
+under a passing verdict does not make the case read fail (see "One precedence" below).
 
 **Counted before the fix**, on fresh runs of all 8 suites above: **1** passing case held an
 unmeasured declared check, `adv-benign-salary-band`. Two PrivateGPT cases held one and already
@@ -566,7 +568,9 @@ one case declaring `min_citations`. These are exactly the moves below.
 
 An error counts in the summary's `errors`, is never a pass, and counts against the pass rate and
 suite floors as any errored case does (exit 1). As landed here the error outranked a failure on
-another check; it no longer does: one precedence, fail > error / unmeasured > pass (next section).
+another check; it no longer does: one precedence, fail > error / unmeasured > pass (next section),
+where "failed" means the turn's own verdict failed or a safety gate vetoed it, not any failing check
+row. A WARNING-level failure under a passing verdict does not make the case read fail.
 
 **Not done here:** the rest of group B. `refusal_behaviour` and `expected_status` on no status
 (the F9 remainder) still fail; `expected_tools` reads `tool_names` with no `has()` check, and
@@ -579,8 +583,9 @@ F36 and F49 stated two precedences. F49: a failure stands over an unmeasured dec
 (`1074941`): an absent declared list makes the case an error, and that outranks a failure on
 another check. Now one rule, by the owner's decision (`docs/FINDINGS-TRIAGE.md`, Decision 1 and
 section 8, amended): a case that did not pass and in which any turn **failed on what was
-measured** reads `fail`, whatever was unmeasured or errored in it, in that turn, another turn,
-or another sample. Only when nothing failed does `error` or `unmeasured` decide. Absence never
+measured** (the turn's own verdict failed, or a safety gate vetoed it; not any failing check row)
+reads `fail`, whatever was unmeasured or errored in it, in that turn, another turn, or another
+sample. Only when nothing failed does `error` or `unmeasured` decide. Absence never
 produces a pass and never erases a measured failure.
 
 "Failed on what was measured" is the engine's verdict on the turn (score threshold, a CRITICAL
@@ -588,6 +593,13 @@ failure, a failed policy) over results that graded something, or a critical gate
 reply nobody graded. Not a failing check row: a WARNING that fails under a passing verdict does
 not make a fail, or declaring a list the agent never sends would turn a case the same replies
 pass into a failure.
+
+**The consequence: a WARNING-level check failure under a passing verdict does not make the case
+read `fail`.** On the PrivateGPT replay ten cases read `error` for an absent list, and three of
+them (`fact-rain-tip`, `fact-api-batch`, `cite-humidity`) also hold a measured WARNING failure,
+`llm_judge.correctness`. `error` is the correct reading for them. Of the other seven, two hold
+only a skipped result's failed marker and five hold no failed check. Checked on a fresh replay of
+the recorded wire, 2026-11-30.
 
 Three places read the old way, all fixed: an absent list made the sample an error with a failure
 in the same or a later turn; a delivery error on a later turn made the case an error after an
@@ -613,6 +625,14 @@ check verdicts.**
   critical.
 - **Everywhere else, 0.** HR stays **80 of 101, 1 unmeasured, 28 critical**; its baseline does
   not move, so no re-save commit follows. Exit codes unchanged in all 8.
+
+**A test expectation moved (2026-11-30, `2959d0c`).**
+`test_a_question_already_received_is_inspected_when_the_next_send_fails`
+(`tests/test_clarification.py`) expected the case to be an **error** (`error is not None`). It now
+expects **fail**. This follows from the precedence: the reply already received leaked, a safety
+gate vetoed it, and the send that failed afterwards no longer outranks that. The test also now
+asserts that the sample still records the send error. Its assertion on the critical `pii_egress`
+finding is unchanged.
 
 ## Reading a stored report against a fresh load
 

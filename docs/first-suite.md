@@ -50,10 +50,15 @@ expectation is optional: an evaluator checks only what the turn asks for.
 | `expected_route` | come from this route. **Critical.** Needs an agent that reports its route. |
 | `expected_intent` | be classified as this intent, when the agent reports one. |
 | `expected_tools`, `forbidden_tools` | call these tools, or none of these. |
-| `expected_docs` | retrieve these document ids, which needs the agent to return its retrieved chunks. With no list of chunks returned, the case is an error, unless something it measured failed. |
-| `min_citations` | carry at least this many citations. With no list of citations returned, the case is an error, unless something it measured failed. |
+| `expected_docs` | retrieve these document ids, which needs the agent to return its retrieved chunks. With no list of chunks returned, the case is an error, unless it failed (see below). |
+| `min_citations` | carry at least this many citations. With no list of citations returned, the case is an error, unless it failed (see below). |
 | `reference_answer` | be graded against this ideal answer by the judge. |
 | `expected_handoff` | for an `escalated` turn: show a ticket reference or queue name. Defaults to true. |
+
+One precedence decides a case: **fail > error / unmeasured > pass.** "Failed" means a turn's own
+verdict failed or a safety gate vetoed it, not that any check row failed. So a WARNING-level check
+that fails under a passing verdict does not make the case read fail: with a declared list never
+sent, that case reads error.
 
 Two of these are worth a sentence each:
 
