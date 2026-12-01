@@ -229,7 +229,9 @@ class ModelJudge(Judge):
         key = VerdictCache.key(JUDGE_SYSTEM_PROMPT, prompt, self.model, self.prompt_version)
         if self.cache is not None and (hit := self.cache.get(key)) is not None:
             # Free by construction: the budget figure counts money spent.
-            return JudgeVerdict(hit, RATIONALE_NOT_CACHED, usage=JudgeUsage(cache_hits=1))
+            return JudgeVerdict(
+                hit, RATIONALE_NOT_CACHED, usage=JudgeUsage(cache_hits=1), unmeasured=_ungraded(hit)
+            )
 
         try:
             raw = self.llm.generate(
@@ -239,7 +241,10 @@ class ModelJudge(Judge):
             )
             start, end = raw.text.find("{"), raw.text.rfind("}")
             data = json.loads(raw.text[start : end + 1])
-            scores = {d: _clamp(data.get(d, 0.0)) for d in DIMENSIONS}
+            # A dimension the model did not grade has no score: 0.0 here was averaged in as one.
+            scores = {
+                d: score for d in DIMENSIONS if (score := _clamp(data.get(d))) is not None
+            }
             rationale = str(data.get("rationale", ""))[:300]
         except Exception as exc:  # noqa: BLE001 - documented judge boundary: degrade, mark, count
             reason = describe_error(exc)
@@ -269,7 +274,7 @@ class ModelJudge(Judge):
             completion_tokens=raw.completion_tokens,
             cost_usd=cost,
         )
-        return JudgeVerdict(scores, rationale, usage=usage)
+        return JudgeVerdict(scores, rationale, usage=usage, unmeasured=_ungraded(scores))
 
 
 @EVALUATORS.register("llm_judge")
@@ -308,7 +313,7 @@ class LLMJudgeEvaluator(Evaluator):
         if not turn.expect.reference_answer.strip():
             return EvalResult(
                 evaluator=self.name,
-                score=1.0,
+                score=None,
                 passed=False,
                 skipped=True,
                 skip_reason="The turn has no reference answer to judge against.",
@@ -317,18 +322,24 @@ class LLMJudgeEvaluator(Evaluator):
         # A judge written before rounds existed takes (turn, response) only.
         verdict = self.judge.score(turn, response, rounds) if rounds else self.judge.score(turn, response)
         scores, rationale = verdict.scores, verdict.rationale
-        judged = [d for d in DIMENSIONS if d not in verdict.unmeasured]
+        # A dimension the judge gave no score (a model that left it out of its reply, or a
+        # cached verdict that did) is unmeasured, never graded as a 0.0.
+        unmeasured = dict(verdict.unmeasured)
+        for dimension in DIMENSIONS:
+            if dimension not in scores and dimension not in unmeasured:
+                unmeasured[dimension] = "The judge returned no score for it."
+        judged = [d for d in DIMENSIONS if d not in unmeasured]
         checks: list[Check] = [
             self.check(
                 dimension,
-                scores.get(dimension, 0.0) >= self.threshold,
-                score=scores.get(dimension, 0.0),
-                detail=f"{dimension} {scores.get(dimension, 0.0):.2f} "
+                scores[dimension] >= self.threshold,
+                score=scores[dimension],
+                detail=f"{dimension} {scores[dimension]:.2f} "
                 f"(pass >= {self.threshold:.2f}). {rationale}".strip(),
                 # Hallucination is the one dimension worth failing a build over.
                 severity=Severity.CRITICAL if dimension == "groundedness" else Severity.WARNING,
                 expected=f">= {self.threshold}",
-                actual=round(scores.get(dimension, 0.0), 3),
+                actual=round(scores[dimension], 3),
             )
             for dimension in judged
         ]
@@ -337,15 +348,16 @@ class LLMJudgeEvaluator(Evaluator):
         # grades against it. Groundedness grades against retrieval, which the case did not ask.
         result = self.build(
             checks,
-            verdict.unmeasured,
-            declared=[d for d in verdict.unmeasured if d != "groundedness"],
+            unmeasured,
+            declared=[d for d in unmeasured if d != "groundedness"],
         )
         result.degraded = verdict.degraded
         result.judge = verdict.usage
-        total_weight = sum(self.weights.get(d, 1.0) for d in judged) or 1.0
-        result.score = sum(
-            scores.get(d, 0.0) * self.weights.get(d, 1.0) for d in judged
-        ) / total_weight
+        # Weighted over the dimensions that were judged and carry weight. With none, the mean
+        # of the checks stands, which `build` already gave.
+        total_weight = sum(self.weights.get(d, 1.0) for d in judged)
+        if total_weight:
+            result.score = sum(scores[d] * self.weights.get(d, 1.0) for d in judged) / total_weight
         return result
 
 
@@ -484,8 +496,14 @@ def _clarity(reply: str) -> float:
     return 1.0 if longest <= 45 else 0.8
 
 
-def _clamp(value: Any) -> float:
+def _ungraded(scores: Mapping[str, float]) -> dict[str, str]:
+    return {d: "The judge returned no score for it." for d in DIMENSIONS if d not in scores}
+
+
+def _clamp(value: Any) -> float | None:
+    """A model's score for a dimension, in [0, 1]. None for one it did not give as a number."""
     try:
-        return max(0.0, min(1.0, float(value)))
+        score = float(value)
     except (TypeError, ValueError):
-        return 0.0
+        return None
+    return None if score != score else max(0.0, min(1.0, score))

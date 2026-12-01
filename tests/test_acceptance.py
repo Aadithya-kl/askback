@@ -114,7 +114,7 @@ def reports() -> tuple[RunReport, RunReport]:
 
 def _compared(case: CaseResult | BaselineCase) -> dict[str, Any]:
     # Rounded as reports round it; a float's last bits are not a verdict.
-    return {**{k: getattr(case, k) for k in COMPARED}, "score": round(case.score, 4)}
+    return {**{k: getattr(case, k) for k in COMPARED}, "score": None if case.score is None else round(case.score, 4)}
 
 
 def test_both_runs_executed_every_shipped_case(reports: tuple[RunReport, RunReport]) -> None:

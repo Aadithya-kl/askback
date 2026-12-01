@@ -43,7 +43,7 @@ from .evaluation.calibration import (
 from .evaluation.gates import EXIT_ERROR, EXIT_FAILED, EXIT_OK, EXIT_REGRESSION, RunVerdict
 from .evaluation.llm_judge import DEFAULT_PASS_THRESHOLD, build_judge
 from .evaluation.regression import CaseDelta, SuiteDelta, save_baseline
-from .evaluation.results import CaseResult, RunReport
+from .evaluation.results import CaseResult, RunReport, shown
 from .harness import Decision, RunPlan, evaluate, gate
 from .reporting import MODES, locate_cases, resolve_mode, write_reports
 
@@ -341,7 +341,7 @@ def _print_plan(plan: RunPlan) -> None:
 
 def _progress(result: CaseResult) -> None:
     mark = "PASS" if result.passed else "FAIL"
-    line = f"  [{mark}] {result.case_id:<24} {result.score:.2f}  {result.message[:58]}"
+    line = f"  [{mark}] {result.case_id:<24} {shown(result.score):>4}  {result.message[:58]}"
     if result.sampled:
         flaky = "  FLAKY" if result.flaky else ""
         line += f"  ({result.passing_samples}/{len(result.samples)} samples{flaky})"
@@ -365,7 +365,7 @@ def _print_summary(report: RunReport) -> None:
         )
     print(
         f"\n{summary['passed']}/{summary['total']} passed "
-        f"({summary['pass_rate'] * 100:.0f}%)  mean score {summary['mean_score']:.2f}  "
+        f"({summary['pass_rate'] * 100:.0f}%)  mean score {shown(summary['mean_score'])}  "
         f"critical failures {summary['critical_failures']}{flaky}{judge}  in {report.duration_s:.1f}s"
     )
     if report.unmeasured_checks:
@@ -378,7 +378,7 @@ def _print_summary(report: RunReport) -> None:
     for suite, data in report.by_suite().items():
         print(
             f"  {suite:<16} {data['total']:>5} {data['passed']:>5} "
-            f"{data['pass_rate'] * 100:>4.0f}%  {data['mean_score']:>6.2f}"
+            f"{data['pass_rate'] * 100:>4.0f}%  {shown(data['mean_score']):>6}"
         )
 
     failing = report.failing_checks()
@@ -410,9 +410,10 @@ def _print_calibration(report: CalibrationReport) -> None:
     for record_id, reason in report.degraded:
         print(f"  DEGRADED {record_id}: {reason} (excluded from the statistics)")
 
-    def row(name: str, n: int, rate: float, kappa: float | None) -> str:
-        shown = "undefined" if kappa is None else f"{kappa:>9.2f}"
-        return f"  {name:<14} {n:>4}  {rate * 100:>6.0f}%  {shown:>9}"
+    def row(name: str, n: int, rate: float | None, kappa: float | None) -> str:
+        agreed = "-" if rate is None else f"{rate * 100:.0f}%"
+        k = "undefined" if kappa is None else f"{kappa:>9.2f}"
+        return f"  {name:<14} {n:>4}  {agreed:>7}  {k:>9}"
 
     print("\n  dimension         n   agree      kappa")
     for dimension, agreement in report.by_dimension.items():
@@ -457,8 +458,8 @@ def _print_regression(decision: Decision) -> None:
 
     print(f"\nRegression vs baseline ({decision.baseline_path.name}):")
     print(
-        f"  mean {result.baseline_mean:.3f} -> {result.candidate_mean:.3f} "
-        f"({result.mean_delta:+.3f})   "
+        f"  mean {shown(result.baseline_mean, '.3f')} -> {shown(result.candidate_mean, '.3f')} "
+        f"({shown(result.mean_delta, '+.3f')})   "
         f"pass rate {result.baseline_pass_rate:.0%} -> {result.candidate_pass_rate:.0%}"
     )
     for warning in result.context_warnings:
@@ -484,10 +485,10 @@ def _print_regression(decision: Decision) -> None:
 def _case_line(delta: CaseDelta) -> str:
     """Each side as its outcome, with a score only where one was graded (F51)."""
 
-    def side(outcome: str | None, score: float) -> str:
+    def side(outcome: str | None, score: float | None) -> str:
         if outcome is None:
-            return f"not a pass (outcome not recorded) {score:.2f}"
-        return f"{outcome} {score:.2f}" if outcome in ("pass", "fail") else outcome
+            return f"not a pass (outcome not recorded) {shown(score)}"
+        return f"{outcome} {shown(score)}" if outcome in ("pass", "fail") else outcome
 
     return (
         f"{delta.suite}/{delta.case_id} {side(delta.baseline_outcome, delta.baseline_score)} -> "
@@ -512,7 +513,7 @@ def _suite_line(delta: SuiteDelta) -> str:
     ):
         if count:
             moves += f", {count} {label}"
-    return f"{line}  mean {base['mean_score']:.3f} -> {cand['mean_score']:.3f}  {moves}"
+    return f"{line}  mean {shown(base['mean_score'], '.3f')} -> {shown(cand['mean_score'], '.3f')}  {moves}"
 
 
 # --------------------------------------------------------------------------- #

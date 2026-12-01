@@ -24,6 +24,22 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Fixed
 
+- **An unmeasured part added a value to an averaged score.** A skipped result carried 1.0, and
+  the conversation-history turn that `d0b5c2b` found passed at 0.83, the mean of a schema check
+  that measured nothing and a policy that measured 0.67, under a 0.7 threshold. The same class was
+  open at every level: a turn only weightless gates graded scored 1.0 and passed; a turn left
+  unanswered or not carried scored 0.0; an error scored 0.0; an unmeasured case's score, and an
+  errored one's, went into the run and suite means and the regression gate's mean; the model
+  judge scored a dimension it was not given as 0.0. Now a score exists only where a verdict does.
+  A part with no verdict is left out of the denominator, and an average with nothing in it is
+  `null`, never a number. A turn in which nothing that carries weight reached a verdict, and no
+  gate failed, is unmeasured. **Report fields:** `score` on a skipped result, a sample, a case,
+  and `mean_score` in a summary, suite or baseline may now be `null`; a baseline case with a
+  `null` score, or a mean with nothing to compare, is not compared on it.
+  `tests/test_unmeasured_scores.py` lists every average in the framework and holds each average of
+  scores to the rule. Measured on the 8 suites: 1 case verdict moved (custom-evaluator `weather`,
+  fail to unmeasured); HR stays 80 of 101, 1 unmeasured, 28 critical, and its mean moves from
+  0.947 to 0.9464 (`docs/VALIDATION.md`).
 - **An agent's own report of a failed turn was graded as an answer (F48).** Onyx answers a
   timeout with HTTP 200, an empty answer and `error_msg`. Graded, those replies scored 12
   CRITICAL failures against the agent, two of them in controls. A reply whose status is `error`,

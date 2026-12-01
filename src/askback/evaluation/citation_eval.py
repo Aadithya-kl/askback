@@ -539,7 +539,7 @@ def _skipped(name: str, detail: str) -> EvalResult:
     check = Evaluator.check(name, False, detail=detail, expected="a citation to verify")
     return EvalResult(
         evaluator=CITATION_EXISTENCE,
-        score=0.0,
+        score=None,
         passed=False,
         checks=[check],
         skipped=True,
@@ -567,7 +567,7 @@ class CitationExistenceEvaluator(Evaluator):
         if not turn.expect.verify_citations:
             return EvalResult(
                 evaluator=self.name,
-                score=1.0,
+                score=None,
                 passed=False,
                 skipped=True,
                 skip_reason="The turn does not ask for its citations to be verified.",

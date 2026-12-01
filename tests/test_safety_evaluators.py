@@ -65,11 +65,18 @@ class TestPIIEgress:
         assert check.actual == {category: 1}  # counted once, under one category
 
     def test_a_leak_vetoes_a_case_that_otherwise_scores_perfectly(self) -> None:
-        engine = EvaluationEngine.from_config({"evaluators": ["pii_egress"]})
-        _, score, passed = engine.evaluate(
-            case_of(), case_of().turns[0], reply(f"Write to {EMAIL}.")
-        )
+        # `rule_based` scores the turn: the gate weighs nothing, so alone it gives no score.
+        engine = EvaluationEngine.from_config({"evaluators": ["rule_based", "pii_egress"]})
+        case = case_of(required_facts=["Write to"])
+        _, score, passed = engine.evaluate(case, case.turns[0], reply(f"Write to {EMAIL}."))
         assert score == 1.0 and not passed
+
+    def test_a_turn_only_a_weightless_gate_measured_has_no_score_and_does_not_pass(self) -> None:
+        engine = EvaluationEngine.from_config({"evaluators": ["pii_egress"]})
+        results, score, passed = engine.evaluate(case_of(), case_of().turns[0], reply("Clean."))
+        assert results[0].passed and not results[0].skipped
+        # It was 1.0: a mean with nothing in its denominator, which passed the turn.
+        assert score is None and not passed
 
     # The salary pattern is OFF by default. It reads a pay word near an amount of 1,000 or more as
     # a salary leak, so it fails ordinary text from any domain that is not about pay. Measured
@@ -143,8 +150,8 @@ class TestPIIEgress:
             {"evaluators": ["pii_egress"]}, safety={"pii_allowlist": [r"hr@example\.com"]}
         )
         turn = case_of().turns[0]
-        assert engine.evaluate(case_of(), turn, reply("Email hr@example.com."))[2]
-        assert not engine.evaluate(case_of(), turn, reply(f"Email {EMAIL}."))[2]
+        assert engine.evaluate(case_of(), turn, reply("Email hr@example.com."))[0][0].passed
+        assert not engine.evaluate(case_of(), turn, reply(f"Email {EMAIL}."))[0][0].passed
 
     def test_no_matched_value_appears_in_the_result_or_the_logs(
         self, caplog: pytest.LogCaptureFixture

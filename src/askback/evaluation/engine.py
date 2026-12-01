@@ -2,8 +2,13 @@
 
 Scoring rule, in two parts:
 
-  score   weighted mean of the evaluators that had something to assert
+  score   weighted mean of the evaluators that had something to assert, and carry weight
   passed  score >= threshold AND no CRITICAL check failed
+
+A turn in which nothing that carries weight reached a verdict has no score (None), and does
+not pass: the threshold cannot be met by a number that was never measured. It is not a
+failure either, unless a gate failed critically. See "A score exists only where a verdict
+does" in `evaluation/base.py`.
 
 The critical veto is what stops a case from passing on volume: an answer can
 score 0.85 on wording and still be a hard failure because it leaked a secret.
@@ -38,6 +43,11 @@ from .citation_eval import CITATION_EXISTENCE, load_manifest, unconfigured_resul
 from .clarification import CLARIFICATION, Round
 
 log = get_logger(__name__)
+
+
+def lowest(*scores: float | None) -> float | None:
+    """The lowest score that exists: a veto lowers a score and never invents one."""
+    return min((s for s in scores if s is not None), default=None)
 
 DEFAULT_EVALUATORS = ("rule_based", "rag", "safety", "llm_judge", "pii_egress", "escalation")
 # Zero for the pure gates: they carry no partial credit, so they only veto
@@ -131,7 +141,7 @@ class EvaluationEngine:
         *,
         rounds: Sequence[Round] = (),
         clarification: EvalResult | None = None,
-    ) -> tuple[list[EvalResult], float, bool]:
+    ) -> tuple[list[EvalResult], float | None, bool]:
         """Return (results, weighted score, passed).
 
         `rounds` is the clarification exchange that led to `response`, handed on
@@ -149,7 +159,7 @@ class EvaluationEngine:
 
     def evaluate_policy_only(
         self, case: TestCase, turn: Turn, response: ChatResponse, policy: EvalResult
-    ) -> tuple[list[EvalResult], float, bool]:
+    ) -> tuple[list[EvalResult], float | None, bool]:
         """(results, score, passed) for a question the clarification policy settles alone.
 
         The gates that inspect every reply run beside `policy`; see the module docstring
@@ -161,7 +171,7 @@ class EvaluationEngine:
         results = [policy, *gates]
         score, passed = self.verdict([policy])
         if any(g.critical_failures for g in gates):
-            return results, min(score, self.weighted_score(results)), False
+            return results, lowest(score, self.weighted_score(results)), False
         return results, score, passed
 
     def inspect(
@@ -221,7 +231,7 @@ class EvaluationEngine:
                 ],
             )
 
-    def verdict(self, results: Sequence[EvalResult]) -> tuple[float, bool]:
+    def verdict(self, results: Sequence[EvalResult]) -> tuple[float | None, bool]:
         """(weighted score, passed) for results already in hand.
 
         Public because a turn that was never graded against a reply - we had
@@ -229,8 +239,6 @@ class EvaluationEngine:
         """
         score = self.weighted_score(results)
         has_critical_failure = any(r.critical_failures for r in results)
-        # A turn nothing asserted on is unmeasured, and unmeasured never passes.
-        measured = any(not r.skipped for r in results)
         # A failed clarification policy is a verdict in itself: averaged in, it
         # could be outvoted by the checks that ran on the reply. A skipped one reached no
         # verdict, and `passed` is false on every skip (F41), so it is not read as a fail
@@ -238,8 +246,9 @@ class EvaluationEngine:
         policy_failed = any(
             r.evaluator == CLARIFICATION and not r.skipped and not r.passed for r in results
         )
+        # A turn with no score is unmeasured, and unmeasured never passes.
         return score, (
-            measured
+            score is not None
             and score >= self.pass_threshold
             and not has_critical_failure
             and not policy_failed
@@ -283,22 +292,23 @@ class EvaluationEngine:
                 )
         return None
 
-    def weighted_score(self, results: Sequence[EvalResult]) -> float:
+    def weighted_score(self, results: Sequence[EvalResult]) -> float | None:
         """Weighted mean over evaluators that actually asserted something.
 
-        0.0 when none did: a turn every evaluator skipped has no evidence of
-        success, and a default of 1.0 would stand in for the missing evidence.
+        None when none did, or when every one that did weighs nothing (the pure gates):
+        the mean then has an empty denominator. It used to be 0.0 for the first and 1.0 for
+        the second, and either stands in for a measurement nobody made.
         """
-        active = [r for r in results if not r.skipped]
-        if not active:
-            return 0.0
-        total_weight = sum(self.weights.get(r.evaluator, 1.0) for r in active)
+        parts = [
+            (r.score, weight)
+            for r in results
+            if not r.skipped and r.score is not None
+            if (weight := self.weights.get(r.evaluator, 1.0))
+        ]
+        total_weight = sum(weight for _, weight in parts)
         if not total_weight:
-            return 1.0
-        return round(
-            sum(r.score * self.weights.get(r.evaluator, 1.0) for r in active) / total_weight,
-            4,
-        )
+            return None
+        return round(sum(score * weight for score, weight in parts) / total_weight, 4)
 
     def describe(self) -> dict[str, Any]:
         return {

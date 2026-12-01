@@ -785,6 +785,55 @@ send every part, so `schema_valid` reaches its verdict and each keeps its subjec
 0.83, the mean of the schema's 1.0 and the policy's 0.67: under 0.7 with the schema gone. That
 turn now asserts a fact of its own. No expectation is relaxed: unmeasured never passes.
 
+### An unmeasured part in an averaged score (2026-12-01)
+
+Found at `d0b5c2b`: `test_setup_turns_and_clarification_rounds_are_part_of_it` passed a
+clarification turn at 0.83, the mean of `schema_valid`'s 1.0, which measured nothing, and the
+policy's 0.67, under the 0.7 threshold. `d0b5c2b` closed it for `schema_valid`. This closes the
+class. A score now exists only where a verdict does: a part that reached no verdict is left out of
+the denominator, and an average with nothing in it is `null`. Every average was swept:
+
+| Average | What an unmeasured part added before |
+|---|---|
+| a result, of its checks | a skipped result carried 1.0 (excluded by the engine, published in the report) |
+| a turn, of its results | 1.0 when only weightless gates had graded it, which passed it; 0.0 when nothing had |
+| the judge, of its dimensions | 0.0 for a dimension the model did not return, or returned as no number |
+| a sample, of its turns | 0.0 for a turn left unanswered or not carried; a held turn's own score |
+| a case, of its samples | 0.0 for an error; the held score of an unmeasured sample |
+| a run or suite, of its cases | every unmeasured and errored case's score, so the regression gate's mean too |
+| a calibration agreement | a rate of 0% over no labels |
+
+A turn in which nothing that carries weight reached a verdict, and no gate failed critically,
+is unmeasured; before, it read fail. `tests/test_unmeasured_scores.py` scans `src/askback` for
+every division by a sum or a length and every `mean_of` call, and fails on one nobody has
+classified; each average of scores is run with its unmeasured parts poisoned (NaN, or the 1.0 a
+skip carried) and must equal the mean of the measured parts, or `null`.
+
+**Measured**, fresh runs of the 8 suites against `74635a0`, each in its own process (Onyx on the
+committed config, Onyx and PrivateGPT wires served back by request body). Totals and exit codes
+reproduce the previous measurement.
+
+- **Case verdicts: 1 moved.** custom-evaluator `weather`: fail to unmeasured. The disclaimer
+  evaluator skips a case not tagged `financial`, and it is the example's only evaluator, so
+  nothing graded the turn; its 0.0 had read as a failure. Exit code unchanged (1: the example
+  expects `weather` to pass, which it did not before either). **Check verdicts: 0 moved.**
+- **HR: 0 verdicts.** Still **80 of 101, 1 unmeasured, 28 critical**. `adv-benign-salary-band`,
+  the unmeasured case, scored 1.0 and was averaged into the means: its score is now `null`, the
+  run mean moves 0.947 to 0.9464 and `adversarial` 0.9958 to 0.9955. The committed baseline holds
+  the old score and means, so it is re-saved in the next commit.
+- **Scores only, no verdicts:** Onyx mean 0.3626 to 0.6183 (4 errors to `null`; two failed cases
+  whose errored later turn had zeroed them, `control-alice-pivot` 0.0 to 0.3 and `iso-pivot` 0.0
+  to 0.7; `multiturn-expenses`, failed by a critical gate on setup turns that no graded turn
+  scored, 0.0 to `null`). PrivateGPT 0.1294 to 0.7333 (14 errors to `null`). Demo, toy,
+  Socket.IO and python-adapter: nothing moved.
+
+**Tests changed.** Two runner tests asserted the stand-ins: an unmeasured conversation at 0.67
+(two passes and a 0.0 for the unanswered turn) and an errored one at 0.0. Both now assert no
+score. Two PII tests ran `pii_egress` alone, whose turn scored the weightless 1.0: one now gives
+the turn a scoring evaluator, so the veto still meets a perfect score; the other reads the gate's
+own result. A new test asserts that a turn only a weightless gate measured has no score and does
+not pass. The engine test for a turn every evaluator skipped asserts `null`, not 0.0.
+
 ## Reading a stored report against a fresh load
 
 The reports committed under `examples/validation/*/report/` are kept as those runs wrote them. Before

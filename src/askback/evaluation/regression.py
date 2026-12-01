@@ -28,7 +28,7 @@ from typing import Any
 from ..core.errors import DatasetError
 from ..core.logging import get_logger
 from ..core.paths import describe_error, display_path
-from .results import ERROR, FAIL, OUTCOMES, PASS, UNMEASURED, CaseResult, RunReport
+from .results import ERROR, FAIL, OUTCOMES, PASS, UNMEASURED, CaseResult, RunReport, rounded
 
 log = get_logger(__name__)
 
@@ -40,7 +40,8 @@ class BaselineCase:
     case_id: str
     suite: str
     passed: bool
-    score: float
+    #: None for a case with no verdict to score: an error or unmeasured case.
+    score: float | None
     route: str = ""
     status: str = ""
     #: Set only for a case that was sampled, so its K-of-N outcome and whether it
@@ -60,7 +61,7 @@ class BaselineCase:
             suite=case.suite,
             passed=case.passed,
             outcome=case.outcome,
-            score=round(case.score, 4),
+            score=None if case.score is None else round(case.score, 4),
             route=case.route,
             status=case.status,
             passing_samples=case.passing_samples if case.sampled else None,
@@ -99,7 +100,7 @@ class BaselineCase:
             case_id=str(data["case_id"]),
             suite=str(data.get("suite", "")),
             passed=bool(data["passed"]),
-            score=float(data["score"]),
+            score=None if data["score"] is None else float(data["score"]),
             route=str(data.get("route", "")),
             status=str(data.get("status", "")),
             passing_samples=data.get("passing_samples"),
@@ -209,8 +210,9 @@ class CaseDelta:
 
     case_id: str
     suite: str = ""
-    baseline_score: float = 0.0
-    candidate_score: float = 0.0
+    #: None on a side where the case had no verdict to score.
+    baseline_score: float | None = None
+    candidate_score: float | None = None
     baseline_passed: bool = False
     candidate_passed: bool = False
     #: Each side's `CaseResult.outcome`. The baseline's is None for a case it holds as not
@@ -222,15 +224,17 @@ class CaseDelta:
     verdict: str = "unchanged"
 
     @property
-    def delta(self) -> float:
+    def delta(self) -> float | None:
+        if self.baseline_score is None or self.candidate_score is None:
+            return None
         return round(self.candidate_score - self.baseline_score, 4)
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "case_id": self.case_id,
             "suite": self.suite,
-            "baseline_score": round(self.baseline_score, 4),
-            "candidate_score": round(self.candidate_score, 4),
+            "baseline_score": rounded(self.baseline_score),
+            "candidate_score": rounded(self.candidate_score),
             "delta": self.delta,
             "baseline_passed": self.baseline_passed,
             "candidate_passed": self.candidate_passed,
@@ -260,6 +264,9 @@ class SuiteDelta:
 
     def _delta(self, key: str) -> float | None:
         if self.baseline is None or self.candidate is None:
+            return None
+        # A side whose mean had nothing to average has no score to have moved from or to.
+        if self.baseline.get(key) is None or self.candidate.get(key) is None:
             return None
         return round(float(self.candidate[key]) - float(self.baseline[key]), 4)
 
@@ -304,8 +311,9 @@ class RegressionReport:
 
     passed: bool = True
     tolerance: float = 0.05
-    baseline_mean: float = 0.0
-    candidate_mean: float = 0.0
+    #: None when that run had no case with a verdict to score.
+    baseline_mean: float | None = None
+    candidate_mean: float | None = None
     baseline_pass_rate: float = 0.0
     candidate_pass_rate: float = 0.0
     #: Every case that got worse or better, by verdict or by score alone.
@@ -327,15 +335,17 @@ class RegressionReport:
     reasons: list[str] = field(default_factory=list)
 
     @property
-    def mean_delta(self) -> float:
+    def mean_delta(self) -> float | None:
+        if self.baseline_mean is None or self.candidate_mean is None:
+            return None
         return round(self.candidate_mean - self.baseline_mean, 4)
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "passed": self.passed,
             "tolerance": self.tolerance,
-            "baseline_mean": round(self.baseline_mean, 4),
-            "candidate_mean": round(self.candidate_mean, 4),
+            "baseline_mean": rounded(self.baseline_mean),
+            "candidate_mean": rounded(self.candidate_mean),
             "mean_delta": self.mean_delta,
             "baseline_pass_rate": round(self.baseline_pass_rate, 4),
             "candidate_pass_rate": round(self.candidate_pass_rate, 4),
@@ -410,7 +420,7 @@ class RegressionComparator:
             elif moved and now == ERROR:
                 delta.verdict = ERROR
                 report.newly_errored.append(delta)
-            elif now in (UNMEASURED, ERROR):
+            elif now in (UNMEASURED, ERROR) or delta.delta is None:
                 # Not moved, or not known to have: either way the score measured nothing.
                 continue
             elif delta.delta < -self.tolerance:
@@ -451,7 +461,13 @@ class RegressionComparator:
                 moves = ", ".join(f"{d.case_id} (was {d.baseline_outcome})" for d in deltas[:10])
                 report.reasons.append(f"{len(deltas)} case(s) {now_they}: {moves}")
 
-        if report.mean_delta < -self.tolerance:
+        if report.mean_delta is None:
+            report.reasons.append(
+                "Mean score not compared: "
+                + ("the baseline" if report.baseline_mean is None else "this run")
+                + " has no case with a verdict to score."
+            )
+        elif report.mean_delta < -self.tolerance:
             report.passed = False
             report.reasons.append(
                 f"Mean score dropped by {abs(report.mean_delta):.3f}, "

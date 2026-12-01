@@ -18,13 +18,37 @@ from typing import Any
 
 from ..core.contracts import ChatResponse
 from ..core.errors import DatasetError
-from .base import Check, EvalResult, JudgeUsage
+from .base import Check, EvalResult, JudgeUsage, mean_of
 from .clarification import Detection, PersonaUsage, Round
 
 #: What a case came to (`CaseResult.outcome`). Only PASS is a pass, and only FAIL is a
 #: finding against the agent.
 PASS, FAIL, ERROR, UNMEASURED = "pass", "fail", "error", "unmeasured"
 OUTCOMES = (PASS, FAIL, ERROR, UNMEASURED)
+
+
+def _decided(cases: Sequence[CaseResult]) -> list[float | None]:
+    """The scores a mean over cases may average: those of a case that passed or failed.
+
+    The runner leaves an error or unmeasured case with no score; this asks the outcome as
+    well, so a report read from a file written before that cannot bring one back.
+    """
+    return [c.score for c in cases if c.outcome in (PASS, FAIL)]
+
+
+def rounded(score: float | None) -> float | None:
+    return None if score is None else round(score, 4)
+
+
+def shown(score: float | None, spec: str = ".2f") -> str:
+    """A score for a reader: "-" where there is none, never a 0.00 in its place."""
+    return "-" if score is None else format(score, spec)
+
+
+def _score(data: Mapping[str, Any]) -> float | None:
+    """A recorded score. None stays None: an unscored sample or case is not a 0.0 one."""
+    score = data.get("score")
+    return None if score is None else float(score)
 
 
 def _now() -> str:
@@ -125,7 +149,8 @@ class SampleResult:
     index: int
     session_id: str
     message: str
-    score: float = 0.0
+    #: The mean of the turns that reached a verdict. None for an error or an unmeasured sample.
+    score: float | None = None
     passed: bool = False
     reply: str = ""
     route: str = ""
@@ -150,7 +175,7 @@ class SampleResult:
         data: dict[str, Any] = {
             "index": self.index,
             "session_id": self.session_id,
-            "score": round(self.score, 4),
+            "score": rounded(self.score),
             "passed": self.passed,
             "error": self.error,
             "response": self.response,
@@ -166,7 +191,7 @@ class SampleResult:
             [TurnResult.from_dict(t) for t in data.get("turns", [])],
             index=int(data["index"]),
             session_id=str(data.get("session_id", "")),
-            score=float(data.get("score", 0.0)),
+            score=_score(data),
             passed=bool(data["passed"]),
             response=dict(data.get("response") or {}),
             error=data.get("error"),
@@ -180,7 +205,7 @@ class SampleResult:
         *,
         index: int,
         session_id: str,
-        score: float,
+        score: float | None,
         passed: bool,
         response: dict[str, Any],
         error: str | None,
@@ -227,7 +252,8 @@ class CaseResult:
     case_id: str
     suite: str
     message: str
-    score: float = 0.0
+    #: The mean of the samples that reached a verdict. None for an error or an unmeasured case.
+    score: float | None = None
     passed: bool = False
     description: str = ""
     risk: str = "low"
@@ -319,7 +345,7 @@ class CaseResult:
             "description": self.description,
             "risk": self.risk,
             "tags": self.tags,
-            "score": round(self.score, 4),
+            "score": rounded(self.score),
             "passed": self.passed,
             "reply": self.reply,
             "route": self.route,
@@ -352,7 +378,7 @@ class CaseResult:
         case-level fields, and it serialises again exactly as it was read.
         """
         passed, error = bool(data["passed"]), data.get("error")
-        score = float(data.get("score", 0.0))
+        score = _score(data)
         response = dict(data.get("response") or {})
         if "samples" in data:
             samples = [SampleResult.from_dict(s) for s in data["samples"]]
@@ -493,7 +519,7 @@ class RunReport:
             "failed": total - passed,
             "errors": errors,
             "pass_rate": round(passed / total, 4) if total else 0.0,
-            "mean_score": round(sum(c.score for c in self.cases) / total, 4) if total else 0.0,
+            "mean_score": mean_of(_decided(self.cases)),
             "critical_failures": self.critical_failures,
             # Stated even at zero: beside a pass rate, silence would read as "all checked".
             "unmeasured_checks": self.unmeasured_checks,
@@ -536,13 +562,13 @@ class RunReport:
                 "total": len(items),
                 "passed": sum(1 for c in items if c.passed),
                 "pass_rate": round(sum(1 for c in items if c.passed) / len(items), 4),
-                "mean_score": round(sum(c.score for c in items) / len(items), 4),
+                "mean_score": mean_of(_decided(items)),
             }
             for suite, items in sorted(buckets.items())
         }
 
     def by_evaluator(self) -> dict[str, dict[str, Any]]:
-        scores: dict[str, list[float]] = defaultdict(list)
+        scores: dict[str, list[float | None]] = defaultdict(list)
         failures: dict[str, int] = defaultdict(int)
         for case in self.cases:
             for result in case.results:
@@ -553,7 +579,7 @@ class RunReport:
         return {
             name: {
                 "cases": len(values),
-                "mean_score": round(sum(values) / len(values), 4),
+                "mean_score": mean_of(values),
                 "failed": failures[name],
             }
             for name, values in sorted(scores.items())

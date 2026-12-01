@@ -13,7 +13,7 @@ from typing import Any
 
 from ..core.errors import AskbackError
 from ..core.logging import get_logger
-from ..evaluation.results import RunReport
+from ..evaluation.results import RunReport, rounded
 from .redaction import DEFAULT_MODE, redacted
 
 log = get_logger(__name__)
@@ -82,7 +82,7 @@ def write_excel(report: RunReport, path: str | Path, *, redaction: str = DEFAULT
     style_header(cases_sheet, _CASE_HEADERS)
     for case in report.cases:
         cases_sheet.append([
-            case.case_id, case.suite, case.passed, round(case.score, 4), case.route,
+            case.case_id, case.suite, case.passed, rounded(case.score), case.route,
             case.status, case.risk, case.latency_ms, case.message, case.reply,
             ", ".join(case.tags), case.error or "",
         ])

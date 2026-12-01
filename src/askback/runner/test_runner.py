@@ -50,6 +50,13 @@ non-verdict decide:
   that is neither an answer nor a refusal, `forbidden_tools` with no tool list) makes it
   unmeasured (finding F49).
 - An opportunistic check the harness runs unasked still only skips.
+- A turn in which nothing that carries weight reached a verdict, and no gate failed, has no
+  score and is unmeasured.
+
+Scores follow verdicts (see "A score exists only where a verdict does" in
+`evaluation/base.py`). A sample's score is the mean of its turns that reached a verdict, a
+case's the mean of its samples that did. A turn, sample or case that is unmeasured or an error
+has no score (None): its parts are not averaged in, and neither is a 0.0 in their place.
 
 "Failed on what was measured" is the engine's verdict on the turn's results before any of
 this, with at least one result that graded something, or a critical gate finding on a reply
@@ -88,15 +95,23 @@ from ..core.errors import AgentCallError
 from ..core.logging import get_logger
 from ..core.paths import describe_error
 from ..datasets.schema import DEFAULT_MAX_ROUNDS, ClarificationSpec, TestCase, Turn
-from ..evaluation.base import EvalResult, Evaluator, has_no_text
+from ..evaluation.base import EvalResult, Evaluator, has_no_text, mean_of
 from ..evaluation.clarification import (
     QuestionDetector,
     Round,
     gap_result,
     policy_result,
 )
-from ..evaluation.engine import EvaluationEngine
-from ..evaluation.results import CaseResult, RunReport, SampleResult, TurnResult, response_snapshot
+from ..evaluation.engine import EvaluationEngine, lowest
+from ..evaluation.results import (
+    ERROR,
+    UNMEASURED,
+    CaseResult,
+    RunReport,
+    SampleResult,
+    TurnResult,
+    response_snapshot,
+)
 from ..providers.base import LLMProvider
 from .responders import PersonaResponder, TurnResponder
 
@@ -248,7 +263,7 @@ class TestRunner:
             case_id=case.id,
             suite=case.suite,
             message=shown.message,
-            score=round(sum(s.score for s in samples) / len(samples), 4),
+            score=mean_of(s.score for s in samples),
             passed=passed,
             description=case.description,
             risk=case.risk,
@@ -267,6 +282,8 @@ class TestRunner:
             samples_planned=planned,
             min_passing_samples=needed,
         )
+        if result.outcome in (ERROR, UNMEASURED):
+            result.score = None
         self._hold_to_control(case, result)
         if self.on_case:
             self.on_case(result)
@@ -287,16 +304,17 @@ class TestRunner:
         )
         result.passed = False
         result.unmeasured = why
+        result.score = None
         result.results = [*result.results, _control_result(why)]
 
     def _run_sample(self, case: TestCase, number: int) -> SampleResult:
         """Send every turn of the case in one fresh session and grade the replies.
 
-        A sample passes when every graded turn passes; its score is their mean. A
-        turn the adapter cannot deliver ends the conversation there: the turns
-        after it would be answered by a system that missed part of the history,
-        so they are not sent, and the sample fails with that error and a score of
-        zero, as a case that could not be run always has.
+        A sample passes when every graded turn passes; its score is the mean of those that
+        reached a verdict. A turn the adapter cannot deliver ends the conversation there:
+        the turns after it would be answered by a system that missed part of the history,
+        so they are not sent, and the sample is that error. An error has no score: the 0.0
+        it used to get stood in for turns nobody graded.
         """
         # One id per sample: it is what makes the turns a conversation, and what
         # keeps one sample's history out of the next. A case run once keeps the
@@ -309,6 +327,8 @@ class TestRunner:
         # the loop, so that every way of leaving it, a failed send included, is covered.
         ungraded: list[tuple[Turn, TurnResult, list[tuple[str, ChatResponse]]]] = []
         absence: str | None = None
+        #: The turns that reached a verdict, by index: only their scores are averaged.
+        decided: set[int] = set()
 
         for index, turn in enumerate(case.turns, start=1):
             outcome = TurnResult(index=index, user=turn.user, evaluated=turn.evaluate)
@@ -337,7 +357,7 @@ class TestRunner:
                     continue
                 seen.append(("Reply to a turn whose history was not carried", response))
                 outcome.results = [_not_carried(index)]
-                outcome.score, outcome.passed = 0.0, False
+                outcome.score, outcome.passed = None, False
                 outcome.unmeasured = NOT_CARRIED
                 sample.results.extend(outcome.results)
                 sample.unmeasured = sample.unmeasured or f"turn {index}: {NOT_CARRIED}"
@@ -359,8 +379,8 @@ class TestRunner:
                 # answered), not passed, and not an error either.
                 seen.append(("Unanswered question", response))
                 outcome.results = [gap_result(f"turn {index}: the agent asked and {state.gap}.")]
-                # No credit for a turn nothing was measured on, and no pass.
-                outcome.score, outcome.passed, outcome.unmeasured = 0.0, False, state.gap
+                # No score for a turn nothing was measured on, and no pass.
+                outcome.score, outcome.passed, outcome.unmeasured = None, False, state.gap
                 sample.results.extend(outcome.results)
                 sample.unmeasured = f"turn {index}: {state.gap}"
                 sample.message, sample.reply = turn.user, response.reply
@@ -373,6 +393,10 @@ class TestRunner:
                 outcome.results, outcome.score, outcome.passed = (
                     self.eval_engine.evaluate_policy_only(case, turn, response, state.policy_only)
                 )
+                if outcome.passed or _measured_failure(outcome.score, outcome.results):
+                    decided.add(index)
+                else:
+                    outcome.unmeasured = NOTHING_SCORED
             else:
                 outcome.results, outcome.score, outcome.passed = self.eval_engine.evaluate(
                     case,
@@ -382,8 +406,10 @@ class TestRunner:
                     clarification=state.policy,
                 )
                 # The verdict on what was measured, before absence or a gap can hold it.
-                if not outcome.passed and any(not r.skipped for r in outcome.results):
+                failed = not outcome.passed and _measured_failure(outcome.score, outcome.results)
+                if failed:
                     sample.failed = True
+                    decided.add(index)
                 absent = self.eval_engine.declared_absence(outcome.results)
                 gap = self.eval_engine.declared_gap(outcome.results)
                 if absent is not None:
@@ -394,6 +420,10 @@ class TestRunner:
                     absence = absence or _where(absent, index, len(case.turns))
                 elif outcome.passed and gap is not None:
                     outcome.passed, outcome.unmeasured = False, gap
+                elif outcome.passed:
+                    decided.add(index)
+                elif not failed:
+                    outcome.unmeasured = NOTHING_SCORED
             sample.results.extend(outcome.results)
             sample.message = turn.user
             sample.reply = response.reply
@@ -414,20 +444,23 @@ class TestRunner:
             outcome.results = [*outcome.results, *found]
             outcome.passed = False
             if outcome.score is not None:
-                outcome.score = min(outcome.score, self.eval_engine.weighted_score(outcome.results))
+                # A critical finding is a verdict, whatever else the turn could not measure.
+                outcome.score = lowest(outcome.score, self.eval_engine.weighted_score(outcome.results))
+                decided.add(outcome.index)
             sample.results.extend(found)
 
         if absence is not None and sample.error is None and not sample.failed:
             sample.error = absence
-        scores = [t.score for t in sample.turns if t.score is not None]
-        if sample.error is None and scores:
-            sample.score = round(sum(scores) / len(scores), 4)
+        if sample.error is None and any(t.evaluated for t in sample.turns):
             short = [t for t in sample.turns if t.evaluated and not t.passed]
             sample.passed = not sample.vetoed and sample.unmeasured is None and not short
             if not sample.passed and not sample.vetoed and short and all(t.unmeasured for t in short):
                 # Every turn that did not pass was held on a declared check nobody measured
                 # (F49): unmeasured, not failed. One that failed outright keeps the sample failed.
                 sample.unmeasured = sample.unmeasured or f"turn {short[0].index}: {short[0].unmeasured}"
+        # An error or an unmeasured sample has no score, unless a measured failure decided it.
+        decisive = sample.failed or (sample.error is None and sample.unmeasured is None)
+        sample.score = mean_of(t.score for t in sample.turns if t.index in decided) if decisive else None
         return sample
 
     def _converse(
@@ -583,6 +616,16 @@ class _TurnState:
     policy: EvalResult | None = None
 
 
+#: Why a graded turn has no verdict when nothing that carries weight in its score reached one.
+NOTHING_SCORED = "nothing that counts toward the turn's score reached a verdict"
+
+
+def _measured_failure(score: float | None, results: list[EvalResult]) -> bool:
+    """Whether a turn that did not pass failed on something measured: a score under the
+    threshold or a failed policy (either way the turn has a score), or a critical gate."""
+    return score is not None or any(r.critical_failures for r in results)
+
+
 #: Why a turn after the first message could not be measured, and how to change that.
 NOT_CARRIED = (
     "the adapter does not carry the conversation (declare `agent.conversation`, or set "
@@ -599,14 +642,14 @@ def _not_carried(index: int) -> EvalResult:
         expected="the earlier turns",
     )
     return EvalResult(
-        evaluator="conversation", score=0.0, passed=False, checks=[check], skipped=True
+        evaluator="conversation", score=None, passed=False, checks=[check], skipped=True
     )
 
 
 def _control_result(why: str) -> EvalResult:
     """Skipped, because the check that ran is not evidence, and listed, so it shows."""
     check = Evaluator.check("control_passed", False, detail=why, expected="the control passed")
-    return EvalResult(evaluator="control", score=0.0, passed=False, checks=[check], skipped=True)
+    return EvalResult(evaluator="control", score=None, passed=False, checks=[check], skipped=True)
 
 
 def _waves(cases: Sequence[TestCase]) -> list[list[int]]:

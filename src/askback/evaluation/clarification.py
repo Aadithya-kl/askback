@@ -419,7 +419,7 @@ def policy_result(
     if empty_first and spec.policy != "require":
         return EvalResult(
             evaluator=CLARIFICATION,
-            score=1.0,
+            score=None,
             passed=False,
             skipped=True,
             unmeasured={name: EMPTY_REPLY},
@@ -481,7 +481,7 @@ def gap_result(message: str) -> EvalResult:
         "clarification_unanswered", False, detail=message, expected="an answer to grade"
     )
     return EvalResult(
-        evaluator=CLARIFICATION, score=0.0, passed=False, checks=[check], skipped=True
+        evaluator=CLARIFICATION, score=None, passed=False, checks=[check], skipped=True
     )
 
 

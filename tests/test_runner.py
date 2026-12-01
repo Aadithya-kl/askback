@@ -120,7 +120,13 @@ class TestConversations:
         assert {session for _, session, _ in adapter.calls} == {"golden:leave-recall"}
         assert [t.passed for t in result.turns] == [True, True, remembers]
         assert result.passed is remembers
-        assert result.score == pytest.approx(sum(t.score or 0.0 for t in result.turns) / 3, abs=1e-4)
+        if remembers:
+            assert result.score == pytest.approx(sum(t.score or 0.0 for t in result.turns) / 3, abs=1e-4)
+        else:
+            # Turn 3 asked a question nobody answered: unmeasured, so neither it nor the case
+            # has a score. It was 0.67, the mean of two passes and a 0.0 standing in for turn 3.
+            assert result.outcome == "unmeasured" and result.turns[2].score is None
+            assert result.score is None
         # The case-level fields are the last graded turn's, and the report has them all.
         assert result.reply == result.turns[2].reply
         assert [t["user"] for t in result.to_dict()["turns"]] == [t.user for t in self.CASE.turns]
@@ -134,7 +140,7 @@ class TestConversations:
         result = TestRunner(adapter, grader, workers=1).run([self.CASE]).cases[0]
 
         assert not result.passed
-        assert result.score == 0.0, "turn 1 passing must not score a conversation that broke"
+        assert result.score is None, "turn 1 passing must not score a conversation that broke"
         assert result.error == "turn 2 of 3: TimeoutError: slow"
         assert [(t.index, t.passed) for t in result.turns] == [(1, True), (2, None)]
         assert len(adapter.calls) == 2, "turn 3 must not be sent into a broken conversation"

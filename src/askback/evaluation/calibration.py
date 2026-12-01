@@ -271,8 +271,9 @@ class Agreement:
     kappa: float | None
 
     @property
-    def rate(self) -> float:
-        return self.agreed / self.n if self.n else 0.0
+    def rate(self) -> float | None:
+        """None over no labels: an agreement rate of 0% would be a finding nobody made."""
+        return self.agreed / self.n if self.n else None
 
 
 def _agreement(human: Sequence[bool], judge: Sequence[bool]) -> Agreement:

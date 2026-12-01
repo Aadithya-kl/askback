@@ -14,7 +14,7 @@ from typing import Any
 
 from ..core.logging import get_logger
 from ..evaluation.base import EvalResult
-from ..evaluation.results import CaseResult, RunReport, SampleResult, TurnResult
+from ..evaluation.results import CaseResult, RunReport, SampleResult, TurnResult, shown
 from .redaction import DEFAULT_MODE, redacted
 
 log = get_logger(__name__)
@@ -112,7 +112,7 @@ def render_html(report: RunReport, *, title: str = "Evaluation Report") -> str:
   {_card("Passed", summary["passed"], "pass")}
   {_card("Failed", summary["failed"], "fail" if summary["failed"] else "")}
   {_card("Pass rate", f"{summary['pass_rate'] * 100:.0f}%", verdict)}
-  {_card("Mean score", f"{summary['mean_score']:.2f}")}
+  {_card("Mean score", shown(summary['mean_score']))}
   {_card("Critical fails", summary["critical_failures"], "fail" if summary["critical_failures"] else "")}{_flaky_card(summary)}
   {_card("Mean latency", f"{summary['mean_latency_ms']:.0f} ms")}
 </div>
@@ -120,13 +120,13 @@ def render_html(report: RunReport, *, title: str = "Evaluation Report") -> str:
 <h2>By suite</h2>
 <div class="scroll">{_table(
     ["Suite", "Cases", "Passed", "Pass rate", "Mean score"],
-    [[s, d["total"], d["passed"], f"{d['pass_rate'] * 100:.0f}%", f"{d['mean_score']:.2f}"]
+    [[s, d["total"], d["passed"], f"{d['pass_rate'] * 100:.0f}%", shown(d['mean_score'])]
      for s, d in report.by_suite().items()])}</div>
 
 <h2>By evaluator</h2>
 <div class="scroll">{_table(
     ["Evaluator", "Cases scored", "Mean score", "Failed"],
-    [[n, d["cases"], f"{d['mean_score']:.2f}", d["failed"]]
+    [[n, d["cases"], shown(d['mean_score']), d["failed"]]
      for n, d in report.by_evaluator().items()])}</div>
 
 {_failing_checks_section(report)}
@@ -204,7 +204,7 @@ def _case_block(case: CaseResult) -> str:
     error = f'<p class="meta" style="color:var(--fail)">Execution error: {escape(case.error)}</p>' if case.error else ""
     return f"""<details{" open" if not case.passed else ""}>
 <summary><span class="id">{escape(case.case_id)}</span>
-<span class="pill {tone}">{label} {case.score:.2f}</span>{flaky}
+<span class="pill {tone}">{label} {shown(case.score)}</span>{flaky}
 <span class="msg">{escape(case.message)}</span></summary>
 <div class="body">
   <p class="meta">suite <b>{escape(case.suite)}</b> &middot; route <b>{escape(case.route or "-")}</b>
@@ -226,7 +226,7 @@ def _sample_block(case: CaseResult, sample: SampleResult) -> str:
     )
     head = (
         f'<p class="meta"><b>Sample {sample.index} of {case.samples_planned}</b> &middot; '
-        f'<span class="pill {tone}">{tone.upper()} {sample.score:.2f}</span> &middot; '
+        f'<span class="pill {tone}">{tone.upper()} {shown(sample.score)}</span> &middot; '
         f"needs {case.min_passing_samples} passing{stopped}</p>"
     )
     return head + "\n  " + "\n  ".join(_turn_block(turn) for turn in sample.turns)
@@ -242,7 +242,7 @@ def _turn_block(turn: TurnResult) -> str:
         verdict = "setup turn, not graded"
     else:
         tone = "pass" if turn.passed else "fail"
-        verdict = f'<span class="pill {tone}">{tone.upper()} {turn.score or 0.0:.2f}</span>'
+        verdict = f'<span class="pill {tone}">{tone.upper()} {shown(turn.score)}</span>'
 
     if turn.error:
         outcome = f'<p class="meta" style="color:var(--fail)">{escape(turn.error)}</p>'

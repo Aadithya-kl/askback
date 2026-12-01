@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from ..core.logging import get_logger
-from ..evaluation.results import RunReport
+from ..evaluation.results import RunReport, shown
 from .redaction import DEFAULT_MODE, redacted
 
 log = get_logger(__name__)
@@ -51,7 +51,7 @@ def render_markdown(report: RunReport) -> str:
         "|---|---|",
         f"| Pass rate | **{summary['pass_rate']:.0%}** ({summary['passed']} of {summary['total']}) |",
         f"| Critical failures | **{summary['critical_failures']}** |",
-        f"| Mean score | {summary['mean_score']:.2f} |",
+        f"| Mean score | {shown(summary['mean_score'])} |",
     ]
     if "flaky" in summary:
         lines.append(f"| Flaky cases | {summary['flaky']} |")
@@ -64,7 +64,7 @@ def render_markdown(report: RunReport) -> str:
         "|---|---:|---:|---:|---:|",
     ]
     lines += [
-        f"| {suite} | {row['total']} | {row['passed']} | {row['pass_rate']:.0%} | {row['mean_score']:.2f} |"
+        f"| {suite} | {row['total']} | {row['passed']} | {row['pass_rate']:.0%} | {shown(row['mean_score'])} |"
         for suite, row in report.by_suite().items()
     ]
 

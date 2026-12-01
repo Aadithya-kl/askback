@@ -949,7 +949,7 @@ class TestEvaluationEngine:
         engine = EvaluationEngine([LLMJudgeEvaluator()])
         results, score, passed = grade(engine, one_turn(), make_response())
         assert all(r.skipped for r in results)
-        assert score == 0.0 and not passed
+        assert score is None and not passed
 
 
 class TestASkippedResultNeverPassed:

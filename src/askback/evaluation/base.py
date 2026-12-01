@@ -25,6 +25,17 @@ text. So the rule for absent input does not settle it, and it is decided here.
 - `pii_egress` also still fails an empty reply whose status is `error` or `unknown`, as
   it always has. Deciding the rest above is not a reason to relax that.
 
+A score exists only where a verdict does
+----------------------------------------
+Every score here is an average of parts: a result of its checks, a turn of its results, a
+sample of its turns, a case of its samples, a run of its cases. A part that reached no verdict
+has no score, and it is left out of the denominator. An average with nothing left in it is
+unmeasured: None, never a number. A skipped result used to carry 1.0, and once that 1.0 was
+averaged in, a turn whose measured score was 0.67 passed a 0.7 threshold at 0.83. A 0.0 is no
+better: it is a stand-in for a measurement, and it drags a mean down for a reason that is not
+about the agent. `mean_of` is the one way to average, and `tests/test_unmeasured_scores.py` keeps
+every average in the framework to it.
+
 To add an evaluator:
 
     from askback.core.registry import EVALUATORS
@@ -40,7 +51,7 @@ To add an evaluator:
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -115,7 +126,9 @@ class EvalResult:
     """Everything one evaluator concluded about one response."""
 
     evaluator: str
-    score: float = 0.0
+    #: The mean of the checks, or None when the result graded nothing (see "A score exists only
+    #: where a verdict does"). Enforced in `__post_init__`, like `passed`.
+    score: float | None = 0.0
     passed: bool = True
     checks: list[Check] = field(default_factory=list)
     #: True when this result graded nothing: the case asked nothing of the evaluator, or it had
@@ -158,6 +171,8 @@ class EvalResult:
         # constructor, so that no evaluator and no report written before the fix brings it back.
         if self.skipped:
             self.passed = False
+            # Nor did it score: a 1.0 here was averaged into a turn once, and passed it.
+            self.score = None
             if not self.skip_reason:
                 recorded = [c.detail for c in self.checks if c.detail] or [
                     f"{name}: {why}" for name, why in self.unmeasured.items()
@@ -177,7 +192,7 @@ class EvalResult:
     def to_dict(self) -> dict[str, Any]:
         data: dict[str, Any] = {
             "evaluator": self.evaluator,
-            "score": round(self.score, 4),
+            "score": None if self.score is None else round(self.score, 4),
             "passed": self.passed,
             "skipped": self.skipped,
             "checks": [c.to_dict() for c in self.checks],
@@ -201,9 +216,10 @@ class EvalResult:
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> EvalResult:
         judge = data.get("judge")
+        score = data.get("score", 0.0)
         return cls(
             evaluator=str(data["evaluator"]),
-            score=float(data.get("score", 0.0)),
+            score=None if score is None else float(score),
             passed=bool(data["passed"]),
             checks=[Check.from_dict(c) for c in data.get("checks", [])],
             skipped=bool(data.get("skipped", False)),
@@ -217,6 +233,12 @@ class EvalResult:
             declared_unmeasured=[str(n) for n in data.get("declared_unmeasured", [])],
             declared_absent=[str(n) for n in data.get("declared_absent", [])],
         )
+
+
+def mean_of(scores: Iterable[float | None]) -> float | None:
+    """The mean of the scores that exist, or None when none does. Never a stand-in for one."""
+    measured = [s for s in scores if s is not None]
+    return round(sum(measured) / len(measured), 4) if measured else None
 
 
 def has_no_text(response: ChatResponse) -> bool:
@@ -290,7 +312,7 @@ class Evaluator(ABC):
         """Assemble a result: mean score, and pass only when every check passed.
 
         `unmeasured` names checks that had no input. They count for neither. With no
-        checks the result is skipped, and `reason` says why when `unmeasured` does not:
+        checks the result is skipped, scores nothing (None), and `reason` says why when `unmeasured` does not:
         typically, that the turn asked nothing of this evaluator. `declared` names the
         checks the case wrote an expectation for; those of them in `unmeasured` hold the
         turn at unmeasured (see `EvalResult.declared_unmeasured`). `absent` names declared
@@ -303,7 +325,7 @@ class Evaluator(ABC):
         if not checks:
             return EvalResult(
                 evaluator=self.name,
-                score=1.0,
+                score=None,
                 passed=False,
                 skipped=True,
                 unmeasured=gaps,
@@ -314,7 +336,7 @@ class Evaluator(ABC):
         return EvalResult(
             unmeasured=gaps,
             evaluator=self.name,
-            score=sum(c.score for c in checks) / len(checks),
+            score=mean_of(c.score for c in checks),
             passed=all(c.passed for c in checks),
             checks=list(checks),
             declared_unmeasured=held,
