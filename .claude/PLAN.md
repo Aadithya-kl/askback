@@ -81,7 +81,7 @@ Phase 1 — first contact with a real agent
 - [x] `1.4` Second real agent: Open WebUI — `2d54dd3`
 - [x] `1.5` Third real agent: PrivateGPT — `7577ce4`, `8e9e40b`
 - [x] `1.6` Fourth real agent: Onyx — `e20411f`, `e7b75c4`. **The record is partial, by its own account:** one graded run, in which 12 of 16 cases errored before grading on the default tool mapping (F47), 1 hit Onyx's 300 s proxy timeout and 3 empty timeout replies were graded (F48). No case reached a verdict about Onyx, so its counts are not comparable with the other records. The fixed config was never run; the second run was stopped and is not part of the record. Done-when ("the record is complete, including the evaluators that skipped and why") is met for what ran: every section is filled and says what was not measured
-- [ ] `1.8` Fix what contact broke, measuring each verdict change — landed: `56470e9` (F48, F21, F22), `d4f90c5` (P1); F28 `[~]` (`5248a34`), waiting on a suite that declares a control and a run where that control fails; `5415c68` (F49), `29e44ee` + `6fce5aa` (F51), `4d11384` (F50), `1074941` (F36), `2959d0c` (one case-outcome precedence: fail > error / unmeasured > pass). **Remaining, in order:** F9's absent-status half; F9's list half, with Decision 2's boundary test; then F47. The rest of the step's frozen order and unstaged lists follows
+- [ ] `1.8` Fix what contact broke, measuring each verdict change — landed: `56470e9` (F48, F21, F22), `d4f90c5` (P1); F28 `[~]` (`5248a34`), waiting on a suite that declares a control and a run where that control fails; `5415c68` (F49), `29e44ee` + `6fce5aa` (F51), `4d11384` (F50), `1074941` (F36), `2959d0c` (one case-outcome precedence: fail > error / unmeasured > pass), `73893c5` (F9's absent-status half). **Remaining, in order:** F9's list half, with Decision 2's boundary test; then F47. The rest of the step's frozen order and unstaged lists follows
 - [ ] `1.7` Fifth real agent: Dify — **deliberately moved after 1.8, 2026-11-30** (see 1.3 – 1.7)
 - [ ] `1.9` Rewrite the README Status table against the evidence
 - [ ] `1.10` Publish the findings report
@@ -719,9 +719,12 @@ It never hides one. `examples/hr/baselines/` is in Touches for those re-save com
    one for the class with its boundary test. Count the moves per suite, HR included.
    **F36 done, `1074941`:** `retrieval_recall`, `retrieval_mrr`, `min_citations` with no list sent
    are an error. Moved: PrivateGPT 10 cases fail → error, Onyx 1 case pass → error, 0 elsewhere;
-   HR 80/101, 1 unmeasured, 28 critical, no re-save needed. **Open:** the F9 remainder
-   (`refusal_behaviour`, `expected_status` on no status), `expected_tools` / `citation_support` /
-   `schema_problems` reading lists without `has()`, and Decision 2's boundary test.
+   HR 80/101, 1 unmeasured, 28 critical, no re-save needed.
+   **F9's absent-status half done, `73893c5`:** `expected_status`, `refusal_behaviour` and
+   `escalation_status` with no status sent are an error. Moved: PrivateGPT 2 cases fail → error,
+   0 elsewhere (Onyx measured on the committed config, F52); HR unchanged, no re-save.
+   **Open:** `expected_tools` / `citation_support` / `schema_problems` reading lists without
+   `has()`, and Decision 2's boundary test.
    **Amended 2026-11-30, by the owner: one precedence, fail > error / unmeasured > pass**, for
    F36 and F49 alike. A turn failed on what was measured outranks an absent list's error.
    "Failed" means the turn's own verdict failed or a safety gate vetoed it, not any failing check
