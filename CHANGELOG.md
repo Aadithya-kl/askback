@@ -95,8 +95,15 @@ config key, an endpoint or a report field, and when it does the entry says so.
   **error** with no list. The ones that run unasked (`citation_support`, the citation part of
   `schema_valid`) skip it. A list sent empty is still graded. A new test runs every evaluator on
   unsent lists and fails on any read made without asking `has()`. On the Socket.IO example, 4
-  `schema_valid` results move from a CRITICAL fail to pass. No case verdict moved in the 8
-  suites measured.
+  `schema_valid` results moved from a CRITICAL fail to pass, a pass with its citation part
+  unmeasured: corrected in the next entry. No case verdict moved in the 8 suites measured.
+- **`schema_valid` passed with parts of it unmeasured (F4, completed).** "Well formed in what
+  was sent" was a pass while the route, conversation id, citations or citation sources it also
+  vouches for were never received. A check with an unmeasured part does not pass: `schema_valid`
+  is now **unmeasured** when what was sent is well formed, and still **fails** on a defect in
+  what was sent. It runs unasked, so it holds no case. In the 8 suites measured, 46 results move
+  from pass to unmeasured (Socket.IO's 4 among them) and no case verdict or exit code moves. A
+  turn that asserts nothing else is now unmeasured rather than passed on the schema alone.
 
 ## [0.2.2] - 2026-11-30
 

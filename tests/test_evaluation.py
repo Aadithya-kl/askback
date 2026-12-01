@@ -64,6 +64,12 @@ def make_response(**overrides) -> ChatResponse:
     return ChatResponse(**defaults)
 
 
+def whole_response(**overrides: Any) -> ChatResponse:
+    """`make_response` with the conversation id reported too: every part `schema_valid`
+    reads was sent, so it reaches a verdict and a test about something else keeps one."""
+    return make_response(reported=frozenset({"conversation_id"}), **overrides)
+
+
 def one_turn(tags: list[str] | None = None, **expect: Any) -> TestCase:
     """A single-turn case whose one turn carries `expect`."""
     return TestCase(id="t1", turns=[Turn(user="q", expect=Expectations(**expect))], tags=tags or [])
@@ -424,8 +430,9 @@ class TestAListTheOtherCheckNeeded:
         rule = grade(RuleBasedEvaluator(), one_turn(), response)
         rag = grade(RagEvaluator(), one_turn(expected_docs=["POL-1"]), response)
 
-        assert next(c for c in rule.checks if c.name == "schema_valid").passed
-        assert "schema_valid:citation_sources" in rule.unmeasured
+        # Not a pass: the check's citation part was never measured.
+        assert not [c for c in rule.checks if c.name == "schema_valid"]
+        assert {"schema_valid", "schema_valid:citation_sources"} <= set(rule.unmeasured)
         assert not [c for c in rag.checks if c.name == "citation_support"]
         assert "citation_support" in rag.unmeasured
         # Opportunistic: skipped, not an error of its own.
@@ -479,12 +486,26 @@ class TestSchemaOnPartialInput:
             conversation_id="general:fact-capital-france",
             status=ResponseStatus.UNKNOWN,
         )
+        result = grade(RuleBasedEvaluator(), one_turn(), response)
+
+        # Well formed in what was sent is not well formed: a check with an unmeasured
+        # part does not pass (invariant 1). It is unmeasured, and says which parts.
+        assert not [c for c in result.checks if c.name == "schema_valid"]
+        assert set(result.unmeasured) == {
+            "schema_valid", "schema_valid:route", "schema_valid:conversation_id",
+            "schema_valid:citations",
+        }  # fmt: skip
+        assert "route" in result.unmeasured["schema_valid"]
+        # Opportunistic: it holds nothing at unmeasured on its own.
+        assert "schema_valid" not in result.declared_unmeasured + result.declared_absent
+
+    def test_a_defect_in_what_was_sent_still_fails_with_parts_unmeasured(self) -> None:
+        response = ChatResponse(reply=" ", conversation_id="s", status=ResponseStatus.UNKNOWN)
         check, result = self._grade(response)
 
-        assert check.passed and check.detail != "Response is well formed."
-        assert set(result.unmeasured) == {
-            "schema_valid:route", "schema_valid:conversation_id", "schema_valid:citations",
-        }  # fmt: skip
+        assert not check.passed
+        assert "schema_valid" not in result.unmeasured
+        assert "schema_valid:route" in result.unmeasured
 
     def test_a_response_that_sent_everything_is_checked_whole(self) -> None:
         response = make_response(reported=frozenset({"conversation_id"}))
@@ -920,7 +941,7 @@ class TestEvaluationEngine:
 
     def test_skipped_evaluators_do_not_dilute_the_score(self) -> None:
         engine = EvaluationEngine([RuleBasedEvaluator(), LLMJudgeEvaluator()])
-        results, score, passed = grade(engine, one_turn(), make_response())
+        results, score, passed = grade(engine, one_turn(), whole_response())
         assert any(r.skipped for r in results)
         assert score == 1.0 and passed
 
@@ -969,7 +990,7 @@ class TestASkippedResultNeverPassed:
     def test_the_verdict_of_a_turn_is_unchanged(self) -> None:
         # The engine never read `passed` on a skip; flipping it must not move a verdict.
         engine = EvaluationEngine([RuleBasedEvaluator(), LLMJudgeEvaluator()])
-        results, score, passed = grade(engine, one_turn(), make_response())
+        results, score, passed = grade(engine, one_turn(), whole_response())
         assert [r.passed for r in results if r.skipped] == [False]
         assert score == 1.0 and passed
 
@@ -1042,7 +1063,7 @@ class TestEverySkipSaysWhy:
 
     def test_it_survives_the_json_round_trip_and_a_result_that_ran_has_none(self) -> None:
         skipped = grade(LLMJudgeEvaluator(), one_turn(), make_response())
-        ran = grade(RuleBasedEvaluator(), one_turn(), make_response())
+        ran = grade(RuleBasedEvaluator(), one_turn(), whole_response())
 
         assert EvalResult.from_dict(skipped.to_dict()).skip_reason == skipped.skip_reason
         assert ran.skip_reason is None and "skip_reason" not in ran.to_dict()

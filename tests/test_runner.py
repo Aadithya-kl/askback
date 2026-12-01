@@ -639,7 +639,12 @@ class TestADeclaredCheckLeftUnmeasured:
             assert any(r.declared_absent for r in redacted(report, mode).cases[0].results)
 
     def test_the_same_list_unasked_leaves_the_verdict_alone(self) -> None:
-        adapter = ScriptedAdapter(replies={"q": _answer("Leave is 24 days.")})
+        # Everything but the retrieved list is sent, so `schema_valid` reaches a verdict.
+        reply = ChatResponse(
+            reply="Leave is 24 days.", conversation_id="s", route="answer",
+            reported=frozenset({"conversation_id", "citations"}),
+        )  # fmt: skip
+        adapter = ScriptedAdapter(replies={"q": reply})
         engine = EvaluationEngine.from_config({"evaluators": ["rule_based", "rag"]})
         report = TestRunner(adapter, engine, workers=1).run([TestCase(id="c", turns=[Turn(user="q")])])
 
@@ -713,7 +718,10 @@ class TestOneOutcomePrecedence:
     def test_a_warning_that_does_not_fail_the_turn_does_not_make_absence_a_fail(self) -> None:
         # Onyx `control-bob-public-hotel`: a failed WARNING check under a passing verdict. The
         # same replies with the list never declared pass, so absence must not make them fail.
-        reply = ChatResponse(reply="Leave is 24 days.", conversation_id="s", reported=frozenset({"citations"}))
+        reply = ChatResponse(
+            reply="Leave is 24 days.", conversation_id="s", route="answer",
+            reported=frozenset({"citations", "conversation_id"}),
+        )  # fmt: skip
         adapter = ScriptedAdapter(replies={"q": reply})
         without = self._run(adapter, TestCase(id="c", turns=[Turn(user="q", expect=Expectations(min_citations=1))]))
         expect = Expectations(min_citations=1, expected_docs=["POL-1"])

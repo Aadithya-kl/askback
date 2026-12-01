@@ -153,7 +153,13 @@ class TestThroughTheRunner:
             id="long",
             turns=[
                 Turn(user="setup", evaluate=False),
-                Turn(user="ask", clarification=ClarificationSpec(answers=["this one"])),
+                # Its own fact: the clarification score alone (0.67) is under the threshold,
+                # and `schema_valid` cannot carry it on a reply that sends no route or id.
+                Turn(
+                    user="ask",
+                    clarification=ClarificationSpec(answers=["this one"]),
+                    expect=Expectations(required_facts=["settled"]),
+                ),
                 Turn(user="recap", expect=Expectations(required_facts=["final word"])),
             ],
         )

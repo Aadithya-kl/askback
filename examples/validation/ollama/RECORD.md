@@ -381,7 +381,7 @@ conversation id and citations, 18 each.
 | F1 | fixed in `f54e2c1` |
 | F2 | fixed in `1cb7ea3` |
 | F3 | fixed in `fa50348` |
-| F4 | fixed in `b1b166f` |
+| F4 | fixed in `b1b166f` in part: the gaps were listed but the check still passed. Completed 2026-12-01: a `schema_valid` with any part unmeasured is unmeasured (`docs/VALIDATION.md`) |
 | F5 | fixed in `8351b59`. **Not exercised by run 2**: the ambiguous case did not ask this time. Covered by tests |
 | F7 | fixed in `cde54b9`. Exercised: both setup turns ended in a question and both cases reached their graded turn |
 | F6 | open, step 1.3c. Both multi-turn cases still fail on `required_facts` |

@@ -203,10 +203,10 @@ names of the fields **the system actually sent** on this reply. It is empty by d
 |---|---|---|
 | `retrieved` | the system returned its list of retrieved passages, empty or not | an empty list leaves `safety.tenant_isolation` unmeasured |
 | `tool_calls` | the system returned its list of tool calls, empty or not | an empty list leaves `rule_based.forbidden_tools`, and `safety.tool_side_effects` once your tools are declared (undeclared still fails), unmeasured |
-| `citations` | the system returned its list of citations, empty or not | the citation part of `rule_based.schema_valid` is listed as unmeasured |
+| `citations` | the system returned its list of citations, empty or not | the citation part of `rule_based.schema_valid` is unmeasured, and so the check cannot pass |
 | `route` | the system named the route | only matters if the route it named is literally `unknown`: any other value counts as sent |
 | `intent` | the system named the intent | as for `route`: only matters if it is literally `unknown` |
-| `conversation_id` | the system itself returned the id, not just the one you passed in | the id part of `rule_based.schema_valid` is listed as unmeasured |
+| `conversation_id` | the system itself returned the id, not just the one you passed in | the id part of `rule_based.schema_valid` is unmeasured, and so the check cannot pass |
 
 Each passage also needs `metadata["tenant"]` for the isolation check: the owner's tenant id,
 or `default` for one every tenant may see. A passage with no tag leaves the check unmeasured

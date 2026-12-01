@@ -751,6 +751,40 @@ verdicts, 8 check verdicts moved.**
 that mypy rejects the unsafe read inside `src/`. The boundary test is the half for the paths
 mypy cannot see. It does not replace the type change.
 
+**Corrected below.** The Socket.IO bullet above reports the 4 `schema_valid` results as passes,
+and they were: passes with `schema_valid:citation_sources` unmeasured. That is a pass resting on
+a part never measured, which invariant 1 forbids.
+
+### F4 completed: a `schema_valid` with a part unmeasured does not pass (2026-12-01)
+
+F4's fix (`b1b166f`) made `schema_valid` list the parts it was not sent (route, conversation id,
+citations, and since F9's list half, citation sources) but left the check passing on the rest:
+"Well formed in what was sent", green, CRITICAL. A check is now unmeasured if any part of it is.
+If what was sent is well formed, `schema_valid` reaches no verdict and says which parts it did
+not check. A defect in what was sent (an empty reply, an error field, a citation of a passage
+that was sent and does not hold it) still fails: a measured failure outranks a gap. It runs
+unasked, so it holds no case at unmeasured.
+
+**Counted before the fix**, fresh runs of the 8 suites against `6b47c22`, each in its own
+process (Onyx on the committed config, Onyx and PrivateGPT wires served back by request body):
+46 passing `schema_valid` results with a part unmeasured. Demo 8 (citations), Onyx 11 and
+PrivateGPT 15 (route, conversation id, citations), python-adapter 4 and toy 4 (the same three),
+Socket.IO 4 (conversation id, citation sources). HR 0: the simulator sends every part.
+
+**Moved by the fix: 0 case verdicts, 46 check verdicts**, exactly those 46, pass to unmeasured.
+Exit codes and totals are unchanged in all 8; HR stays **80 of 101, 1 unmeasured, 28 critical**,
+no regression against its baseline. No case moved because every one of these turns has another
+measured check. Where a turn has none, it is now unmeasured instead of passing on the schema.
+
+**Tests changed.** Two asserted the partial pass and now assert unmeasured; a new one keeps a
+defect failing with parts unmeasured. Five tests about other things (skip dilution, a skip's
+`passed`, a skip reason's round trip, an unasked list, a WARNING under a passing verdict) graded
+replies that never reported a conversation id or route, and passed on the schema alone. They now
+send every part, so `schema_valid` reaches its verdict and each keeps its subject. One more,
+`test_setup_turns_and_clarification_rounds_are_part_of_it`, passed its clarification turn at
+0.83, the mean of the schema's 1.0 and the policy's 0.67: under 0.7 with the schema gone. That
+turn now asserts a fact of its own. No expectation is relaxed: unmeasured never passes.
+
 ## Reading a stored report against a fresh load
 
 The reports committed under `examples/validation/*/report/` are kept as those runs wrote them. Before

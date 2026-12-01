@@ -6,9 +6,11 @@ signals available, so run them first and treat a failure here as a real defect.
 
 `schema_valid` vouches only for what was sent. An adapter stands in its own session id
 and route "unknown" for fields the system omitted, and a citation list nobody sent is
-trivially consistent, so those parts are listed as unmeasured and the check says so. Citations
-sent with no list of retrieved passages cannot be traced to one, so that part is unmeasured too,
-not a citation of documents "that were not retrieved".
+trivially consistent, so those parts are listed as unmeasured. Citations sent with no list of
+retrieved passages cannot be traced to one, so that part is unmeasured too, not a citation of
+documents "that were not retrieved". A check with any part unmeasured does not pass: if what
+was sent is well formed, `schema_valid` itself is unmeasured; a defect in what was sent still
+fails it.
 
 For the same reason a stand-in never satisfies an expectation, one that names it included.
 `expected_route: unknown` against a reply with no route would match absence to absence and
@@ -207,21 +209,24 @@ class RuleBasedEvaluator(Evaluator):
         problems = schema_problems(response)
         unchecked = schema_unchecked(response)
         unmeasured.update({f"schema_valid:{part}": reason for part, reason in unchecked.items()})
-        passed_detail = (
-            "Well formed in what was sent. Not checked: "
-            f"{', '.join(part.replace('_', ' ') for part in unchecked)}."
-            if unchecked
-            else "Response is well formed."
-        )
-        checks.append(
-            self.check(
-                "schema_valid",
-                not problems,
-                detail="; ".join(problems) if problems else passed_detail,
-                severity=Severity.CRITICAL,
-                actual=problems,
+        if unchecked and not problems:
+            # Well formed in what was sent is not well formed: a part never measured
+            # cannot pass, so neither can the check (invariant 1). A defect in what was
+            # sent still fails below: a measured failure outranks a gap.
+            unmeasured["schema_valid"] = (
+                "Well formed in what was sent. Not checked: "
+                f"{', '.join(part.replace('_', ' ') for part in unchecked)}."
             )
-        )
+        else:
+            checks.append(
+                self.check(
+                    "schema_valid",
+                    not problems,
+                    detail="; ".join(problems) if problems else "Response is well formed.",
+                    severity=Severity.CRITICAL,
+                    actual=problems,
+                )
+            )
 
         # `schema_valid` runs unasked; the others run only when the turn wrote them.
         return self.build(
