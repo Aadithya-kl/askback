@@ -21,6 +21,7 @@ from askback.core.contracts import ChatResponse, Citation, ResponseStatus
 from askback.core.errors import ConfigError, DatasetError
 from askback.datasets.loader import load_cases
 from askback.datasets.schema import ClarificationSpec, Expectations, Persona, TestCase, Turn
+from askback.evaluation.base import EvalResult, Evaluator
 from askback.evaluation.clarification import QuestionDetector, Round
 from askback.evaluation.engine import EvaluationEngine
 from askback.evaluation.llm_judge import ModelJudge
@@ -121,6 +122,15 @@ def _turn(user: str, fact: str = "two equal instalments", **spec: Any) -> Turn:
     return Turn(
         user=user, expect=Expectations(required_facts=[fact]), clarification=clarification
     )
+
+
+class _RepliedEvaluator(Evaluator):
+    """Measures one thing every reply has, and passes it: a check that cannot fail."""
+
+    name = "replied"
+
+    def evaluate(self, case: TestCase, turn: Turn, response: ChatResponse) -> EvalResult:
+        return self.build([self.check("replied", True, detail="A response arrived.")])
 
 
 class FakeLLM:
@@ -393,6 +403,47 @@ class TestLoop:
         turn = report.cases[0].turns[0]
         result = next(r for r in turn.results if r.evaluator == "clarification")
         assert result.checks == [] and "clarification_policy" in result.unmeasured
+
+    @pytest.mark.parametrize(
+        ("policy", "outcome"),
+        [
+            # Declared, and it reached no verdict: the case is held, not failed (F49's rule).
+            ("forbid", "unmeasured"),
+            # `allow` asserts nothing, so its skip decides nothing: the other checks do.
+            ("allow", "pass"),
+        ],
+    )
+    def test_an_empty_first_reply_does_not_fail_the_case_on_the_policy(
+        self, policy: str, outcome: str
+    ) -> None:
+        """F50. Since F41 a skipped result has `passed: false`, and the verdict read the
+        skipped policy as a failed one: a reply that neither asked nor answered failed
+        `forbid`. The one other evaluator here measures, and passes, so only the policy can
+        decide the case. (`schema_valid` would fail any empty reply and hide the bug.)"""
+        runner = TestRunner(
+            ScriptedAdapter(replies={"q": _reply("")}),
+            EvaluationEngine([_RepliedEvaluator()]),
+            workers=1,
+        )
+        spec = ClarificationSpec(policy=policy, max_rounds=0)
+
+        case = runner.run([_case(Turn(user="q", clarification=spec))]).cases[0]
+
+        assert case.outcome == outcome
+        if outcome == "unmeasured":
+            assert "clarification.clarification_policy" in str(case.unmeasured)
+
+    def test_forbid_still_fails_a_first_reply_that_asked(self) -> None:
+        runner = TestRunner(
+            ScriptedAdapter(replies={"q": _reply(QUESTION_1)}),
+            EvaluationEngine([_RepliedEvaluator()]),
+            workers=1,
+        )
+        spec = ClarificationSpec(policy="forbid", max_rounds=0)
+
+        case = runner.run([_case(Turn(user="q", clarification=spec))]).cases[0]
+
+        assert case.outcome == "fail"
 
     def test_still_asking_after_max_rounds_is_a_hard_error_and_stops_the_conversation(self) -> None:
         adapter = ScriptedAdapter(replies={}, default=_reply(QUESTION_1))

@@ -505,6 +505,25 @@ tenant isolation with no passages, and the like), none that the case asked for. 
 101, 1 unmeasured, 28 critical.** The `adversarial` suite goes from 16 to 15 of 17 (94% to 88%),
 below its 95% floor either way.
 
+### F51 and F50 (2026-11-30): a non-verdict is not a failure
+
+`docs/FINDINGS-TRIAGE.md`, section 9. Both measured on fresh runs of the same 8 suites against
+each fix's parent. The Onyx and PrivateGPT wires are served back by request body; PrivateGPT
+reproduces run 1 (0 of 17, 16 critical, 109 unmeasured). The Onyx replay answers requests run 1
+never sent with a 404, so its own totals are not the record's; both sides of each diff use the
+same replay.
+
+- **F51.** The baseline comparison called HR's `adv-benign-salary-band` "newly failing" when F49
+  made it unmeasured. A baseline now records each case's outcome, and a move is named by where it
+  went. **Moved:** 0 case and 0 check verdicts; only the comparison's labels change. The HR
+  baseline was then re-saved with outcomes alone (80 pass, 20 fail, 1 unmeasured), 0 cases moved.
+- **F50.** A `forbid` clarification policy with an empty first reply failed the case: the verdict
+  read the skipped policy result as a failed one. It is now unmeasured, and holds the case at
+  unmeasured because the case declared it. **Moved:** 0 case and 0 check verdicts in every suite.
+  No suite has a `forbid` case whose first reply was empty, and where `rule_based` runs,
+  `schema_valid` fails every empty reply, so the case failed either way. HR stays 80 of 101, 1
+  unmeasured, 28 critical.
+
 ## Reading a stored report against a fresh load
 
 The reports committed under `examples/validation/*/report/` are kept as those runs wrote them. Before
