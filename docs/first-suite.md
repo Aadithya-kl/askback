@@ -50,8 +50,8 @@ expectation is optional: an evaluator checks only what the turn asks for.
 | `expected_route` | come from this route. **Critical.** Needs an agent that reports its route. |
 | `expected_intent` | be classified as this intent, when the agent reports one. |
 | `expected_tools`, `forbidden_tools` | call these tools, or none of these. |
-| `expected_docs` | retrieve these document ids, which needs the agent to return its retrieved chunks. |
-| `min_citations` | carry at least this many citations. |
+| `expected_docs` | retrieve these document ids, which needs the agent to return its retrieved chunks. With no list of chunks returned, the case is an error, not a failure. |
+| `min_citations` | carry at least this many citations. With no list of citations returned, the case is an error. |
 | `reference_answer` | be graded against this ideal answer by the judge. |
 | `expected_handoff` | for an `escalated` turn: show a ticket reference or queue name. Defaults to true. |
 

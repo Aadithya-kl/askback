@@ -6,6 +6,10 @@ Four measures, deliberately separated so a failure points at one stage:
   retrieval_mrr      they were found near the top, not buried at rank 5
   citation_support   every citation points at something actually retrieved
   groundedness       every sentence of the reply is supported by retrieved text
+
+A list the agent never sent is not an empty one. `expected_docs` against no list is not a
+recall of 0: the two retrieval checks reach no verdict, and because the case declared them the
+turn is an error (finding F36). A list sent empty is graded, and fails.
 """
 
 from __future__ import annotations
@@ -62,8 +66,14 @@ class RagEvaluator(Evaluator):
 
         checks: list[Check] = []
         retrieved_ids = response.retrieved_doc_ids
+        absent: list[str] = []
 
-        if expect.expected_docs:
+        if expect.expected_docs and not response.has("retrieved"):
+            # Not "Retrieved: []": nothing was sent, so nothing can be looked for (F36).
+            why = "No list of retrieved passages was returned, so the expected documents were never sent."
+            unmeasured = {**unmeasured, "retrieval_recall": why, "retrieval_mrr": why}
+            absent = ["retrieval_recall", "retrieval_mrr"]
+        elif expect.expected_docs:
             found = [d for d in expect.expected_docs if d in retrieved_ids]
             recall = len(found) / len(expect.expected_docs)
             checks.append(
@@ -135,9 +145,12 @@ class RagEvaluator(Evaluator):
                 )
             )
 
+        if absent and not checks:
+            return self.build([], unmeasured, absent=absent)
         return self.build(
             checks,
             unmeasured,
+            absent=absent,
             # Used only when nothing above applied: passages came back, but nothing to grade.
             reason="Passages were retrieved, but the turn expects no documents, the reply "
             "cites none, and "

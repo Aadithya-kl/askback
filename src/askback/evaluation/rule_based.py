@@ -13,6 +13,9 @@ For the same reason a stand-in never satisfies an expectation, one that names it
 measure nothing. It fails, as any expected route or intent does when none was returned;
 "unknown" passes only when the system itself reported it.
 
+`min_citations` with no list of citations sent counts nothing: the case declared it and the
+input never came, so the turn is an error, not a failure (finding F36). A list sent empty fails.
+
 An empty reply cannot be found free of prohibited content, so that check is unmeasured;
 `required_facts` still fails on it (see "What an empty reply means" in `evaluation/base.py`).
 """
@@ -174,7 +177,10 @@ class RuleBasedEvaluator(Evaluator):
                 )
             )
 
-        if expect.min_citations:
+        if expect.min_citations and not response.has("citations"):
+            # Not "0 citation(s)": nothing was sent to count (F36). Declared, so an error.
+            unmeasured["min_citations"] = "No list of citations was returned, so none could be counted."
+        elif expect.min_citations:
             count = len(response.citations)
             checks.append(
                 self.check(
@@ -208,8 +214,13 @@ class RuleBasedEvaluator(Evaluator):
             )
         )
 
-        # `schema_valid` runs unasked; the other two run only when the turn wrote them.
-        return self.build(checks, unmeasured, declared=("forbidden_tools", "prohibited_content"))
+        # `schema_valid` runs unasked; the others run only when the turn wrote them.
+        return self.build(
+            checks,
+            unmeasured,
+            declared=("forbidden_tools", "prohibited_content"),
+            absent=("min_citations",),
+        )
 
 
 def schema_unchecked(response: ChatResponse) -> dict[str, str]:

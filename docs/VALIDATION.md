@@ -535,6 +535,43 @@ Onyx, and 2 requests the wire does not hold get a 404, so its totals (6 of 16, 7
 critical) are not run 1's. Both sides of each diff use the same replay; an errored case grades
 nothing, so a check move on one could not show.
 
+### F36 (2026-11-30): a declared list the agent never sent is an error
+
+`docs/FINDINGS-TRIAGE.md`, group B and Decision 1. `retrieval_recall`, `retrieval_mrr` and
+`min_citations` read a list the agent never sent as an empty one and failed ("Retrieved: []",
+"0 citation(s)"). Now a declared check with no input reaches no verdict and the case is an
+error. A list sent empty is graded as before. Measured the same way as F50 and F51, against
+`1310b7a`.
+
+**Counted before the fix:** declared checks whose list never arrived. HR, demo, toy, Socket.IO,
+python-adapter and custom-evaluator: 0 (every list was sent). PrivateGPT replay: 10 turns
+declaring `expected_docs`, 1 declaring `min_citations`. Onyx replay: 3, the three samples of the
+one case declaring `min_citations`. These are exactly the moves below.
+
+**Moved by the fix:**
+
+- **PrivateGPT replay: 10 case verdicts, fail to error.** 21 check results go from fail to
+  unmeasured (10 `retrieval_recall`, 10 `retrieval_mrr`, 1 `min_citations`). CRITICAL failures
+  16 to 6; errors 2 to 12; 0 of 17 either way. One of the ten is `control-expects-missing-doc`:
+  S5 said the control failed exactly like the cases it controls, and on this replay it now
+  errors exactly like them. It still measures nothing until F38 maps the passages.
+- **Onyx replay: 1 case verdict, pass to error**: `control-bob-public-hotel`, which declares
+  `min_citations: 1`. It passed on 3 samples while that WARNING check failed on each for a list
+  never sent. It now errors on its first sample and the K-of-N gate stops there, so the two
+  samples not sent leave no check results (16 check names lose two results each). 6 to 5 of 16;
+  errors 7 to 8.
+- **Everywhere else, 0 case and 0 check verdicts.** Exit codes unchanged in all 8. **HR stays 80
+  of 101, 1 unmeasured, 28 critical**; its baseline did not move, so no re-save follows.
+
+An error counts in the summary's `errors`, is never a pass, and counts against the pass rate and
+suite floors as any errored case does (exit 1). A critical failure on another check in the same
+case still gates the run.
+
+**Not done here:** the rest of group B. `refusal_behaviour` and `expected_status` on no status
+(the F9 remainder) still fail; `expected_tools` reads `tool_names` with no `has()` check, and
+`citation_support` and `schema_problems` read `retrieved` the same way. Decision 2's boundary
+test, which would catch those, is not written.
+
 ## Reading a stored report against a fresh load
 
 The reports committed under `examples/validation/*/report/` are kept as those runs wrote them. Before

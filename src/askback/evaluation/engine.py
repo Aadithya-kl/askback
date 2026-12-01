@@ -265,6 +265,24 @@ class EvaluationEngine:
                 )
         return None
 
+    @staticmethod
+    def declared_absence(results: Sequence[EvalResult]) -> str | None:
+        """Why a turn is an error although it was delivered: a check the case declared could
+        not run because the agent never sent what it reads (finding F36, triage Decision 1).
+        None when every declared check had its input.
+
+        An error, not unmeasured: the case asked a question the run could not put, which is a
+        fault in the run, not a finding about the agent and not a gap in the suite.
+        """
+        for result in results:
+            for name in result.declared_absent:
+                why = result.unmeasured.get(name) or "its input was not returned"
+                return (
+                    f"the case declared {result.evaluator}.{name} and the agent never sent "
+                    f"what it reads ({why.rstrip('.')})"
+                )
+        return None
+
     def weighted_score(self, results: Sequence[EvalResult]) -> float:
         """Weighted mean over evaluators that actually asserted something.
 

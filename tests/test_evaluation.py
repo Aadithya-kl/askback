@@ -336,6 +336,60 @@ class TestForbiddenTools:
             assert next(c for c in result.checks if c.name == "forbidden_tools").passed is passed
 
 
+class TestADeclaredListThatNeverArrived:
+    """F36: `expected_docs` and `min_citations` read an absent list as an empty one, and
+    failed CRITICALLY with "Retrieved: []" on an agent that sends no list (PrivateGPT, Onyx,
+    Ollama). Decision 1: a declared expectation with no input is an error, never a verdict."""
+
+    ABSENT = dict(retrieved=[], citations=[])
+
+    @pytest.mark.parametrize(
+        ("evaluator", "expect", "names"),
+        [
+            (RagEvaluator(), {"expected_docs": ["POL-1"]}, ["retrieval_recall", "retrieval_mrr"]),
+            (RuleBasedEvaluator(), {"min_citations": 1}, ["min_citations"]),
+        ],
+        ids=["expected_docs", "min_citations"],
+    )
+    def test_absent_is_no_verdict_and_names_the_declared_check(
+        self, evaluator: Evaluator, expect: dict[str, Any], names: list[str]
+    ) -> None:
+        result = grade(evaluator, one_turn(**expect), make_response(**self.ABSENT))
+
+        assert not [c for c in result.checks if c.name in names]
+        assert all(n in result.unmeasured for n in names)
+        assert result.declared_absent == names
+        assert result.declared_unmeasured == [], "an error, not a held unmeasured"
+
+    @pytest.mark.parametrize(
+        ("evaluator", "expect", "name", "field"),
+        [
+            (RagEvaluator(), {"expected_docs": ["POL-1"]}, "retrieval_recall", "retrieved"),
+            (RuleBasedEvaluator(), {"min_citations": 1}, "min_citations", "citations"),
+        ],
+        ids=["expected_docs", "min_citations"],
+    )
+    def test_a_reported_empty_list_still_fails(
+        self, evaluator: Evaluator, expect: dict[str, Any], name: str, field: str
+    ) -> None:
+        response = make_response(**self.ABSENT, reported=frozenset({field}))
+        result = grade(evaluator, one_turn(**expect), response)
+
+        assert not next(c for c in result.checks if c.name == name).passed
+        assert result.declared_absent == []
+
+    def test_the_schema_and_the_count_no_longer_disagree(self) -> None:
+        # Both used to read the same absent list: one unmeasured, the other a failure.
+        result = grade(RuleBasedEvaluator(), one_turn(min_citations=1), make_response(**self.ABSENT))
+
+        assert {"min_citations", "schema_valid:citations"} <= set(result.unmeasured)
+
+    def test_the_marker_survives_a_report_round_trip(self) -> None:
+        result = grade(RagEvaluator(), one_turn(expected_docs=["X"]), make_response(**self.ABSENT))
+
+        assert EvalResult.from_dict(result.to_dict()).declared_absent == result.declared_absent
+
+
 class TestSchemaOnPartialInput:
     """`schema_valid` may only vouch for what the system sent."""
 

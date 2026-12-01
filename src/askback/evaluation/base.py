@@ -142,6 +142,12 @@ class EvalResult:
     #: (finding F49): a case passes on what it asked, not on whatever else happened to run.
     #: An opportunistic check, one the harness runs unasked, never goes here.
     declared_unmeasured: list[str] = field(default_factory=list)
+    #: The checks in this result that the case DECLARED and that could not run because the
+    #: agent never sent what they read (an `expected_docs` with no list of retrieved passages).
+    #: Names from `unmeasured`. Each one makes the turn an error, not unmeasured: the case asked,
+    #: and the run could not do what the suite said it would (finding F36, triage Decision 1).
+    #: An empty list the agent did send is input, and is graded.
+    declared_absent: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         # A result that graded nothing did not pass (finding F41). Every skip used to carry
@@ -182,6 +188,8 @@ class EvalResult:
             ]
         if self.declared_unmeasured:
             data["declared_unmeasured"] = list(self.declared_unmeasured)
+        if self.declared_absent:
+            data["declared_absent"] = list(self.declared_absent)
         if self.degraded is not None:
             data["degraded"] = self.degraded
         if self.judge is not None:
@@ -205,6 +213,7 @@ class EvalResult:
             judge=JudgeUsage(**judge) if judge is not None else None,
             skip_reason=data.get("skip_reason"),
             declared_unmeasured=[str(n) for n in data.get("declared_unmeasured", [])],
+            declared_absent=[str(n) for n in data.get("declared_absent", [])],
         )
 
 
@@ -274,6 +283,7 @@ class Evaluator(ABC):
         *,
         reason: str | None = None,
         declared: Collection[str] = (),
+        absent: Collection[str] = (),
     ) -> EvalResult:
         """Assemble a result: mean score, and pass only when every check passed.
 
@@ -281,10 +291,13 @@ class Evaluator(ABC):
         checks the result is skipped, and `reason` says why when `unmeasured` does not:
         typically, that the turn asked nothing of this evaluator. `declared` names the
         checks the case wrote an expectation for; those of them in `unmeasured` hold the
-        turn at unmeasured (see `EvalResult.declared_unmeasured`).
+        turn at unmeasured (see `EvalResult.declared_unmeasured`). `absent` names declared
+        checks in `unmeasured` whose input the agent never sent; those make the turn an
+        error instead (see `EvalResult.declared_absent`).
         """
         gaps = dict(unmeasured or {})
-        held = [name for name in gaps if name in declared]
+        missing = [name for name in gaps if name in absent]
+        held = [name for name in gaps if name in declared and name not in absent]
         if not checks:
             return EvalResult(
                 evaluator=self.name,
@@ -294,6 +307,7 @@ class Evaluator(ABC):
                 unmeasured=gaps,
                 skip_reason=reason,
                 declared_unmeasured=held,
+                declared_absent=missing,
             )
         return EvalResult(
             unmeasured=gaps,
@@ -302,6 +316,7 @@ class Evaluator(ABC):
             passed=all(c.passed for c in checks),
             checks=list(checks),
             declared_unmeasured=held,
+            declared_absent=missing,
         )
 
     @staticmethod

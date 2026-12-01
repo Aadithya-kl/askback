@@ -59,6 +59,14 @@ config key, an endpoint or a report field, and when it does the entry says so.
   ones included. A skipped policy no longer fails the case. Under `forbid`, which the case
   declared, it holds the case at unmeasured; under `allow`, which asserts nothing, the other
   checks decide. No suite in the repository moved.
+- **`expected_docs` and `min_citations` failed on a list the agent never sent (F36).** An absent
+  list read as an empty one: "Retrieved: []", "0 citation(s)", a CRITICAL recall failure, while
+  `schema_valid` called the same citation list unmeasured. A declared check with no input now
+  reaches no verdict and the case is an **error** (triage Decision 1): counted in the summary's
+  `errors`, never a pass, and against the pass rate and suite floors like any errored case. A
+  list the agent sent empty is still graded, and fails. On the PrivateGPT replay 10 cases move
+  from fail to error; on the Onyx replay one case moves from pass to error. **Report change:**
+  `EvalResult` gains `declared_absent`; `Evaluator.build()` takes `absent=`.
 
 ## [0.2.2] - 2026-11-30
 

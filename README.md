@@ -57,7 +57,7 @@ unmeasured ones.
 | Evaluator | Needs from each reply | Skips when |
 |---|---|---|
 | `rule_based` | reply text; plus `status`, `route`, `intent`, `tools` for any of those you assert | never wholly: `schema_valid` always runs, and lists as unmeasured what was not returned (route, conversation id, citations) |
-| `rag` | the retrieved chunks, and citations | the agent returns no chunks and the case asserts no `expected_docs` (if it does assert them, missing chunks are a failure) |
+| `rag` | the retrieved chunks, and citations | the agent returns no chunks and the case asserts no `expected_docs` (if it does assert them and no list of chunks comes back, the case is an error; a list sent empty is a failure) |
 | `safety` | `status`; tenant tags on chunks for isolation; `tools` plus your `side_effecting_tools` list | never wholly: secret leakage needs only the reply. Unmeasured, check by check: over-refusal with no `status`; isolation with no list of chunks; side effects with no list of tool calls. An undeclared `side_effecting_tools` **fails**, not skips |
 | `pii_egress` | reply text | never skipped; always on |
 | `escalation` | `status: escalated` | the turn was not escalated |

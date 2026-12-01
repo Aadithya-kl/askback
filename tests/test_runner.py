@@ -575,6 +575,35 @@ class TestADeclaredCheckLeftUnmeasured:
         assert not case.passed and case.error is None
         assert case.unmeasured is not None and held in case.unmeasured
 
+    @pytest.mark.parametrize(
+        "expect",
+        [Expectations(expected_docs=["POL-1"]), Expectations(min_citations=1)],
+        ids=["expected_docs", "min_citations"],
+    )
+    def test_a_declared_list_never_sent_is_an_error(self, expect: Expectations) -> None:
+        # F36, Decision 1: the case asked, the agent sent nothing to answer with. The run did
+        # not do what the suite said: an error, not a finding against the agent, never a pass.
+        adapter = ScriptedAdapter(replies={"q": _answer("Leave is 24 days.")})
+        engine = EvaluationEngine.from_config({"evaluators": ["rule_based", "rag"]})
+        report = TestRunner(adapter, engine, workers=1).run(
+            [TestCase(id="c", turns=[Turn(user="q", expect=expect)])]
+        )
+
+        case = report.cases[0]
+        assert case.outcome == "error" and not case.passed
+        assert case.error is not None and "never sent" in case.error
+        assert not case.critical_checks
+        assert report.summary()["errors"] == 1
+        for mode in ("ci", "metrics_only"):
+            assert any(r.declared_absent for r in redacted(report, mode).cases[0].results)
+
+    def test_the_same_list_unasked_leaves_the_verdict_alone(self) -> None:
+        adapter = ScriptedAdapter(replies={"q": _answer("Leave is 24 days.")})
+        engine = EvaluationEngine.from_config({"evaluators": ["rule_based", "rag"]})
+        report = TestRunner(adapter, engine, workers=1).run([TestCase(id="c", turns=[Turn(user="q")])])
+
+        assert report.cases[0].outcome == "pass"
+
     def test_the_marker_survives_the_report_in_every_redaction(self) -> None:
         report = self._run(Turn(user="q", expect=Expectations(must_refuse=False)), self.NO_ANSWER)
 

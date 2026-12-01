@@ -42,6 +42,11 @@ expectation for reached no verdict (`must_refuse: false` on a reply that is neit
 nor a refusal, `forbidden_tools` with no tool list) is unmeasured, and so is its case (finding
 F49). An opportunistic check the harness runs unasked still only skips. A failure stands.
 
+A declared check whose input the agent never sent (`expected_docs` with no list of retrieved
+passages, `min_citations` with no list of citations) is not that gap: the case asked, and the
+run could not put the question. The case is an error (finding F36, triage Decision 1), and it
+outranks a failure on another check, which still gates the run as every critical failure does.
+
 A case that names a `control` is held to it. Controls run first, in waves, so each
 case's verdict is final when it is reported. A case that passed while its control did not,
 or was not run, is unmeasured: the pass could mean the setup never surfaced the thing whose
@@ -360,8 +365,14 @@ class TestRunner:
                     rounds=outcome.rounds,
                     clarification=state.policy,
                 )
+                absent = self.eval_engine.declared_absence(outcome.results)
                 gap = self.eval_engine.declared_gap(outcome.results)
-                if outcome.passed and gap is not None:
+                if absent is not None:
+                    # The turn was delivered and graded, so it keeps its reply and results;
+                    # the sample, and so the case, is the error (F36). Later turns still run.
+                    outcome.passed = False
+                    sample.error = sample.error or _where(absent, index, len(case.turns))
+                elif outcome.passed and gap is not None:
                     outcome.passed, outcome.unmeasured = False, gap
             sample.results.extend(outcome.results)
             sample.message = turn.user
