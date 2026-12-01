@@ -673,6 +673,26 @@ totals differ from the recorded ones (F52, below): **2 case verdicts, 4 check ve
 **Not done here:** F9's list half (`expected_tools`, `citation_support`, `schema_problems`
 reading lists without `has()`) and Decision 2's boundary test.
 
+### F52 (2026-12-01): the Onyx replay's totals do not reproduce from committed state
+
+The Onyx replay totals quoted above for F50, F51, F36 and the precedence ("6 of 16, 7 errored",
+later 5 of 16) **came from a run with an in-process declaration of side-effecting tools that is
+not in the repository.** `examples/validation/onyx/config.yaml` declares no
+`side_effecting_tools`, so `tool_side_effects` has no declaration to read. Replayed from
+committed state, in its own process, it fails CRITICALLY on every case that reaches it ("No tool
+declarations are registered, so side effects cannot be judged").
+
+Observed 2026-12-01 at `8c0eceb`, with the recorded wire served back by request body:
+
+- **Committed config:** 0 of 16, 4 errors, 17 critical; `tool_side_effects` fails 13 cases.
+- **The same config with `side_effecting_tools: []` added**, in a scratch copy: 6 of 16, 7
+  errors, 4 critical, the recorded figure apart from one critical check.
+
+The figures above are left as recorded, and so is the config. They stand as measurements of a
+run that is not reproducible from the repository. Each was a before/after diff within one setup,
+so the moves it counted are not in question. The totals are. F9 (above) is measured against the
+committed config.
+
 ## Reading a stored report against a fresh load
 
 The reports committed under `examples/validation/*/report/` are kept as those runs wrote them. Before
