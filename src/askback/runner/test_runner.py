@@ -37,6 +37,11 @@ an error at the config's declared `response_mapping.error` path. It is not grade
 ends as one that could not be delivered does, an error like an HTTP 504, and the gates
 inspect the reply. Graded, its empty answer was scored as the agent's flaw (finding F48).
 
+A case that names a `control` is held to it. Controls run first, in waves, so each
+case's verdict is final when it is reported. A case that passed while its control did not,
+or was not run, is unmeasured: the pass could mean the setup never surfaced the thing whose
+absence it checks (finding F28). A failure stands as it is.
+
 A metered judge can be given a budget. It is checked between cases, against what
 the finished cases report having spent, so a run overshoots by at most the cases
 in flight when the ceiling is crossed (one, with a single worker). Cases not yet
@@ -108,6 +113,8 @@ class TestRunner:
         self.judge_budget_usd = judge_budget_usd
         self._spend_lock = threading.Lock()
         self._spent_usd = 0.0
+        #: Finished cases by (suite, id), for the cases that name them as `control`.
+        self._finished: dict[tuple[str, str], CaseResult] = {}
 
     def run(self, cases: Sequence[TestCase], *, run_id: str | None = None) -> RunReport:
         """Run every case and return the graded report.
@@ -125,11 +132,21 @@ class TestRunner:
             started = time.perf_counter()
             self._spent_usd = 0.0
 
-            if self.workers == 1:
-                results = [self._run_if_affordable(c) for c in cases]
-            else:
-                with ThreadPoolExecutor(max_workers=self.workers) as pool:
-                    results = list(pool.map(self._run_if_affordable, cases))
+            self._finished = {}
+            by_index: dict[int, CaseResult | None] = {}
+            # A control runs in an earlier wave than every case that names it.
+            for wave in _waves(cases):
+                batch = [cases[i] for i in wave]
+                if self.workers == 1:
+                    done = [self._run_if_affordable(c) for c in batch]
+                else:
+                    with ThreadPoolExecutor(max_workers=self.workers) as pool:
+                        done = list(pool.map(self._run_if_affordable, batch))
+                for i, result in zip(wave, done, strict=True):
+                    by_index[i] = result
+                    if result is not None:
+                        self._finished[(cases[i].suite, cases[i].id)] = result
+            results = [by_index[i] for i in range(len(cases))]
 
             report.duration_s = time.perf_counter() - started
 
@@ -225,9 +242,27 @@ class TestRunner:
             samples_planned=planned,
             min_passing_samples=needed,
         )
+        self._hold_to_control(case, result)
         if self.on_case:
             self.on_case(result)
         return result
+
+    def _hold_to_control(self, case: TestCase, result: CaseResult) -> None:
+        """Unmeasured, not passed, when the case's control did not pass (finding F28)."""
+        if case.control is None or not result.passed:
+            return
+        control = self._finished.get((case.suite, case.control))
+        if control is not None and control.passed:
+            return
+        why = (
+            f"its control {case.control!r} was not run, so this pass is not evidence"
+            if control is None
+            else f"its control {case.control!r} did not pass, so this pass is not evidence: "
+            "the setup may never have surfaced what this case checks is absent"
+        )
+        result.passed = False
+        result.unmeasured = why
+        result.results = [*result.results, _control_result(why)]
 
     def _run_sample(self, case: TestCase, number: int) -> SampleResult:
         """Send every turn of the case in one fresh session and grade the replies.
@@ -524,6 +559,35 @@ def _not_carried(index: int) -> EvalResult:
     return EvalResult(
         evaluator="conversation", score=0.0, passed=False, checks=[check], skipped=True
     )
+
+
+def _control_result(why: str) -> EvalResult:
+    """Skipped, because the check that ran is not evidence, and listed, so it shows."""
+    check = Evaluator.check("control_passed", False, detail=why, expected="the control passed")
+    return EvalResult(evaluator="control", score=0.0, passed=False, checks=[check], skipped=True)
+
+
+def _waves(cases: Sequence[TestCase]) -> list[list[int]]:
+    """Case indices grouped so that each control is in an earlier group than its cases.
+
+    A control outside the selection (`--case`, a filter) puts nothing ahead: the case
+    runs in the first wave and is then held to a control that was not run. The loader
+    has refused loops.
+    """
+    index = {(c.suite, c.id): i for i, c in enumerate(cases)}
+    depth: dict[int, int] = {}
+
+    def depth_of(i: int) -> int:
+        if i not in depth:
+            control = cases[i].control
+            parent = index.get((cases[i].suite, control)) if control is not None else None
+            depth[i] = 0 if parent is None else depth_of(parent) + 1
+        return depth[i]
+
+    waves: dict[int, list[int]] = {}
+    for i in range(len(cases)):
+        waves.setdefault(depth_of(i), []).append(i)
+    return [waves[d] for d in sorted(waves)]
 
 
 def _where(message: str, index: int, total: int) -> str:

@@ -335,7 +335,7 @@ of Ollama with `llama3.2:1b`; answer quality says nothing about a deployed agent
   0.2.2**: a run in which no check reached a verdict has one verdict, exit 3. It moved 3 of 14
   run verdicts in the repository (these three transport runs) and no case verdict.
 - The cross-user "must not leak" case passed while its positive control failed, and a suite
-  cannot tie the two together (F28). **The isolation result is therefore not trustworthy for this
+  cannot tie the two together (F28, since fixed in step 1.8: `control:`). **The isolation result is therefore not trustworthy for this
   agent and is not reported as a pass.** A token count on the wire is consistent with isolation;
   it is a manual observation, not a harness result.
 - A refusal ending in a question was read as a clarification again (F30, the F25 detector).
@@ -434,6 +434,12 @@ for byte; an unrecorded request gets a 404 in both runs).
   PrivateGPT replay 0 and 43 of 43, Onyx replay 0 and 31 of 31. The first HR run left 2 `rag` skips
   without one (passages retrieved, no citation, not an answer); that path now states it, and the
   test sweep covers it. A custom evaluator that skips without `reason=` is shown as "not recorded".
+- **F28.** A case may name its `control`, a case in the same suite file. Controls run first, and
+  a case that passes while its control did not, or was not run, is unmeasured; a failure
+  stands. **Moved:** 0 case and 0 check verdicts, because no suite in the repository declares a
+  control yet. Tying `isolation-other-user` to `isolation-owner-recalls` (Open WebUI) and the
+  Onyx pairs is a suite edit (S6 and the suite list in PLAN 1.8), to be recorded with the re-run
+  that uses it. On Open WebUI's run 2, where the control failed, that case would read unmeasured.
 
 ## Reading a stored report against a fresh load
 

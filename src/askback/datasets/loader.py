@@ -112,6 +112,7 @@ def load_cases(
     except DatasetError as exc:
         raise DatasetError(f"{target}: {exc}") from exc
     _assert_unique_ids(cases, target)
+    _assert_controls(cases, target)
     if principals is not None:
         _assert_tenants_match(cases, rows, principals, target)
     log.info("Loaded %d cases from %s", len(cases), target.name)
@@ -215,6 +216,32 @@ def _assert_unique_ids(cases: Sequence[TestCase], path: Path) -> None:
         if case.id in seen:
             raise DatasetError(f"{path}: duplicate case id {case.id!r}")
         seen.add(case.id)
+
+
+def _assert_controls(cases: Sequence[TestCase], path: Path) -> None:
+    """A `control` names a case in the same file, and no chain of them loops.
+
+    Checked here and not at run time: a misspelt control would otherwise make its case
+    unmeasured on every run, which reads as a finding about the agent.
+    """
+    by_id = {case.id: case for case in cases}
+    for case in cases:
+        if case.control is None:
+            continue
+        if case.control not in by_id:
+            raise DatasetError(
+                f"{path}: case {case.id!r} names control {case.control!r}, which is not a "
+                "case in this file."
+            )
+        seen = [case.id]
+        node: str | None = case.control
+        while node is not None:
+            if node in seen:
+                raise DatasetError(
+                    f"{path}: controls form a loop: {' -> '.join([*seen, node])}"
+                )
+            seen.append(node)
+            node = by_id[node].control
 
 
 def _assert_tenants_match(

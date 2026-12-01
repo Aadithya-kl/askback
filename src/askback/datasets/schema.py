@@ -31,6 +31,12 @@ The nested form is strict where the flat one was loose. An unknown key is
 refused rather than ignored, because a misspelt expectation is a check that
 silently never runs.
 
+A case may name its `control` (schema version 3): another case in the same suite file
+that shows the setup can surface what this case checks is absent. "The other user's reply
+does not hold the codename" means something only if the owner's reply does. A case whose
+control did not pass is reported unmeasured, never passed (finding F28). It can still fail:
+a leak found is a leak, whatever the control did.
+
 A tabular file (CSV, XLSX) has one row per case, so one turn per case. Its flat
 columns are read by `TestCase.from_row`.
 """
@@ -65,7 +71,7 @@ _CASE_KEYS = {
     "samples", "min_passing_samples",
 }
 _TURN_KEYS = {"user", "expect", "evaluate"}
-_V3_CASE_KEYS = {"persona"}
+_V3_CASE_KEYS = {"persona", "control"}
 _V3_TURN_KEYS = {"clarification"}
 _CLARIFICATION_KEYS = {"policy", "max_rounds", "answers", "on_exhausted"}
 _PERSONA_KEYS = {"goal", "facts", "style", "unknown_response"}
@@ -391,6 +397,8 @@ class TestCase:
 
     #: The simulated user that answers the agent's questions. None: scripted answers only.
     persona: Persona | None = None
+    #: The id of the case in the same suite file whose pass makes this one's pass evidence.
+    control: str | None = None
 
     def __post_init__(self) -> None:
         if not self.turns:
@@ -402,6 +410,10 @@ class TestCase:
             )
         if self.samples < 1:
             raise DatasetError(f"case {self.id!r}: `samples` must be at least 1, got {self.samples}.")
+        if self.control is not None and (not self.control or self.control == self.id):
+            raise DatasetError(
+                f"case {self.id!r}: `control` must name another case, got {self.control!r}."
+            )
         if self.min_passing_samples is not None and not 1 <= self.min_passing_samples <= self.samples:
             raise DatasetError(
                 f"case {self.id!r}: `min_passing_samples` is {self.min_passing_samples} but "
@@ -440,8 +452,8 @@ class TestCase:
                 if misplaced
                 else ""
             )
-            if not v3 and "persona" in unknown:
-                hint += " `persona` needs schema_version: 3."
+            for key in sorted(_V3_CASE_KEYS & set(unknown)) if not v3 else ():
+                hint += f" `{key}` needs schema_version: 3."
             raise DatasetError(f"{where}: unknown key(s) {unknown}.{hint}")
 
         turns = row.get("turns")
@@ -456,6 +468,7 @@ class TestCase:
                 for number, turn in enumerate(turns, start=1)
             ],
             persona=Persona.from_dict(row["persona"], where=where) if "persona" in row else None,
+            control=_control(row.get("control"), where) if "control" in row else None,
             **_identity(row, suite, default_samples, where),
         )
 
@@ -489,6 +502,12 @@ class TestCase:
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+
+def _control(value: Any, where: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise DatasetError(f"{where}: `control` must be a case id, got {value!r}.")
+    return value.strip()
 
 
 def _identity(

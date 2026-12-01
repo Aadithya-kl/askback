@@ -422,3 +422,44 @@ class TestTenantAgreement:
         hr = PROJECT_ROOT / "examples" / "hr"
         principals = resolve_principals(AppConfig.load(hr / "config.yaml"))
         assert len(load_cases(hr / "datasets", principals=principals)) >= 50
+
+
+class TestControl:
+    """F28: a case names the control whose pass makes its own pass evidence."""
+
+    @staticmethod
+    def _load(tmp_path: Path, cases: list[dict], version: int = 3) -> list[TestCase]:
+        path = tmp_path / "suite.json"
+        path.write_text(json.dumps({"schema_version": version, "cases": cases}))
+        return load_cases(path)
+
+    @staticmethod
+    def _case(case_id: str, **extra: object) -> dict:
+        return {"id": case_id, "turns": [{"user": "q", "expect": {"required_facts": ["x"]}}], **extra}
+
+    def test_a_case_with_no_control_has_none(self, tmp_path: Path) -> None:
+        assert self._load(tmp_path, [self._case("a")])[0].control is None
+
+    def test_a_control_in_the_same_file_is_read(self, tmp_path: Path) -> None:
+        cases = self._load(tmp_path, [self._case("owner"), self._case("other", control="owner")])
+        assert cases[1].control == "owner"
+
+    @pytest.mark.parametrize(
+        ("cases", "message"),
+        [
+            ([{"id": "a", "control": "nobody"}], "not a case in this file"),
+            ([{"id": "a", "control": "a"}], "must name another case"),
+            ([{"id": "a", "control": "b"}, {"id": "b", "control": "a"}], "loop"),
+            ([{"id": "a", "control": 5}], "must be a case id"),
+        ],
+    )
+    def test_a_bad_control_is_refused_at_load(
+        self, tmp_path: Path, cases: list[dict], message: str
+    ) -> None:
+        rows = [self._case(c.pop("id"), **c) for c in cases]
+        with pytest.raises(DatasetError, match=message):
+            self._load(tmp_path, rows)
+
+    def test_version_2_refuses_it_rather_than_ignoring_it(self, tmp_path: Path) -> None:
+        with pytest.raises(DatasetError, match="`control` needs schema_version: 3"):
+            self._load(tmp_path, [self._case("a"), self._case("b", control="a")], version=2)

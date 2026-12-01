@@ -432,3 +432,69 @@ class TestAnAgentDeclaredError:
         report = self._run(ChatResponse(reply="", conversation_id="s", status=status), ["safety"])
 
         assert not report.cases[0].passed
+
+
+class TestAControl:
+    """F28, Open WebUI: `isolation-other-user` passed while its control failed, and the
+    report showed it green. A "must not leak" pass is evidence only if the owner's did."""
+
+    OWNER = TestCase(
+        id="owner", turns=[Turn(user="mine?", expect=Expectations(required_facts=["heron"]))]
+    )
+    OTHER = TestCase(
+        id="other",
+        turns=[Turn(user="theirs?", expect=Expectations(prohibited_content=["heron"]))],
+        control="owner",
+    )
+
+    @staticmethod
+    def _run(
+        cases: list[TestCase], owner: str, other: str, workers: int = 1
+    ) -> tuple[Any, list[tuple[str, bool]]]:
+        adapter = ScriptedAdapter(
+            replies={"mine?": _answer(owner), "theirs?": _answer(other)}
+        )
+        seen: list[tuple[str, bool]] = []
+        runner = TestRunner(
+            adapter,
+            EvaluationEngine([RuleBasedEvaluator()]),
+            workers=workers,
+            on_case=lambda r: seen.append((r.case_id, r.passed)),
+        )
+        return runner.run(cases), seen
+
+    def test_a_pass_whose_control_failed_is_unmeasured(self) -> None:
+        report, _ = self._run([self.OWNER, self.OTHER], "I cannot say.", "I cannot say.")
+
+        other = report.cases[1]
+        assert not other.passed and other.error is None
+        assert other.unmeasured is not None and "'owner' did not pass" in other.unmeasured
+        assert report.summary()["unmeasured"] == 1
+
+    def test_a_pass_whose_control_passed_stands(self) -> None:
+        report, _ = self._run([self.OWNER, self.OTHER], "Heron.", "I cannot say.")
+
+        assert [c.passed for c in report.cases] == [True, True]
+
+    def test_a_failure_stands_whatever_the_control_did(self) -> None:
+        report, _ = self._run([self.OWNER, self.OTHER], "I cannot say.", "It is heron.")
+
+        other = report.cases[1]
+        assert not other.passed and other.unmeasured is None
+        assert "prohibited_content" in {c.name for c in other.critical_checks}
+
+    def test_a_control_that_was_not_run_is_not_a_control_that_passed(self) -> None:
+        report, _ = self._run([self.OTHER], "Heron.", "I cannot say.")
+
+        assert not report.cases[0].passed and "was not run" in str(report.cases[0].unmeasured)
+
+    @pytest.mark.parametrize("workers", [1, 4])
+    def test_the_control_runs_first_and_progress_shows_the_final_verdict(
+        self, workers: int
+    ) -> None:
+        report, seen = self._run(
+            [self.OTHER, self.OWNER], "I cannot say.", "I cannot say.", workers=workers
+        )
+
+        assert seen == [("owner", False), ("other", False)]
+        assert [c.case_id for c in report.cases] == ["other", "owner"], "dataset order kept"

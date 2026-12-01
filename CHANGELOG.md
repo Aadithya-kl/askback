@@ -18,6 +18,9 @@ config key, an endpoint or a report field, and when it does the entry says so.
   scrubbed in `ci` like a detail, and withheld in `metrics_only`. `Evaluator.build()` takes
   `reason=`. Before this, 37 of 42 skips on PrivateGPT and 116 of 117 on Open WebUI carried no
   reason; on the HR example, every one of its 190 skips now does.
+- **`control:` on a case (schema version 3).** It names the case in the same file whose pass
+  makes this one's pass evidence. A case that passes while its control did not, or was not run,
+  is reported unmeasured. A failure stands. Controls run before the cases that name them (F28).
 
 ### Fixed
 
