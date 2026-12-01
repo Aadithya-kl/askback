@@ -508,6 +508,9 @@ and F38) landing first.
 
 ### Decision 2, revised (2026-11-30): make the unsafe read impossible, not merely detectable
 
+> **Superseded (2026-12-01):** the type change below (list fields become `None` when unsent) is
+> not made. See "Decision 2, type change superseded" at the end of this file.
+
 **The original was wrong.** It said to "extend `ChatResponse.reported` to the list fields". They
 are already in it: `adapters/payload.py` `reported_fields` adds `retrieved`, `tool_calls` and
 `citations` whenever their path holds a list, and the in-process adapter adds its declared
@@ -813,3 +816,29 @@ verdicts moved**, exit codes unchanged. Only HR declares `must_refuse: false`
 (`adversarial.yaml`, `isolation.yaml`), and the simulator always sends a status. HR stays 80 of
 101, 1 unmeasured, 28 critical, so its baseline is not re-saved and no re-save commit follows.
 The Ollama and Open WebUI suites are not among the 8 and were not measured.
+
+---
+
+## F4 reopened: `b1b166f` fixed it by half (2026-12-01)
+
+F4 was marked fixed by `b1b166f`. It was fixed by half. That commit listed the parts of
+`schema_valid` that were never sent (route, conversation id, citations) and **kept the pass**.
+The unmeasured parts were named, but the check still read green.
+
+`d0b5c2b` completes it. Fresh runs of 6 of the 8 suites, the demo included, showed **46
+`schema_valid` checks** passing on fields the agent never sent (demo 8, Onyx 11, PrivateGPT 15,
+python-adapter 4, toy 4, Socket.IO 4; HR 0, custom-evaluator not affected). After `d0b5c2b`
+exactly those 46 are unmeasured. 0 case verdicts moved.
+
+A finding that reopens is recorded here, not quietly re-closed. The earlier "fixed" status of F4
+was wrong, and this entry is the correction.
+
+## Decision 2, type change superseded (2026-12-01)
+
+The type change in "Decision 2, revised" (`retrieved`, `citations`, `tool_calls` become `None`
+when unsent) is **superseded by the boundary test** in `tests/test_list_reads.py`.
+
+**Reason.** The boundary test catches reads that mypy cannot see: `getattr` by name, `Any`-typed
+payloads, serialised reports read back, and code outside `src/`. The type change would catch
+only what mypy sees, and costs a breaking change to the adapter seam, the fourth, restarting the
+stability clock in `docs/api.md`. It buys weaker coverage at a higher price.
