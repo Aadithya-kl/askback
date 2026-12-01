@@ -202,7 +202,7 @@ path that does not exist is an error; it never falls back to a default.
 
 ## 6. Conventions
 
-- Python >= 3.11 (the floor is 3.11; CI runs 3.11, 3.12, 3.13 and 3.14).
+- Python >= 3.11 (the floor is 3.11; CI runs 3.11, 3.12, 3.13, 3.14 and 3.15).
   `from __future__ import annotations` everywhere.
 - **`mypy --strict` must pass.** No new `# type: ignore` without a comment saying why.
   Strict covers every module under `src/`. There is no exemption list; do not start one -
@@ -299,8 +299,9 @@ updates - never present demo or simulator numbers as results about the real syst
 - Report "blockers only" rather than an exhaustive edge-case list: things that
   are wrong, unsafe, or that the next step depends on. Curiosities can wait.
 - Tests should be the ones that would catch a real regression, not an exhaustive
-  matrix. Coverage is measured, not proxied: **90.59% line coverage** of `src/askback` (Python
-  3.14; branch coverage is not measured), enforced in CI by a floor of 90 (`fail_under` in
-  `pyproject.toml`) that only goes up. This replaces the old test-lines-per-source-line target; the
-  "about 0.5" it quoted counted `askback_sim` in the denominator, which is why that proxy
-  understated the framework. Transports are tested over real sockets.
+  matrix. Coverage is measured, not proxied: **92.29% line coverage** of `src/askback` (Python
+  3.14, measured 2026-12-01 at `8c0eceb`; branch coverage is not measured), enforced in CI by a
+  floor of 90 (`fail_under` in `pyproject.toml`) that only goes up. The floor was set from an
+  earlier figure, 90.59%, measured at `d14beca`. This replaces the old test-lines-per-source-line
+  target; the "about 0.5" it quoted counted `askback_sim` in the denominator, which is why that
+  proxy understated the framework. Transports are tested over real sockets.
