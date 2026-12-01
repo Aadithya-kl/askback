@@ -699,6 +699,8 @@ raised later is added visibly, with a date.
     that moved to unmeasured as "newly failing" (reproduced: HR against the pre-F49 baseline).
     Every later item moves verdicts into `unmeasured` or `error`, and each would be mislabelled
     until this lands. `docs/FINDINGS-TRIAGE.md` section 9.
+    **Done, `29e44ee`**; HR baseline re-saved with outcomes only, 0 cases moved, `6fce5aa`.
+    Moved: 0 case and 0 check verdicts in every suite.
 
 4c. **F50** — *added 2026-11-30.* `clarification: {policy: forbid}` with an empty first reply
     fails, not unmeasured: since F41 a skipped policy result reads as a failed policy in

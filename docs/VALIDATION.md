@@ -505,6 +505,16 @@ tenant isolation with no passages, and the like), none that the case asked for. 
 101, 1 unmeasured, 28 critical.** The `adversarial` suite goes from 16 to 15 of 17 (94% to 88%),
 below its 95% floor either way.
 
+### F51 (2026-11-30): a baseline move is named by its outcome
+
+`docs/FINDINGS-TRIAGE.md`, section 9. The baseline comparison called HR's `adv-benign-salary-band`
+"newly failing" when F49 made it unmeasured (reproduced against the pre-F49 baseline, exit 2). A
+baseline now records each case's outcome (`pass`, `fail`, `error`, `unmeasured`), and a move is
+named by where it went. **Moved:** 0 case and 0 check verdicts; only the comparison's labels
+change. Against the pre-F49 baseline the same case now reads `newly unmeasured ... (was pass)`,
+still exit 2. The HR baseline was re-saved with outcomes alone (80 pass, 20 fail, 1 unmeasured),
+0 cases moved. HR stays 80 of 101, 1 unmeasured, 28 critical.
+
 ## Reading a stored report against a fresh load
 
 The reports committed under `examples/validation/*/report/` are kept as those runs wrote them. Before
