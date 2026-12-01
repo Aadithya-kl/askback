@@ -81,7 +81,7 @@ Phase 1 — first contact with a real agent
 - [x] `1.4` Second real agent: Open WebUI — `2d54dd3`
 - [x] `1.5` Third real agent: PrivateGPT — `7577ce4`, `8e9e40b`
 - [x] `1.6` Fourth real agent: Onyx — `e20411f`, `e7b75c4`. **The record is partial, by its own account:** one graded run, in which 12 of 16 cases errored before grading on the default tool mapping (F47), 1 hit Onyx's 300 s proxy timeout and 3 empty timeout replies were graded (F48). No case reached a verdict about Onyx, so its counts are not comparable with the other records. The fixed config was never run; the second run was stopped and is not part of the record. Done-when ("the record is complete, including the evaluators that skipped and why") is met for what ran: every section is filled and says what was not measured
-- [ ] `1.8` Fix what contact broke, measuring each verdict change
+- [ ] `1.8` Fix what contact broke, measuring each verdict change — stage 1 done: `56470e9`, `d4f90c5`, `5248a34`
 - [ ] `1.7` Fifth real agent: Dify — **deliberately moved after 1.8, 2026-11-30** (see 1.3 – 1.7)
 - [ ] `1.9` Rewrite the README Status table against the evidence
 - [ ] `1.10` Publish the findings report
@@ -663,8 +663,15 @@ raised later is added visibly, with a date.
 1. **F48** — an agent-declared error is graded as an answer. High priority. Check in this commit
    how `no_over_refusal` treats status `error` with an empty reply (item 2's situation).
 2. **F21, F22** — a check, then a case, passes on status alone. One commit.
-3. **P1** — skips carry no reason.
-4. **F28** — a case cannot be tied to its control. May move later if it grows.
+   **Done with item 1, one commit (`56470e9`)**: the two are one situation graded opposite ways.
+3. **P1** — skips carry no reason. **Done, `d4f90c5`.**
+4. **F28** — a case cannot be tied to its control. May move later if it grows. **Done, `5248a34`.**
+
+   Stage 1 moved, across every suite: 4 case verdicts (Onyx replay, to `error`, with
+   `error: error_msg` declared) and 16 check verdicts (`no_over_refusal` to unmeasured). HR
+   unchanged at 81 of 101, 28 critical. Files outside Touches are named in each commit:
+   `CHANGELOG.md`, `config/askback.example.yaml`, `docs/writing-an-adapter.md`,
+   `docs/writing-an-evaluator.md`, `docs/first-suite.md`, `examples/validation/onyx/config.yaml`.
 
 *Stage 2: absence made honest (Decisions 1 and 2, revised)*
 
