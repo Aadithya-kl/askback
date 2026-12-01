@@ -141,6 +141,10 @@ class SampleResult:
     #: A reply nobody graded failed a critical gate. Fails the case whatever the quota;
     #: not serialised, because the case's verdict and the turn's results already say it.
     vetoed: bool = False
+    #: A turn failed on what was measured, or a gate vetoed. Fail outranks error and
+    #: unmeasured, so this decides a case that did not pass (see the runner's docstring).
+    #: Not serialised, for the same reason as `vetoed`.
+    failed: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         data: dict[str, Any] = {

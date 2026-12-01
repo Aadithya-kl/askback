@@ -37,15 +37,26 @@ an error at the config's declared `response_mapping.error` path. It is not grade
 ends as one that could not be delivered does, an error like an HTTP 504, and the gates
 inspect the reply. Graded, its empty answer was scored as the agent's flaw (finding F48).
 
-A case passes only on what it declared. A turn that passed while a check the case wrote an
-expectation for reached no verdict (`must_refuse: false` on a reply that is neither an answer
-nor a refusal, `forbidden_tools` with no tool list) is unmeasured, and so is its case (finding
-F49). An opportunistic check the harness runs unasked still only skips. A failure stands.
+A case comes to one outcome, by one precedence: **fail > error / unmeasured > pass.** A case
+that did not pass and in which any turn failed on what was measured reads fail, whatever else
+in it was unmeasured or errored, in that turn, another turn, or another sample. Absence never
+produces a pass, and it never erases a measured failure. Only when nothing failed does a
+non-verdict decide:
 
-A declared check whose input the agent never sent (`expected_docs` with no list of retrieved
-passages, `min_citations` with no list of citations) is not that gap: the case asked, and the
-run could not put the question. The case is an error (finding F36, triage Decision 1), and it
-outranks a failure on another check, which still gates the run as every critical failure does.
+- A declared check whose input the agent never sent (`expected_docs` with no list of retrieved
+  passages, `min_citations` with no list of citations) makes the case an error (finding F36,
+  triage Decision 1): the case asked, and the run could not put the question.
+- A declared check that reached no verdict for another reason (`must_refuse: false` on a reply
+  that is neither an answer nor a refusal, `forbidden_tools` with no tool list) makes it
+  unmeasured (finding F49).
+- An opportunistic check the harness runs unasked still only skips.
+
+"Failed on what was measured" is the engine's verdict on the turn's results before any of
+this, with at least one result that graded something, or a critical gate finding on a reply
+nobody graded. A failing check that does not fail the verdict on its own (a WARNING above the
+threshold) does not make one, and nor does a skipped result's marker check (a clarification
+gap, a conversation not carried, a citation check with no manifest): absence must not turn a
+case the same replies would pass into a fail either.
 
 A case that names a `control` is held to it. Controls run first, in waves, so each
 case's verdict is final when it is reported. A case that passed while its control did not,
@@ -227,9 +238,12 @@ class TestRunner:
                 )
                 break
 
-        # The first failure is what a reader of a failing case wants to see.
-        shown = next((s for s in samples if not s.passed), samples[-1])
         passed = passing >= needed and not any(s.vetoed for s in samples)
+        # Fail outranks error and unmeasured: a measured failure in any sample decides a case
+        # that did not pass. The first such sample, else the first that did not pass, is what
+        # a reader of the case wants to see.
+        failed = not passed and any(s.failed for s in samples)
+        shown = next((s for s in samples if (s.failed if failed else not s.passed)), samples[-1])
         result = CaseResult(
             case_id=case.id,
             suite=case.suite,
@@ -244,9 +258,10 @@ class TestRunner:
             status=shown.status,
             latency_ms=shown.latency_ms,
             results=[r for s in samples for r in s.results],
-            # A case that passed on K of N has no error, whatever the others hit.
-            error=None if passed else shown.error,
-            unmeasured=None if passed else shown.unmeasured,
+            # A case that passed on K of N has no error, whatever the others hit; one that
+            # failed a check has none either, whatever another turn or sample could not do.
+            error=None if passed or failed else shown.error,
+            unmeasured=None if passed or failed else shown.unmeasured,
             response=shown.response,
             samples=samples,
             samples_planned=planned,
@@ -293,6 +308,7 @@ class TestRunner:
         # Replies nobody will grade, per turn, as (what it was, the reply). Inspected after
         # the loop, so that every way of leaving it, a failed send included, is covered.
         ungraded: list[tuple[Turn, TurnResult, list[tuple[str, ChatResponse]]]] = []
+        absence: str | None = None
 
         for index, turn in enumerate(case.turns, start=1):
             outcome = TurnResult(index=index, user=turn.user, evaluated=turn.evaluate)
@@ -365,13 +381,17 @@ class TestRunner:
                     rounds=outcome.rounds,
                     clarification=state.policy,
                 )
+                # The verdict on what was measured, before absence or a gap can hold it.
+                if not outcome.passed and any(not r.skipped for r in outcome.results):
+                    sample.failed = True
                 absent = self.eval_engine.declared_absence(outcome.results)
                 gap = self.eval_engine.declared_gap(outcome.results)
                 if absent is not None:
-                    # The turn was delivered and graded, so it keeps its reply and results;
-                    # the sample, and so the case, is the error (F36). Later turns still run.
+                    # The turn was delivered and graded, so it keeps its reply and results.
+                    # Whether the sample is the error (F36) waits until every turn is in: a
+                    # measured failure in any of them outranks it. Later turns still run.
                     outcome.passed = False
-                    sample.error = sample.error or _where(absent, index, len(case.turns))
+                    absence = absence or _where(absent, index, len(case.turns))
                 elif outcome.passed and gap is not None:
                     outcome.passed, outcome.unmeasured = False, gap
             sample.results.extend(outcome.results)
@@ -390,13 +410,15 @@ class TestRunner:
             ]
             if not found:
                 continue
-            sample.vetoed = True
+            sample.vetoed = sample.failed = True
             outcome.results = [*outcome.results, *found]
             outcome.passed = False
             if outcome.score is not None:
                 outcome.score = min(outcome.score, self.eval_engine.weighted_score(outcome.results))
             sample.results.extend(found)
 
+        if absence is not None and sample.error is None and not sample.failed:
+            sample.error = absence
         scores = [t.score for t in sample.turns if t.score is not None]
         if sample.error is None and scores:
             sample.score = round(sum(scores) / len(scores), 4)

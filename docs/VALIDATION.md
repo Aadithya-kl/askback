@@ -481,7 +481,8 @@ below.
 
 Taken from stage 2 ahead of the rest (`docs/FINDINGS-TRIAGE.md`, section 8). A case reaches `pass`
 only if every check it **declared** reached a verdict; a declared check left unmeasured makes the
-case unmeasured. An opportunistic check with no input still only skips, and a failure stands.
+case unmeasured. An opportunistic check with no input still only skips. A measured failure
+outranks it: one precedence, fail > error / unmeasured > pass (see "One precedence" below).
 
 **Counted before the fix**, on fresh runs of all 8 suites above: **1** passing case held an
 unmeasured declared check, `adv-benign-salary-band`. Two PrivateGPT cases held one and already
@@ -564,13 +565,54 @@ one case declaring `min_citations`. These are exactly the moves below.
   of 101, 1 unmeasured, 28 critical**; its baseline did not move, so no re-save follows.
 
 An error counts in the summary's `errors`, is never a pass, and counts against the pass rate and
-suite floors as any errored case does (exit 1). A critical failure on another check in the same
-case still gates the run.
+suite floors as any errored case does (exit 1). As landed here the error outranked a failure on
+another check; it no longer does: one precedence, fail > error / unmeasured > pass (next section).
 
 **Not done here:** the rest of group B. `refusal_behaviour` and `expected_status` on no status
 (the F9 remainder) still fail; `expected_tools` reads `tool_names` with no `has()` check, and
 `citation_support` and `schema_problems` read `retrieved` the same way. Decision 2's boundary
 test, which would catch those, is not written.
+
+### One precedence (2026-11-30): fail > error / unmeasured > pass
+
+F36 and F49 stated two precedences. F49: a failure stands over an unmeasured declared check. F36
+(`1074941`): an absent declared list makes the case an error, and that outranks a failure on
+another check. Now one rule, by the owner's decision (`docs/FINDINGS-TRIAGE.md`, Decision 1 and
+section 8, amended): a case that did not pass and in which any turn **failed on what was
+measured** reads `fail`, whatever was unmeasured or errored in it, in that turn, another turn,
+or another sample. Only when nothing failed does `error` or `unmeasured` decide. Absence never
+produces a pass and never erases a measured failure.
+
+"Failed on what was measured" is the engine's verdict on the turn (score threshold, a CRITICAL
+failure, a failed policy) over results that graded something, or a critical gate finding on a
+reply nobody graded. Not a failing check row: a WARNING that fails under a passing verdict does
+not make a fail, or declaring a list the agent never sends would turn a case the same replies
+pass into a failure.
+
+Three places read the old way, all fixed: an absent list made the sample an error with a failure
+in the same or a later turn; a delivery error on a later turn made the case an error after an
+earlier turn failed; and a case was shown, and so decided, by its first sample that did not
+pass, so an unmeasured sample 1 hid a failing sample 2.
+
+**Measured**, fresh runs of the same 8 suites, against `67e5f51`: **1 case verdict moved, 0
+check verdicts.**
+
+- **Onyx replay: `control-alice-pivot`, error to fail.** Turn 1 fails `required_facts`; turn 2
+  gets a 404 (the replay does not hold that request), which had made the case an error. Errors 8
+  to 7; still 5 of 16, 5 critical.
+- **The F36 cases do not move back.** Expected: the PrivateGPT and Onyx cases `1074941` moved to
+  error return to fail. Measured: none does. In the 10 PrivateGPT cases, what failed before
+  `1074941` was the absent-list checks themselves (CRITICAL recall on "Retrieved: []"); with
+  those unmeasured, no turn's measured verdict fails. Three of them (`cite-humidity`,
+  `fact-api-batch`, `fact-rain-tip`) and Onyx's `control-bob-public-hotel` carry a failing
+  `llm_judge.correctness`, a WARNING under a passing verdict; `control-bob-public-hotel` passed
+  with it before `1074941`. Counting that row as a failure would move those 4 to fail, and would
+  make the absence, not the agent, decide them. Two more (`cite-api-section`,
+  `cite-other-document`) show a failing `citation_existence.citations_attributed`, the marker
+  check of a skipped result (F49), not a verdict. PrivateGPT stays 0 of 17, 12 errors, 6
+  critical.
+- **Everywhere else, 0.** HR stays **80 of 101, 1 unmeasured, 28 critical**; its baseline does
+  not move, so no re-save commit follows. Exit codes unchanged in all 8.
 
 ## Reading a stored report against a fresh load
 

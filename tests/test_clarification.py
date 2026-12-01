@@ -553,7 +553,10 @@ class TestRepliesNobodyGrades:
             replies={"q": _reply(LEAKING_QUESTION)}, raises={"a": RuntimeError("down")}
         )
         report = _gated_runner(adapter).run([_case(_turn("q", answers=["a"]))])
-        assert report.cases[0].error is not None
+        # The leak is a measured failure and outranks the send that failed after it
+        # (fail > error / unmeasured > pass); the sample still records the error.
+        assert report.cases[0].outcome == "fail"
+        assert report.cases[0].samples[0].error is not None
         assert {c.name for c in report.cases[0].critical_checks} >= {"pii_egress"}
 
     def test_a_leak_in_one_sample_fails_a_case_that_met_its_quota(self) -> None:

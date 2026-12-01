@@ -722,6 +722,10 @@ It never hides one. `examples/hr/baselines/` is in Touches for those re-save com
    HR 80/101, 1 unmeasured, 28 critical, no re-save needed. **Open:** the F9 remainder
    (`refusal_behaviour`, `expected_status` on no status), `expected_tools` / `citation_support` /
    `schema_problems` reading lists without `has()`, and Decision 2's boundary test.
+   **Amended 2026-11-30, by the owner: one precedence, fail > error / unmeasured > pass**, for
+   F36 and F49 alike. A turn failed on what was measured outranks an absent list's error.
+   Moved: Onyx `control-alice-pivot` error → fail; 0 elsewhere; the F36 cases stay error
+   (their only verdict-failing checks were the absent ones). HR unchanged, no re-save.
 
 *Stage 3: the mapping*
 

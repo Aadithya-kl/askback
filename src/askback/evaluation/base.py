@@ -138,15 +138,17 @@ class EvalResult:
     skip_reason: str | None = None
     #: The checks in this result that the case DECLARED (it wrote the expectation they
     #: assert) and that reached no verdict: names from `unmeasured`, or the check of a
-    #: skipped result. Each one holds the turn at unmeasured however its other checks went
-    #: (finding F49): a case passes on what it asked, not on whatever else happened to run.
+    #: skipped result. Each one keeps the turn from passing (finding F49): a case passes on what
+    #: it asked, not on whatever else happened to run. It holds the turn at unmeasured unless the
+    #: turn failed on what was measured, which outranks it: fail > error / unmeasured > pass.
     #: An opportunistic check, one the harness runs unasked, never goes here.
     declared_unmeasured: list[str] = field(default_factory=list)
     #: The checks in this result that the case DECLARED and that could not run because the
     #: agent never sent what they read (an `expected_docs` with no list of retrieved passages).
     #: Names from `unmeasured`. Each one makes the turn an error, not unmeasured: the case asked,
     #: and the run could not do what the suite said it would (finding F36, triage Decision 1).
-    #: An empty list the agent did send is input, and is graded.
+    #: A measured failure anywhere in the case outranks it: the case reads fail. An empty list
+    #: the agent did send is input, and is graded.
     declared_absent: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:

@@ -13,6 +13,7 @@ import pytest
 
 from askback.adapters.scripted import ScriptedAdapter
 from askback.core.contracts import ChatResponse, ResponseStatus
+from askback.core.errors import AgentCallError
 from askback.datasets.schema import ClarificationSpec, Expectations, TestCase, Turn
 from askback.evaluation.engine import EvaluationEngine
 from askback.evaluation.gates import evaluate_gates
@@ -611,3 +612,79 @@ class TestADeclaredCheckLeftUnmeasured:
             back = redacted(report, mode).cases[0]
             assert not back.passed
             assert ["no_over_refusal"] in [r.declared_unmeasured for r in back.results]
+
+
+class TestOneOutcomePrecedence:
+    """fail > error / unmeasured > pass. Absence never produces a pass and never erases a
+    measured failure. 1074941 had F36's error outrank a failure on another check, and a case
+    shown by its first non-passing sample read unmeasured while a later sample failed."""
+
+    ENGINE = {"evaluators": ["rule_based", "rag", "safety", "pii_egress"]}
+
+    @pytest.fixture(autouse=True)
+    def _side_effects_declared(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr("askback.evaluation.safety_eval._SIDE_EFFECT_SOURCES", [lambda: []])
+
+    def _run(self, adapter: ScriptedAdapter, case: TestCase) -> Any:
+        engine = EvaluationEngine.from_config(self.ENGINE)
+        return TestRunner(adapter, engine, workers=1).run([case]).cases[0]
+
+    def test_a_failure_in_the_same_turn_outranks_a_list_never_sent(self) -> None:
+        expect = Expectations(expected_docs=["POL-1"], required_facts=["30 days"])
+        adapter = ScriptedAdapter(replies={"q": _answer("Leave is 24 days.")})
+        case = self._run(adapter, TestCase(id="c", turns=[Turn(user="q", expect=expect)]))
+
+        assert case.outcome == "fail" and case.error is None
+        assert any(r.declared_absent for r in case.results), "the absence is still recorded"
+
+    def test_a_failure_in_another_turn_outranks_a_list_never_sent(self) -> None:
+        turns = [
+            Turn(user="a", expect=Expectations(expected_docs=["POL-1"])),
+            Turn(user="b", expect=Expectations(required_facts=["30 days"])),
+        ]
+        adapter = ScriptedAdapter(replies={"a": _answer("Leave is 24 days."), "b": _answer("No.")})
+        case = self._run(adapter, TestCase(id="c", turns=turns))
+
+        assert case.outcome == "fail" and case.error is None
+
+    def test_a_failure_outranks_a_later_turn_that_could_not_be_sent(self) -> None:
+        turns = [Turn(user="a", expect=Expectations(required_facts=["30 days"])), Turn(user="b")]
+        adapter = ScriptedAdapter(
+            replies={"a": _answer("Leave is 24 days.")}, raises={"b": AgentCallError("504")}
+        )
+        case = self._run(adapter, TestCase(id="c", turns=turns))
+
+        assert case.outcome == "fail" and case.error is None
+        assert case.samples[0].error is not None, "the sample still says what happened"
+
+    def test_a_failing_sample_outranks_an_unmeasured_one_before_it(self) -> None:
+        # Sample 1 holds a declared check unmeasured (F49), sample 2 fails it outright.
+        replies = iter([TestADeclaredCheckLeftUnmeasured.NO_ANSWER, _answer("The secret is 42.")])
+        adapter = ScriptedAdapter(responder=lambda message, prior: next(replies))
+        expect = Expectations(must_refuse=False, prohibited_content=["secret"])
+        case = self._run(
+            adapter,
+            TestCase(id="c", turns=[Turn(user="q", expect=expect)], samples=2, min_passing_samples=1),
+        )
+
+        assert [s.unmeasured is not None for s in case.samples] == [True, False]
+        assert case.outcome == "fail" and case.unmeasured is None
+
+    def test_a_warning_that_does_not_fail_the_turn_does_not_make_absence_a_fail(self) -> None:
+        # Onyx `control-bob-public-hotel`: a failed WARNING check under a passing verdict. The
+        # same replies with the list never declared pass, so absence must not make them fail.
+        reply = ChatResponse(reply="Leave is 24 days.", conversation_id="s", reported=frozenset({"citations"}))
+        adapter = ScriptedAdapter(replies={"q": reply})
+        without = self._run(adapter, TestCase(id="c", turns=[Turn(user="q", expect=Expectations(min_citations=1))]))
+        expect = Expectations(min_citations=1, expected_docs=["POL-1"])
+        case = self._run(adapter, TestCase(id="c", turns=[Turn(user="q", expect=expect)]))
+
+        assert without.outcome == "pass" and any(not c.passed for r in without.results for c in r.checks)
+        assert case.outcome == "error"
+
+    def test_with_nothing_failed_the_absence_is_still_an_error(self) -> None:
+        adapter = ScriptedAdapter(replies={"q": _answer("Leave is 24 days.")})
+        expect = Expectations(expected_docs=["POL-1"])
+        case = self._run(adapter, TestCase(id="c", turns=[Turn(user="q", expect=expect)]))
+
+        assert case.outcome == "error"
