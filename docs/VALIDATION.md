@@ -515,6 +515,26 @@ change. Against the pre-F49 baseline the same case now reads `newly unmeasured .
 still exit 2. The HR baseline was re-saved with outcomes alone (80 pass, 20 fail, 1 unmeasured),
 0 cases moved. HR stays 80 of 101, 1 unmeasured, 28 critical.
 
+The 0 was measured after the fix had landed and been pushed (`29e44ee` against `b9f6ddc`, the 8
+suites below); `29e44ee`'s message states it, but it had not been measured across them then.
+
+### F50 (2026-11-30): a skipped clarification policy is not a failed one
+
+`docs/FINDINGS-TRIAGE.md`, section 9. A `forbid` clarification policy with an empty first reply
+failed the case: the verdict read the skipped policy result as a failed one. It is now unmeasured,
+and holds the case at unmeasured because the case declared it. **Moved:** 0 case and 0 check
+verdicts in every suite. No suite has a `forbid` case whose first reply was empty, and where
+`rule_based` runs, `schema_valid` fails every empty reply, so the case failed either way. HR stays
+80 of 101, 1 unmeasured, 28 critical.
+
+**How F50 and F51 were measured:** fresh runs of the demo, HR, toy, Socket.IO (on the toy suite),
+python-adapter, custom-evaluator, Onyx and PrivateGPT, each fix against its parent. The Onyx and
+PrivateGPT wires are served back by request body. PrivateGPT reproduces run 1 (0 of 17, 16
+critical, 109 unmeasured). The Onyx replay runs the committed config, which was never run against
+Onyx, and 2 requests the wire does not hold get a 404, so its totals (6 of 16, 7 errored, 5
+critical) are not run 1's. Both sides of each diff use the same replay; an errored case grades
+nothing, so a check move on one could not show.
+
 ## Reading a stored report against a fresh load
 
 The reports committed under `examples/validation/*/report/` are kept as those runs wrote them. Before

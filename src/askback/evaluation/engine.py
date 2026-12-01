@@ -232,8 +232,12 @@ class EvaluationEngine:
         # A turn nothing asserted on is unmeasured, and unmeasured never passes.
         measured = any(not r.skipped for r in results)
         # A failed clarification policy is a verdict in itself: averaged in, it
-        # could be outvoted by the checks that ran on the reply.
-        policy_failed = any(r.evaluator == CLARIFICATION and not r.passed for r in results)
+        # could be outvoted by the checks that ran on the reply. A skipped one reached no
+        # verdict, and `passed` is false on every skip (F41), so it is not read as a fail
+        # (F50). If the case declared it, `declared_gap` holds the turn instead.
+        policy_failed = any(
+            r.evaluator == CLARIFICATION and not r.skipped and not r.passed for r in results
+        )
         return score, (
             measured
             and score >= self.pass_threshold

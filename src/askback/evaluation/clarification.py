@@ -410,15 +410,20 @@ def policy_result(
     under `forbid` and `allow` there is nothing to credit: unmeasured. Under `require` it
     fails, because the question was not asked. See "What an empty reply means" in
     `evaluation/base.py`.
+
+    Unmeasured is not failed (finding F50). `forbid` is an assertion the case wrote, so
+    its gap is declared and holds the case at unmeasured (F49); `allow` asserts nothing,
+    so its gap holds nothing and the other checks decide.
     """
     name = "clarification_policy"
     if empty_first and spec.policy != "require":
         return EvalResult(
             evaluator=CLARIFICATION,
             score=1.0,
-            passed=True,
+            passed=False,
             skipped=True,
             unmeasured={name: EMPTY_REPLY},
+            declared_unmeasured=[name] if spec.policy == "forbid" else [],
         )
     if spec.policy == "forbid":
         check = Evaluator.check(

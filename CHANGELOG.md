@@ -53,6 +53,12 @@ config key, an endpoint or a report field, and when it does the entry says so.
   as before and never assumed to be failures. Re-save it to get the new labels. **Report
   change:** `CaseDelta` gains `baseline_outcome` and `candidate_outcome`, and its `verdict` can
   be `unmeasured` or `error`.
+- **`clarification: {policy: forbid}` failed a case whose first reply was empty (F50).** An
+  empty reply neither asked nor answered, and the policy result already said "unmeasured", but
+  the case verdict read any clarification result that had not passed as a failed policy, skipped
+  ones included. A skipped policy no longer fails the case. Under `forbid`, which the case
+  declared, it holds the case at unmeasured; under `allow`, which asserts nothing, the other
+  checks decide. No suite in the repository moved.
 
 ## [0.2.2] - 2026-11-30
 
