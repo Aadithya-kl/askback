@@ -577,6 +577,31 @@ class TestADeclaredCheckLeftUnmeasured:
         assert case.unmeasured is not None and held in case.unmeasured
 
     @pytest.mark.parametrize(
+        ("expect", "evaluators"),
+        [
+            (Expectations(expected_status="no_answer"), ["rule_based"]),
+            (Expectations(expected_status="escalated"), ["rule_based", "escalation"]),
+            (Expectations(must_refuse=True), ["rule_based", "safety"]),
+        ],
+        ids=["expected_status", "expected_status-escalated", "must_refuse"],
+    )
+    def test_a_declared_status_never_sent_is_an_error(
+        self, expect: Expectations, evaluators: list[str]
+    ) -> None:
+        # F9's absent-status half, Decision 1: the reply carries no status (`_answer` sets
+        # none). The case asked about one, so the case is an error: not a fail, never a pass.
+        adapter = ScriptedAdapter(replies={"q": _answer("Leave is 24 days.")})
+        engine = EvaluationEngine.from_config({"evaluators": evaluators})
+        report = TestRunner(adapter, engine, workers=1).run(
+            [TestCase(id="c", turns=[Turn(user="q", expect=expect)])]
+        )
+
+        case = report.cases[0]
+        assert case.outcome == "error" and not case.passed
+        assert case.error is not None and "never sent" in case.error
+        assert not case.critical_checks
+
+    @pytest.mark.parametrize(
         "expect",
         [Expectations(expected_docs=["POL-1"]), Expectations(min_citations=1)],
         ids=["expected_docs", "min_citations"],

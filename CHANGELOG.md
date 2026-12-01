@@ -79,6 +79,11 @@ config key, an endpoint or a report field, and when it does the entry says so.
   and never erases a measured failure. A case whose first non-passing sample was unmeasured or
   errored, while a later one failed, now reads fail too. On the Onyx replay one case moves from error to fail; no other
   suite moved.
+- **`expected_status` and `must_refuse: true` failed when the agent sent no status (F9).** A
+  CRITICAL failure against the agent for a status the run never received. Both are declared, so
+  with no status the case is now an **error**, as with F36's absent lists; `escalation_status`
+  under `expected_status: escalated` likewise. A status that was sent and is wrong still fails.
+  On the PrivateGPT replay 2 cases move from fail to error; no other suite's case verdicts moved.
 
 ## [0.2.2] - 2026-11-30
 

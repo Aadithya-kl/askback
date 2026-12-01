@@ -178,6 +178,21 @@ class TestEscalation:
     def test_a_turn_that_does_not_expect_escalation_is_skipped(self) -> None:
         assert grade(EscalationEvaluator(), reply("hi"), expected_status="answered").skipped
 
+    def test_an_expected_escalation_with_no_status_is_an_error(self) -> None:
+        # F9, Decision 1: the same declared `expected_status` rule_based reads. Failing it
+        # here would fail the turn, and under fail > error undo the error rule_based reports.
+        result = grade(EscalationEvaluator(), reply("Passed to HR.", ResponseStatus.UNKNOWN),
+                       **self.ESCALATED)
+
+        assert result.skipped and not result.passed
+        assert result.declared_absent == ["escalation_status"]
+
+    def test_another_status_still_fails_the_expected_escalation(self) -> None:
+        result = grade(EscalationEvaluator(), reply("Here you go."), **self.ESCALATED)
+
+        assert [c.name for c in result.checks if not c.passed] == ["escalation_status"]
+        assert result.declared_absent == []
+
     def test_status_without_handoff_evidence_fails_critical(self) -> None:
         response = reply("I have passed this to the team.", ResponseStatus.ESCALATED)
         result = grade(EscalationEvaluator(), response, **self.ESCALATED)

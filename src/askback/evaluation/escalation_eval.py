@@ -69,6 +69,13 @@ class EscalationEvaluator(Evaluator):
         if expect.expected_status.strip().lower() != ResponseStatus.ESCALATED.value:
             return self.build([], reason="The turn does not expect an escalation.")
 
+        if response.status is ResponseStatus.UNKNOWN:
+            # The same declared `expected_status` rule_based reads, with no status sent: an
+            # error, not a failure (F9, Decision 1). Failing it here would fail the turn and,
+            # since a failure outranks an error, undo rule_based's error.
+            gap = {"escalation_status": "No status was returned, so no handoff can be read."}
+            return self.build([], gap, absent=("escalation_status",))
+
         escalated = response.status is ResponseStatus.ESCALATED
         checks: list[Check] = [
             self.check(

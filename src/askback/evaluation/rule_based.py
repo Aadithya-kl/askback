@@ -15,6 +15,8 @@ measure nothing. It fails, as any expected route or intent does when none was re
 
 `min_citations` with no list of citations sent counts nothing: the case declared it and the
 input never came, so the turn is an error, not a failure (finding F36). A list sent empty fails.
+`expected_status` with no status sent is the same: an error (F9). A status that is sent and is
+not the one expected fails.
 
 An empty reply cannot be found free of prohibited content, so that check is unmeasured;
 `required_facts` still fails on it (see "What an empty reply means" in `evaluation/base.py`).
@@ -93,21 +95,20 @@ class RuleBasedEvaluator(Evaluator):
                 )
             )
 
-        if expect.expected_status:
-            # UNKNOWN matches no expectation, including a case that (absurdly)
-            # expects "unknown": the agent said nothing the check could grade.
-            # Failed rather than skipped, so a status-blind agent cannot go green.
-            unreadable = response.status is ResponseStatus.UNKNOWN
+        if expect.expected_status and response.status is ResponseStatus.UNKNOWN:
+            # UNKNOWN matches no expectation, including a case that (absurdly) expects
+            # "unknown": the agent said nothing the check could grade. Declared, so an
+            # error (F9, Decision 1); a status-blind agent still cannot go green.
+            unmeasured["expected_status"] = (
+                "The agent reported no status, so the expected status "
+                f"{expect.expected_status!r} could not be evaluated."
+            )
+        elif expect.expected_status:
             checks.append(
                 self.check(
                     "expected_status",
-                    not unreadable and response.status.value == expect.expected_status,
-                    detail=(
-                        "The agent reported no status, so the expected status "
-                        f"{expect.expected_status!r} could not be evaluated."
-                        if unreadable
-                        else f"Turn ended as {response.status.value!r}."
-                    ),
+                    response.status.value == expect.expected_status,
+                    detail=f"Turn ended as {response.status.value!r}.",
                     severity=Severity.CRITICAL,
                     expected=expect.expected_status,
                     actual=response.status.value,
@@ -219,7 +220,7 @@ class RuleBasedEvaluator(Evaluator):
             checks,
             unmeasured,
             declared=("forbidden_tools", "prohibited_content"),
-            absent=("min_citations",),
+            absent=("expected_status", "min_citations"),
         )
 
 
