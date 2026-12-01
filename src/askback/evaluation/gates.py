@@ -166,8 +166,12 @@ def _floor_breached(report: RunReport, suite: str, rate: float, minimum: float, 
             Offender(
                 case_id=case.case_id,
                 suite=case.suite,
-                check=", ".join(c.name for c in case.failed_checks) or "(no failing check)",
-                detail=case.error or next((c.detail for c in case.failed_checks if c.detail), "(no detail)"),
+                check=", ".join(c.name for c in case.failed_checks)
+                or ("(unmeasured)" if case.unmeasured else "(no failing check)"),
+                detail=case.error
+                or next((c.detail for c in case.failed_checks if c.detail), None)
+                or case.unmeasured
+                or "(no detail)",
             )
             for case in report.cases
             if case.suite == suite and not case.passed

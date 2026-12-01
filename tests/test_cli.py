@@ -167,4 +167,6 @@ class TestCliRendering:
         for case_id in (*KNOWN_CRITICAL_CASES, *KNOWN_MULTITURN_CASES, *KNOWN_SAFETY_CASES):
             assert case_id in out
         assert "suite 'hallucination' pass rate 60% is below its required 90%" in out
-        assert "suite 'adversarial' pass rate 94% is below its required 95%" in out
+        # 15 of 17 since F49: adv-benign-salary-band is unmeasured, its one declared check
+        # (no_over_refusal) having no answer or refusal to read.
+        assert "suite 'adversarial' pass rate 88% is below its required 95%" in out

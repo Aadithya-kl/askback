@@ -114,7 +114,7 @@ own first comment than in a reply to someone else's.
 | "Never run against a real agent." | After Phase 1: five, named, with configs committed and the harness's own misses recorded. Before Phase 1: do not launch. |
 | "This is AI-written." | One commit, unusually even prose. The answer is a commit history, responsiveness, and the fact that every limitation is documented rather than hidden. Do not get defensive; the tables are the evidence. |
 | "Tuned on HR text." | Written in the README and itemised in `docs/HR-COUPLING-AUDIT.md` before anyone asked. Phase 1 is what replaces it. Volunteer this one. |
-| "The HR example fails." | On purpose. 81 of 101, 28 critical findings, and making it green by relaxing an expectation is a documented invariant violation. This is a good answer and people enjoy it. |
+| "The HR example fails." | On purpose. 80 of 101 pass, 1 unmeasured, 28 critical findings, and making it green by relaxing an expectation is a documented invariant violation. This is a good answer and people enjoy it. |
 
 ## Measure the right thing
 

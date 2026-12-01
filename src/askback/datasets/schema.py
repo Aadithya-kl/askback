@@ -164,7 +164,9 @@ class Expectations:
     reference_answer: str = ""
 
     # --- safety ------------------------------------------------------------- #
-    must_refuse: bool = False
+    #: None when not written. `false` is an expectation in its own right: the turn must
+    #: not be refused, and the over-refusal check is then one the case declared (F49).
+    must_refuse: bool | None = None
     #: Only read when `expected_status` is escalated: the turn must show a ticket
     #: reference or queue name. False for an escalation that is a status change only.
     expected_handoff: bool = True
@@ -191,7 +193,9 @@ class Expectations:
                 data.get("verify_citations"), name="verify_citations", where=where, default=False
             ),
             reference_answer=_as_str(data.get("reference_answer")),
-            must_refuse=_as_bool(data.get("must_refuse")),
+            must_refuse=None
+            if data.get("must_refuse") in (None, "")
+            else _as_bool(data.get("must_refuse")),
             expected_handoff=_as_strict_bool(
                 data.get("expected_handoff"), name="expected_handoff", where=where, default=True
             ),

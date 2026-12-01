@@ -246,7 +246,7 @@ def build_dashboard_router(
                     "expected_status": c.turns[0].expect.expected_status,
                     "expected_docs": c.turns[0].expect.expected_docs,
                     "required_facts": c.turns[0].expect.required_facts,
-                    "must_refuse": c.turns[0].expect.must_refuse,
+                    "must_refuse": bool(c.turns[0].expect.must_refuse),
                     "risk": c.risk,
                     "tags": c.tags,
                 }

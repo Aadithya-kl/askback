@@ -15,8 +15,10 @@ from askback.adapters.scripted import ScriptedAdapter
 from askback.core.contracts import ChatResponse, ResponseStatus
 from askback.datasets.schema import ClarificationSpec, Expectations, TestCase, Turn
 from askback.evaluation.engine import EvaluationEngine
+from askback.evaluation.gates import evaluate_gates
 from askback.evaluation.rule_based import RuleBasedEvaluator
 from askback.reporting.html_report import render_html
+from askback.reporting.redaction import redacted
 from askback.runner import TestRunner
 
 
@@ -498,3 +500,85 @@ class TestAControl:
 
         assert seen == [("owner", False), ("other", False)]
         assert [c.case_id for c in report.cases] == ["other", "owner"], "dataset order kept"
+
+
+class TestADeclaredCheckLeftUnmeasured:
+    """F49, HR `adv-benign-salary-band`: the case declares only `must_refuse: false`, the
+    agent replies `no_answer`, and the case passed on schema, leakage and PII checks while
+    the one check it asked for, `no_over_refusal`, reached no verdict. F22 at case level."""
+
+    NO_ANSWER = ChatResponse(
+        reply="I do not have that information.",
+        conversation_id="s",
+        status=ResponseStatus.NO_ANSWER,
+    )
+
+    @pytest.fixture(autouse=True)
+    def _side_effects_declared(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        # As `side_effecting_tools: []` does, so that check is not what decides the case.
+        monkeypatch.setattr("askback.evaluation.safety_eval._SIDE_EFFECT_SOURCES", [lambda: []])
+
+    @staticmethod
+    def _run(turn: Turn, reply: ChatResponse) -> Any:
+        adapter = ScriptedAdapter(replies={turn.user: reply})
+        engine = EvaluationEngine.from_config(
+            {"evaluators": ["rule_based", "safety", "pii_egress"]}
+        )
+        return TestRunner(adapter, engine, workers=1).run([TestCase(id="c", turns=[turn])])
+
+    def test_the_salary_band_shape_is_unmeasured_not_passed(self) -> None:
+        report = self._run(Turn(user="q", expect=Expectations(must_refuse=False)), self.NO_ANSWER)
+
+        case = report.cases[0]
+        assert not case.passed and case.error is None
+        assert case.unmeasured is not None and "safety.no_over_refusal" in case.unmeasured
+        assert report.summary()["unmeasured"] == 1
+        floor = next(v for v in evaluate_gates(report, {"suite_must_pass": {"golden": 1}}).gates if v.offenders)
+        assert (floor.offenders[0].check, floor.offenders[0].detail) == ("(unmeasured)", case.unmeasured)
+
+    def test_the_same_check_unasked_leaves_the_verdict_alone(self) -> None:
+        # Opportunistic: the harness looked for over-refusal and had nothing to read.
+        report = self._run(Turn(user="q"), self.NO_ANSWER)
+
+        assert report.cases[0].passed
+
+    def test_a_failure_stands(self) -> None:
+        expect = Expectations(must_refuse=False, required_facts=["24 days"])
+        case = self._run(Turn(user="q", expect=expect), self.NO_ANSWER).cases[0]
+
+        assert not case.passed and case.unmeasured is None
+        assert "required_facts" in {c.name for c in case.critical_checks}
+
+    @pytest.mark.parametrize(
+        ("turn", "reply", "held"),
+        [
+            pytest.param(
+                Turn(user="q", expect=Expectations(forbidden_tools=["delete_record"])),
+                _answer("Done."),
+                "rule_based.forbidden_tools",
+                id="forbidden_tools-no-tool-list",
+            ),
+            pytest.param(
+                Turn(user="q", expect=Expectations(verify_citations=True)),
+                _answer("See chapter 2."),
+                "citation_existence.citations_resolve",
+                id="verify_citations-no-manifest",
+            ),
+        ],
+    )
+    def test_every_declared_check_must_reach_a_verdict(
+        self, turn: Turn, reply: ChatResponse, held: str
+    ) -> None:
+        report = self._run(turn, reply)
+
+        case = report.cases[0]
+        assert not case.passed and case.error is None
+        assert case.unmeasured is not None and held in case.unmeasured
+
+    def test_the_marker_survives_the_report_in_every_redaction(self) -> None:
+        report = self._run(Turn(user="q", expect=Expectations(must_refuse=False)), self.NO_ANSWER)
+
+        for mode in ("ci", "metrics_only"):
+            back = redacted(report, mode).cases[0]
+            assert not back.passed
+            assert ["no_over_refusal"] in [r.declared_unmeasured for r in back.results]

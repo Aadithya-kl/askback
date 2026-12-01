@@ -685,6 +685,16 @@ raised later is added visibly, with a date.
 
 *Stage 2: absence made honest (Decisions 1 and 2, revised)*
 
+4a. **F49** — *added 2026-11-30, taken ahead of the rest of stage 2.* A case passes while a check
+    it declared is unmeasured (`adv-benign-salary-band`): F22 at case level. Measured before the
+    fix: 1 passing case across the 8 suites. Moved: 1 case verdict (that one, to unmeasured); HR
+    81 → 80 of 101, 1 unmeasured, 28 critical. `docs/FINDINGS-TRIAGE.md` section 8.
+    **Amended 2026-11-30:** "No baseline was edited" is lifted for F49's commit alone, on the
+    terms of F14's amendment (1.3d): the baseline recorded that case's pass, which is the false
+    result the fix removes, so the fix comes first and the re-saved baseline follows it in the
+    same commit, with the one moved case named. `examples/hr/baselines/` is added to Touches for
+    that commit. The clause stands for every other commit.
+
 5. **F36, F9** (its remainder) — declared expectations on absent input. One commit per check, or
    one for the class with its boundary test. Count the moves per suite, HR included.
 

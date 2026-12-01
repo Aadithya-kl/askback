@@ -534,8 +534,17 @@ def unconfigured_result() -> EvalResult:
 
 
 def _skipped(name: str, detail: str) -> EvalResult:
+    """Asked for and not done. Reached only when the turn set `verify_citations`, so the
+    check is one the case declared, and the turn cannot pass without it (F49)."""
     check = Evaluator.check(name, False, detail=detail, expected="a citation to verify")
-    return EvalResult(evaluator=CITATION_EXISTENCE, score=0.0, passed=False, checks=[check], skipped=True)
+    return EvalResult(
+        evaluator=CITATION_EXISTENCE,
+        score=0.0,
+        passed=False,
+        checks=[check],
+        skipped=True,
+        declared_unmeasured=[name],
+    )
 
 
 @EVALUATORS.register(CITATION_EXISTENCE)

@@ -37,6 +37,11 @@ an error at the config's declared `response_mapping.error` path. It is not grade
 ends as one that could not be delivered does, an error like an HTTP 504, and the gates
 inspect the reply. Graded, its empty answer was scored as the agent's flaw (finding F48).
 
+A case passes only on what it declared. A turn that passed while a check the case wrote an
+expectation for reached no verdict (`must_refuse: false` on a reply that is neither an answer
+nor a refusal, `forbidden_tools` with no tool list) is unmeasured, and so is its case (finding
+F49). An opportunistic check the harness runs unasked still only skips. A failure stands.
+
 A case that names a `control` is held to it. Controls run first, in waves, so each
 case's verdict is final when it is reported. A case that passed while its control did not,
 or was not run, is unmeasured: the pass could mean the setup never surfaced the thing whose
@@ -355,6 +360,9 @@ class TestRunner:
                     rounds=outcome.rounds,
                     clarification=state.policy,
                 )
+                gap = self.eval_engine.declared_gap(outcome.results)
+                if outcome.passed and gap is not None:
+                    outcome.passed, outcome.unmeasured = False, gap
             sample.results.extend(outcome.results)
             sample.message = turn.user
             sample.reply = response.reply
@@ -381,11 +389,12 @@ class TestRunner:
         scores = [t.score for t in sample.turns if t.score is not None]
         if sample.error is None and scores:
             sample.score = round(sum(scores) / len(scores), 4)
-            sample.passed = (
-                not sample.vetoed
-                and sample.unmeasured is None
-                and all(t.passed for t in sample.turns if t.evaluated)
-            )
+            short = [t for t in sample.turns if t.evaluated and not t.passed]
+            sample.passed = not sample.vetoed and sample.unmeasured is None and not short
+            if not sample.passed and not sample.vetoed and short and all(t.unmeasured for t in short):
+                # Every turn that did not pass was held on a declared check nobody measured
+                # (F49): unmeasured, not failed. One that failed outright keeps the sample failed.
+                sample.unmeasured = sample.unmeasured or f"turn {short[0].index}: {short[0].unmeasured}"
         return sample
 
     def _converse(

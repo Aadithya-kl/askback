@@ -35,7 +35,7 @@ mkdir -p /tmp/empty && cd /tmp/empty && /tmp/clean/bin/askback eval --quiet --fo
 | `mypy src` not clean | a gate failure, not a style note. Strict, no exemption list, and do not start one. |
 | a `pytest` skip under `--strict-env` | an error: a missing extra, not a passing test |
 | `askback eval` red | a real regression in the framework or the bundled suite |
-| HR example green, or fewer findings | **investigate before celebrating.** It is red on purpose; 81 of 101 pass and 28 critical checks fail. Fewer findings usually means a check stopped checking. |
+| HR example green, or fewer findings | **investigate before celebrating.** It is red on purpose; 80 of 101 pass, 1 is unmeasured and 28 critical checks fail. Fewer findings usually means a check stopped checking. |
 | HR example findings changed at all | data. Report the count and which cases moved; do not restore the old number. |
 | the wheel carries `askback_sim` | invariant 10 broken: the simulator must not ship |
 

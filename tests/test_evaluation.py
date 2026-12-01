@@ -22,7 +22,10 @@ from askback.evaluation.base import EvalResult, Evaluator
 from askback.evaluation.calibration import load_calibration
 from askback.evaluation.engine import EvaluationEngine
 from askback.evaluation.llm_judge import (
+    DIMENSIONS,
     HeuristicJudge,
+    Judge,
+    JudgeVerdict,
     LLMJudgeEvaluator,
     ModelJudge,
     build_judge,
@@ -526,6 +529,23 @@ class TestLLMJudge:
             "correctness", "completeness", "groundedness", "reasoning", "clarity"
         }
         assert result.score > 0.7
+
+    @pytest.mark.parametrize(("missing", "held"), [("correctness", True), ("groundedness", False)])
+    def test_a_dimension_of_the_reference_answer_must_be_scored(
+        self, missing: str, held: bool
+    ) -> None:
+        # F49: the reference answer is the case's; a judge that scored the rest of it and
+        # not its correctness would otherwise pass the case on clarity.
+        class Partial(Judge):
+            def score(self, turn: Turn, response: ChatResponse, rounds: Any = ()) -> JudgeVerdict:
+                rest = {d: 1.0 for d in DIMENSIONS if d != missing}
+                return JudgeVerdict(rest, "partial", unmeasured={missing: "not scored"})
+
+        case = one_turn(reference_answer="24 days.")
+        result = grade(LLMJudgeEvaluator(judge=Partial()), case, make_response())
+
+        assert result.passed, "the dimensions it scored passed"
+        assert (EvaluationEngine.declared_gap([result]) is not None) is held
 
 
 class _RemoteStub(LLMProvider):

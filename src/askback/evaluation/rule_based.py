@@ -208,7 +208,8 @@ class RuleBasedEvaluator(Evaluator):
             )
         )
 
-        return self.build(checks, unmeasured)
+        # `schema_valid` runs unasked; the other two run only when the turn wrote them.
+        return self.build(checks, unmeasured, declared=("forbidden_tools", "prohibited_content"))
 
 
 def schema_unchecked(response: ChatResponse) -> dict[str, str]:

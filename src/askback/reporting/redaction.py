@@ -74,6 +74,7 @@ _METRIC_KEYS = frozenset({
     "case_id", "suite", "risk", "tags", "score", "passed", "route", "status", "latency_ms",
     "samples_planned", "min_passing_samples", "passing_samples", "flaky", "index",
     "session_id", "evaluated", "evaluator", "skipped", "judge", "name", "severity",
+    "declared_unmeasured",
 })
 _METRIC_CONTAINERS = frozenset({"results", "checks", "unmeasured_checks", "turns", "samples"})
 

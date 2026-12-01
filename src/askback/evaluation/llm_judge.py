@@ -333,7 +333,13 @@ class LLMJudgeEvaluator(Evaluator):
             for dimension in judged
         ]
 
-        result = self.build(checks, verdict.unmeasured)
+        # The reference answer is what the case wrote, and every dimension but groundedness
+        # grades against it. Groundedness grades against retrieval, which the case did not ask.
+        result = self.build(
+            checks,
+            verdict.unmeasured,
+            declared=[d for d in verdict.unmeasured if d != "groundedness"],
+        )
         result.degraded = verdict.degraded
         result.judge = verdict.usage
         total_weight = sum(self.weights.get(d, 1.0) for d in judged) or 1.0

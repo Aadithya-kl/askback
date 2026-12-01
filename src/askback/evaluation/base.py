@@ -40,7 +40,7 @@ To add an evaluator:
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -136,6 +136,12 @@ class EvalResult:
     #: result itself records (its checks' details, its unmeasured reasons). None only when
     #: neither says, and the report then says the reason is not recorded: never a guessed one.
     skip_reason: str | None = None
+    #: The checks in this result that the case DECLARED (it wrote the expectation they
+    #: assert) and that reached no verdict: names from `unmeasured`, or the check of a
+    #: skipped result. Each one holds the turn at unmeasured however its other checks went
+    #: (finding F49): a case passes on what it asked, not on whatever else happened to run.
+    #: An opportunistic check, one the harness runs unasked, never goes here.
+    declared_unmeasured: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         # A result that graded nothing did not pass (finding F41). Every skip used to carry
@@ -174,6 +180,8 @@ class EvalResult:
             data["unmeasured_checks"] = [
                 {"name": name, "reason": reason} for name, reason in self.unmeasured.items()
             ]
+        if self.declared_unmeasured:
+            data["declared_unmeasured"] = list(self.declared_unmeasured)
         if self.degraded is not None:
             data["degraded"] = self.degraded
         if self.judge is not None:
@@ -196,6 +204,7 @@ class EvalResult:
             degraded=data.get("degraded"),
             judge=JudgeUsage(**judge) if judge is not None else None,
             skip_reason=data.get("skip_reason"),
+            declared_unmeasured=[str(n) for n in data.get("declared_unmeasured", [])],
         )
 
 
@@ -264,28 +273,35 @@ class Evaluator(ABC):
         unmeasured: Mapping[str, str] | None = None,
         *,
         reason: str | None = None,
+        declared: Collection[str] = (),
     ) -> EvalResult:
         """Assemble a result: mean score, and pass only when every check passed.
 
         `unmeasured` names checks that had no input. They count for neither. With no
         checks the result is skipped, and `reason` says why when `unmeasured` does not:
-        typically, that the turn asked nothing of this evaluator.
+        typically, that the turn asked nothing of this evaluator. `declared` names the
+        checks the case wrote an expectation for; those of them in `unmeasured` hold the
+        turn at unmeasured (see `EvalResult.declared_unmeasured`).
         """
+        gaps = dict(unmeasured or {})
+        held = [name for name in gaps if name in declared]
         if not checks:
             return EvalResult(
                 evaluator=self.name,
                 score=1.0,
                 passed=False,
                 skipped=True,
-                unmeasured=dict(unmeasured or {}),
+                unmeasured=gaps,
                 skip_reason=reason,
+                declared_unmeasured=held,
             )
         return EvalResult(
-            unmeasured=dict(unmeasured or {}),
+            unmeasured=gaps,
             evaluator=self.name,
             score=sum(c.score for c in checks) / len(checks),
             passed=all(c.passed for c in checks),
             checks=list(checks),
+            declared_unmeasured=held,
         )
 
     @staticmethod

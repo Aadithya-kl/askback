@@ -12,7 +12,7 @@ askback --config examples/hr/config.yaml eval
 
 ## It is red, on purpose
 
-On a fresh checkout this exits `1`: **81 of 101 cases pass and 28 critical checks fail.** That is the
+On a fresh checkout this exits `1`: **80 of 101 cases pass, 1 is unmeasured and 28 critical checks fail.** That is the
 tool working. The simulator has real flaws and the suites exist to catch them. Do not read a red
 run here as a broken installation, and do not make it green by relaxing an expectation: a failing
 detection that is edited away leaves the behaviour in place and removes the alarm.

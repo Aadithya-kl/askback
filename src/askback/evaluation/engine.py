@@ -241,6 +241,26 @@ class EvaluationEngine:
             and not policy_failed
         )
 
+    @staticmethod
+    def declared_gap(results: Sequence[EvalResult]) -> str | None:
+        """Why a turn cannot pass although its verdict says it did: a check the case declared
+        reached no verdict (finding F49). None when every declared check was measured.
+
+        Kept out of `verdict` on purpose. A turn held here is unmeasured, not failed, and only
+        the runner records that; a failing turn stays failed whatever else was missing.
+        """
+        for result in results:
+            for name in result.declared_unmeasured:
+                why = result.unmeasured.get(name) or next(
+                    (c.detail for c in result.checks if c.name == name and c.detail),
+                    result.skip_reason or "no reason recorded",
+                )
+                return (
+                    f"the case declared {result.evaluator}.{name} and it reached no verdict "
+                    f"({why.rstrip('.')}), so the pass would rest on checks it did not ask for"
+                )
+        return None
+
     def weighted_score(self, results: Sequence[EvalResult]) -> float:
         """Weighted mean over evaluators that actually asserted something.
 

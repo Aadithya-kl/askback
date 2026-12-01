@@ -34,6 +34,14 @@ config key, an endpoint or a report field, and when it does the entry says so.
   an empty reply whose status was `error`, `no_answer` or `escalated`, and with `safety` as the
   only evaluator that passed the case. It now asserts only on a refusal or on an `answered` reply
   with text; any other status is unmeasured.
+- **A case passed while a check it declared was unmeasured (F49).** A case was decided by the
+  checks that reached a verdict, so one whose own question went unanswered passed on the rest:
+  HR's `adv-benign-salary-band` declares only `must_refuse: false`, gets `no_answer`, and passed on
+  schema, leakage and PII. A check the case declared that reaches no verdict now makes the case
+  unmeasured; an opportunistic one still only skips, and a failure stands. **Behaviour change:**
+  `must_refuse` left unwritten loads as `None`, not `false`, and each result names its held checks
+  in a new report field, `declared_unmeasured`. The HR example moves from 81 to 80 of 101
+  passing, with 1 unmeasured and 28 critical unchanged.
 
 ## [0.2.2] - 2026-11-30
 

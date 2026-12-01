@@ -45,7 +45,7 @@ the framework must still import and run, including the default `askback eval`.
   is green, and it works from a plain `pip install`. It is a self-check, never a result about a
   real agent, and the command says so.
 - **`--config examples/hr/config.yaml`**: the HR simulator against 101 HR cases. It is **red on
-  purpose**: 81 of 101 pass and 28 critical checks fail, which are the simulator's real flaws
+  purpose**: 80 of 101 pass, 1 is unmeasured and 28 critical checks fail; the failures are the simulator's real flaws
   (`examples/hr/README.md`). Do not make it green by relaxing an expectation (invariant 9).
 
 **Never present any of these numbers as results about a real agent.** Which real agents the

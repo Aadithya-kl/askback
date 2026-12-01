@@ -6,6 +6,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -98,6 +99,12 @@ class TestFlatRows:
     def test_booleans_accept_spreadsheet_spellings(self) -> None:
         case = TestCase.from_row({"id": "c", "message": "m", "must_refuse": "yes"})
         assert case.turns[0].expect.must_refuse
+
+    @pytest.mark.parametrize(("cell", "read"), [(None, None), ("", None), ("no", False), (False, False)])
+    def test_must_refuse_not_written_is_not_must_refuse_false(self, cell: Any, read: Any) -> None:
+        # `false` declares the over-refusal check (F49); a blank cell declares nothing.
+        case = TestCase.from_row({"id": "c", "message": "m", "must_refuse": cell})
+        assert case.turns[0].expect.must_refuse is read
 
     def test_missing_required_fields_raise(self) -> None:
         with pytest.raises(DatasetError, match="id"):
