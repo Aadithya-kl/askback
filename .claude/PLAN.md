@@ -717,6 +717,11 @@ It never hides one. `examples/hr/baselines/` is in Touches for those re-save com
 
 5. **F36, F9** (its remainder) — declared expectations on absent input. One commit per check, or
    one for the class with its boundary test. Count the moves per suite, HR included.
+   **F36 done, `1074941`:** `retrieval_recall`, `retrieval_mrr`, `min_citations` with no list sent
+   are an error. Moved: PrivateGPT 10 cases fail → error, Onyx 1 case pass → error, 0 elsewhere;
+   HR 80/101, 1 unmeasured, 28 critical, no re-save needed. **Open:** the F9 remainder
+   (`refusal_behaviour`, `expected_status` on no status), `expected_tools` / `citation_support` /
+   `schema_problems` reading lists without `has()`, and Decision 2's boundary test.
 
 *Stage 3: the mapping*
 
