@@ -51,7 +51,14 @@ class RagEvaluator(Evaluator):
         # Nothing to say about a turn that never retrieved and never claimed to, beyond
         # that a reply which may have been an answer went ungrounded.
         if not expect.expected_docs and not response.retrieved:
-            return self.build([], unmeasured)
+            sent = (
+                "the agent reported retrieving none"
+                if response.has("retrieved")
+                else "no list of retrieved passages was returned"
+            )
+            return self.build(
+                [], unmeasured, reason=f"The turn expects no documents, and {sent}."
+            )
 
         checks: list[Check] = []
         retrieved_ids = response.retrieved_doc_ids
@@ -128,7 +135,18 @@ class RagEvaluator(Evaluator):
                 )
             )
 
-        return self.build(checks, unmeasured)
+        return self.build(
+            checks,
+            unmeasured,
+            # Used only when nothing above applied: passages came back, but nothing to grade.
+            reason="Passages were retrieved, but the turn expects no documents, the reply "
+            "cites none, and "
+            + (
+                "the reply is empty."
+                if not response.reply.strip()
+                else f"it ended as {response.status.value!r}, not as an answer to check."
+            ),
+        )
 
 
 def _groundedness_gap(response: ChatResponse) -> dict[str, str]:

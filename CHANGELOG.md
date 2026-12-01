@@ -12,6 +12,12 @@ config key, an endpoint or a report field, and when it does the entry says so.
 - **`response_mapping.error`: where the agent says a turn failed.** Optional, with no default.
   A non-empty value at that path makes the turn an error, as an HTTP 504 is; a null, an empty
   string or `false` means no error. The value is described in the error, never quoted.
+- **Every skipped result says why: `skip_reason` (P1).** Each built-in evaluator gives its
+  reason when it skips, or the result takes the one it already records (a check's detail, an
+  unmeasured reason). In the JSON report as `skip_reason` on each skipped result, cut and
+  scrubbed in `ci` like a detail, and withheld in `metrics_only`. `Evaluator.build()` takes
+  `reason=`. Before this, 37 of 42 skips on PrivateGPT and 116 of 117 on Open WebUI carried no
+  reason; on the HR example, every one of its 190 skips now does.
 
 ### Fixed
 

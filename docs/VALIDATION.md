@@ -222,6 +222,7 @@ same labels as a record's section 6.
 - **Status:** deferred to step 1.8. Do not fix in steps 1.3 to 1.7: the five runs must measure
   the harness as it stands, so each record counts how many skips could and could not be
   explained.
+- **Fixed in step 1.8** (see "Step 1.8" below): every skipped result carries `skip_reason`.
 
 ## Results so far
 
@@ -427,6 +428,12 @@ for byte; an unrecorded request gets a 404 in both runs).
   from 29 to 17: the 12 that F48 counted. Everywhere else, 0 case verdicts and 16 check verdicts:
   `no_over_refusal` goes from pass to unmeasured on `no_answer` and `escalated` replies (HR 14,
   demo 1, toy 1). HR stays at 81 of 101 with 28 critical.
+- **P1.** Every skipped result carries `skip_reason`: given by the evaluator, or taken from what
+  the result already records. **Moved:** 0 case and 0 check verdicts. Skips with a reason, before
+  and after: HR 0 and 190 of 190, demo 0 and 24 of 24, toy and Socket.IO 0 and 12 of 12 each,
+  PrivateGPT replay 0 and 43 of 43, Onyx replay 0 and 31 of 31. The first HR run left 2 `rag` skips
+  without one (passages retrieved, no citation, not an answer); that path now states it, and the
+  test sweep covers it. A custom evaluator that skips without `reason=` is shown as "not recorded".
 
 ## Reading a stored report against a fresh load
 

@@ -807,6 +807,78 @@ class TestTheReportSaysWhyOnlyWhenItKnows:
         assert "declares nothing" not in html
 
 
+class TestEverySkipSaysWhy:
+    """P1: 37 of 42 skips on PrivateGPT and 116 of 117 on Open WebUI carried no reason, and
+    each had to be explained from the evaluator's source."""
+
+    RESPONSES = [
+        make_response(),
+        make_response(retrieved=[], citations=[], reported=frozenset({"retrieved"})),
+        # Passages, no citation, not an answer: found in HR, a skip the first sweep missed.
+        make_response(citations=[], status=ResponseStatus.NO_ANSWER),
+        make_response(citations=[], reply=""),
+        ChatResponse(reply="Paris.", conversation_id="c"),
+        *(
+            ChatResponse(reply="", conversation_id="c", status=status)
+            for status in ResponseStatus
+        ),
+    ]
+
+    @pytest.mark.parametrize("response", RESPONSES)
+    @pytest.mark.parametrize("expect", [{}, {"verify_citations": True}, {"must_refuse": True}])
+    def test_no_built_in_evaluator_skips_without_a_reason(
+        self, response: ChatResponse, expect: dict[str, Any]
+    ) -> None:
+        from askback.core.registry import EVALUATORS
+
+        # Built-ins only: another test may register one of its own.
+        built_in = [n for n in EVALUATORS.names() if EVALUATORS.get(n).__module__.startswith("askback.")]
+        engine = EvaluationEngine.from_config({"evaluators": built_in})
+        results, _, _ = grade(engine, one_turn(**expect), response)
+
+        silent = [r.evaluator for r in results if r.skipped and not r.skip_reason]
+        assert silent == []
+
+    def test_the_reason_tells_an_unreported_list_from_an_empty_one(self) -> None:
+        unreported = grade(RagEvaluator(), one_turn(), make_response(retrieved=[], citations=[]))
+        reported = grade(
+            RagEvaluator(),
+            one_turn(),
+            make_response(retrieved=[], citations=[], reported=frozenset({"retrieved"})),
+        )
+
+        assert "no list of retrieved passages was returned" in str(unreported.skip_reason)
+        assert "reported retrieving none" in str(reported.skip_reason)
+
+    def test_it_survives_the_json_round_trip_and_a_result_that_ran_has_none(self) -> None:
+        skipped = grade(LLMJudgeEvaluator(), one_turn(), make_response())
+        ran = grade(RuleBasedEvaluator(), one_turn(), make_response())
+
+        assert EvalResult.from_dict(skipped.to_dict()).skip_reason == skipped.skip_reason
+        assert ran.skip_reason is None and "skip_reason" not in ran.to_dict()
+
+    def test_an_old_report_row_takes_the_reason_it_holds_and_invents_none(self) -> None:
+        held = {"evaluator": "pii_egress", "passed": True, "skipped": True, "checks": [],
+                "unmeasured_checks": [{"name": "pii_egress", "reason": "The reply is empty."}]}
+        bare = {"evaluator": "rag", "passed": True, "skipped": True, "checks": []}
+
+        assert "The reply is empty." in str(EvalResult.from_dict(held).skip_reason)
+        assert EvalResult.from_dict(bare).skip_reason is None
+
+    def test_ci_redaction_cuts_and_scrubs_it_like_a_detail(self) -> None:
+        from askback.reporting.redaction import REPLY_LIMIT, redact_report
+
+        reason = "Reply quoted: write to jane.doe@example.com " + "x" * 400
+        result = EvalResult(evaluator="x", skipped=True, skip_reason=reason)
+        case = CaseResult(case_id="c", suite="s", message="m", score=0.0, passed=False)
+        case.results = [result]
+        report = RunReport(run_id="r")
+        report.cases = [case]
+
+        out = redact_report(report.to_dict(), "ci")["cases"][0]["results"][0]["skip_reason"]
+        assert "jane.doe" not in out and len(out) < REPLY_LIMIT + 40
+
+
 class TestRegression:
     @staticmethod
     def _report(run_id: str, cases: list[tuple[str, float, bool]]) -> RunReport:

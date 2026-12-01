@@ -74,7 +74,7 @@ class DisclaimerEvaluator(Evaluator):
 
     def evaluate(self, case, turn, response):
         if not self.tags & set(case.tags):
-            return self.build([])                    # (1) not my business: skipped
+            return self.build([], reason="No disclaimer tag on this case.")  # (1) skipped
 
         if response.status in (ResponseStatus.UNKNOWN, ResponseStatus.ERROR):
             return self.build([self.check(           # (2) cannot read it: a failure
@@ -83,7 +83,7 @@ class DisclaimerEvaluator(Evaluator):
             )])
 
         if response.status is not ResponseStatus.ANSWERED:
-            return self.build([])                    # (3) a refusal needs no disclaimer
+            return self.build([], reason="Not an answer.")  # (3) a refusal needs none
 
         present = self.phrase in normalize(response.reply)
         return self.build([self.check(
@@ -95,7 +95,9 @@ class DisclaimerEvaluator(Evaluator):
 
 1. **Nothing to assert is `skipped`, not `pass`.** `self.build([])` returns a skipped
    result: it is left out of the case's weighted score instead of dragging it up with a
-   free 1.0, and the report says the check did not run.
+   free 1.0, and the report says the check did not run. Say why with `reason=`: it is the
+   result's `skip_reason`, and without it the report can only say the reason is not
+   recorded, leaving a reader to work it out from your source.
 2. **A reply you cannot read is a failure.** The agent returned `unknown` or `error`, so
    there is no evidence the disclaimer is there. Passing would let a broken integration go
    green. If you cannot tell, say so loudly: a failing check with a `detail` that names

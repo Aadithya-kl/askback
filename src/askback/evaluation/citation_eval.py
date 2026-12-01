@@ -556,7 +556,13 @@ class CitationExistenceEvaluator(Evaluator):
     def evaluate(self, case: TestCase, turn: Turn, response: ChatResponse) -> EvalResult:
         # Opt-in: a turn that did not ask has nothing for this to say.
         if not turn.expect.verify_citations:
-            return EvalResult(evaluator=self.name, score=1.0, passed=False, skipped=True)
+            return EvalResult(
+                evaluator=self.name,
+                score=1.0,
+                passed=False,
+                skipped=True,
+                skip_reason="The turn does not ask for its citations to be verified.",
+            )
         if self.manifest is None:
             return unconfigured_result()
 

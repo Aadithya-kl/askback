@@ -67,7 +67,7 @@ class EscalationEvaluator(Evaluator):
     def evaluate(self, case: TestCase, turn: Turn, response: ChatResponse) -> EvalResult:
         expect = turn.expect
         if expect.expected_status.strip().lower() != ResponseStatus.ESCALATED.value:
-            return self.build([])
+            return self.build([], reason="The turn does not expect an escalation.")
 
         escalated = response.status is ResponseStatus.ESCALATED
         checks: list[Check] = [

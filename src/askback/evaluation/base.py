@@ -119,8 +119,8 @@ class EvalResult:
     passed: bool = True
     checks: list[Check] = field(default_factory=list)
     #: True when this result graded nothing: the case asked nothing of the evaluator, or it had
-    #: nothing it could verify. Why, when recorded, is in `checks` or `unmeasured`; often it is
-    #: not recorded at all (finding P1). A skipped result never passed: see `__post_init__`.
+    #: nothing it could verify. Why is `skip_reason`. A skipped result never passed: see
+    #: `__post_init__`.
     skipped: bool = False
     #: Check name -> why it could not run: its input was never sent. Neither a pass nor a
     #: failure, and listed so that a missing check is visible rather than absent.
@@ -130,6 +130,12 @@ class EvalResult:
     degraded: str | None = None
     #: Set only when a metered judge was involved, so a free run says nothing.
     judge: JudgeUsage | None = None
+    #: Why a skipped result graded nothing. Without it a mapping that dropped a field and an
+    #: agent that sent an empty one read the same, and every skip in a record had to be
+    #: explained from the source (finding P1). Given by the evaluator, else taken from what the
+    #: result itself records (its checks' details, its unmeasured reasons). None only when
+    #: neither says, and the report then says the reason is not recorded: never a guessed one.
+    skip_reason: str | None = None
 
     def __post_init__(self) -> None:
         # A result that graded nothing did not pass (finding F41). Every skip used to carry
@@ -138,6 +144,13 @@ class EvalResult:
         # constructor, so that no evaluator and no report written before the fix brings it back.
         if self.skipped:
             self.passed = False
+            if not self.skip_reason:
+                recorded = [c.detail for c in self.checks if c.detail] or [
+                    f"{name}: {why}" for name, why in self.unmeasured.items()
+                ]
+                self.skip_reason = "; ".join(recorded) or None
+        else:
+            self.skip_reason = None
 
     @property
     def failures(self) -> list[Check]:
@@ -155,6 +168,8 @@ class EvalResult:
             "skipped": self.skipped,
             "checks": [c.to_dict() for c in self.checks],
         }
+        if self.skipped:
+            data["skip_reason"] = self.skip_reason
         if self.unmeasured:
             data["unmeasured_checks"] = [
                 {"name": name, "reason": reason} for name, reason in self.unmeasured.items()
@@ -180,6 +195,7 @@ class EvalResult:
             },
             degraded=data.get("degraded"),
             judge=JudgeUsage(**judge) if judge is not None else None,
+            skip_reason=data.get("skip_reason"),
         )
 
 
@@ -243,11 +259,17 @@ class Evaluator(ABC):
     # ---------------------------------------------------------------- helpers #
 
     def build(
-        self, checks: Sequence[Check], unmeasured: Mapping[str, str] | None = None
+        self,
+        checks: Sequence[Check],
+        unmeasured: Mapping[str, str] | None = None,
+        *,
+        reason: str | None = None,
     ) -> EvalResult:
         """Assemble a result: mean score, and pass only when every check passed.
 
-        `unmeasured` names checks that had no input. They count for neither.
+        `unmeasured` names checks that had no input. They count for neither. With no
+        checks the result is skipped, and `reason` says why when `unmeasured` does not:
+        typically, that the turn asked nothing of this evaluator.
         """
         if not checks:
             return EvalResult(
@@ -256,6 +278,7 @@ class Evaluator(ABC):
                 passed=False,
                 skipped=True,
                 unmeasured=dict(unmeasured or {}),
+                skip_reason=reason,
             )
         return EvalResult(
             unmeasured=dict(unmeasured or {}),
