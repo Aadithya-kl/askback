@@ -709,3 +709,59 @@ unmeasured declared check, `adv-benign-salary-band` (HR). Two PrivateGPT cases h
 
 **Disposition.** Taken ahead of the rest of stage 2, by decision, 2026-11-30.
 
+
+---
+
+## 9. F50 and F51: a non-verdict read as a failure, 2026-11-30
+
+Both found while landing F49. Neither came from a new agent's replies.
+
+### F51: the baseline comparison reports a case that moved to unmeasured as "newly failing"
+
+**Measured.** HR at `5415c68`, compared against the baseline as it stood before F49
+(`5415c68~1`), prints `newly failing: adversarial/adv-benign-salary-band 1.00 -> 1.00` and exits
+2. That case did not fail. F49 made it **unmeasured**, which is our gap, not a finding about the
+simulator.
+
+**Mechanism.** Confident: read in `evaluation/regression.py` and reproduced. `BaselineCase` keeps
+`passed` and nothing else about the outcome, and `RegressionComparator.compare` sorts on `passed`
+alone. So every case that is not a pass reads as a failure: unmeasured (nothing could be graded)
+and error (the run could not grade it) as much as fail. `harness.Decision.verdicts` labels its
+offenders "newly failing" from the same list, and so does the CLI. This is a report rendering
+unmeasured as a verdict, in the gate askback's own CI runs on the HR example. It is invariant 1's
+second sentence ("Never `pass`") turned round: unmeasured is not a pass, and it is not a fail
+either.
+
+There is a second half. A move that does not start from a pass (fail to error, fail to unmeasured)
+is not a flip under `passed`, so it is compared on score alone. It can then show as "improved" or
+"score dropped" on a case whose candidate score measured nothing.
+
+**Why it goes first.** The rest of 1.8 moves verdicts into exactly these outcomes: F50 moves a fail
+to unmeasured, and F36 and the F9 remainder move fails to `error` (Decision 1). Each of those
+moves would be read through this comparator, and each would be mislabelled or missed.
+
+**Rule.** A baseline records each case's outcome: `pass`, `fail`, `error` or `unmeasured`. The
+comparison names a move by the outcome it went to. A move into `fail`, `error` or `unmeasured`
+blocks; a move into `pass` does not. A baseline written before outcomes were recorded holds
+`passed` only. Its non-pass outcome is unknown and is never assumed to be `fail` (invariant 8), so
+such a case is compared on `passed`, as before.
+
+### F50: `clarification: {policy: forbid}` with an empty first reply fails, not unmeasured
+
+Recorded as "not done" in `5415c68`'s message. `policy_result` returns a skipped result with
+`clarification_policy` unmeasured, as its docstring says: an empty reply did not ask, and it did
+not answer either. Since F41 (`b9e1f65`) a skipped result carries `passed: false`, and
+`EvaluationEngine.verdict` counts any clarification result that did not pass as a failed policy.
+So the case fails on a reply that is neither a question nor an answer. Confident: one line, read in
+`engine.py`.
+
+**Same family as F48**: it grades a non-reply. It is a false **fail**, the class section 6
+recorded. The same mechanism applies under `allow`, which asserts nothing, so its skip must not
+decide the case either. `forbid` is a declared assertion, so by F49's rule a `forbid` that reached
+no verdict holds the case at unmeasured.
+
+### Order
+
+F51, then F50, then item 5 (F36 and the F9 remainder). From F50 on, a commit that moves verdicts
+and the commit that re-saves the HR baseline are two commits. The first is allowed to turn the HR
+regression gate red. The second names every case that moved, and why. See PLAN 1.8.

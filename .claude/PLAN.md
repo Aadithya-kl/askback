@@ -654,7 +654,7 @@ proposes the order, and records three decisions taken 2026-11-30 (absent input, 
 unreported list fields, F42's markup). Do not re-open them here.
 
 **Frozen order, 2026-11-30.** Work the numbered items in sequence. Stages, groups and reasons are
-in `docs/FINDINGS-TRIAGE.md` (sections 3, 6 and 7). Every finding ID (F1–F48, S1–S6, A1–A13, P1)
+in `docs/FINDINGS-TRIAGE.md` (sections 3, 6 and 7). Every finding ID (F1–F51, S1–S6, A1–A13, P1)
 appears in exactly one place below, either a numbered item or one of the unstaged lists. A finding
 raised later is added visibly, with a date.
 
@@ -694,6 +694,23 @@ raised later is added visibly, with a date.
     result the fix removes, so the fix comes first and the re-saved baseline follows it in the
     same commit, with the one moved case named. `examples/hr/baselines/` is added to Touches for
     that commit. The clause stands for every other commit. **Done, `5415c68`.**
+
+4b. **F51** — *added 2026-11-30, first in what remains.* The baseline comparison reports a case
+    that moved to unmeasured as "newly failing" (reproduced: HR against the pre-F49 baseline).
+    Every later item moves verdicts into `unmeasured` or `error`, and each would be mislabelled
+    until this lands. `docs/FINDINGS-TRIAGE.md` section 9.
+
+4c. **F50** — *added 2026-11-30.* `clarification: {policy: forbid}` with an empty first reply
+    fails, not unmeasured: since F41 a skipped policy result reads as a failed policy in
+    `EvaluationEngine.verdict`. Same family as F48. `docs/FINDINGS-TRIAGE.md` section 9.
+
+**Amended 2026-11-30, by the owner: a verdict move and its baseline re-save are two commits.**
+From F50 on, the commit that moves verdicts leaves `examples/hr/baselines/` alone, and the HR
+regression gate is allowed to go red on it (exit 2). The next commit re-saves the baseline and
+names every case that moved, with the reason each new verdict is the right one. This replaces the
+same-commit practice of F14's and F49's amendments. It does not relax "no baseline was edited to
+achieve it": the re-save records a move already made, measured and shown red one commit earlier.
+It never hides one. `examples/hr/baselines/` is in Touches for those re-save commits only.
 
 5. **F36, F9** (its remainder) — declared expectations on absent input. One commit per check, or
    one for the class with its boundary test. Count the moves per suite, HR included.
