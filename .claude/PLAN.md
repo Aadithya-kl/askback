@@ -705,6 +705,7 @@ raised later is added visibly, with a date.
 4c. **F50** — *added 2026-11-30.* `clarification: {policy: forbid}` with an empty first reply
     fails, not unmeasured: since F41 a skipped policy result reads as a failed policy in
     `EvaluationEngine.verdict`. Same family as F48. `docs/FINDINGS-TRIAGE.md` section 9.
+    **Done, `4d11384`, merged to `main`.** Moved: 0 case and 0 check verdicts in every suite.
 
 **Amended 2026-11-30, by the owner: a verdict move and its baseline re-save are two commits.**
 From F50 on, the commit that moves verdicts leaves `examples/hr/baselines/` alone, and the HR
