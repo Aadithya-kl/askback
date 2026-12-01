@@ -99,3 +99,12 @@ against, and building them on the simulator's replies would fit them to the simu
   the log needed authentication. It passed on a new run with no changes to the action (an
   empty commit). If it recurs on a fresh release, the fix is a retry with backoff in the
   action's install step, not a rerun.
+
+## Dev tooling
+
+- **The `coverage` pin is behind: 7.17.5 pinned, 7.18.0 released (seen 2026-12-01).** Not a
+  routine bump: the tool that measures moves the number the floor is held to. Before changing
+  the pin in `constraints.txt`, take a fresh line-coverage measurement of `src/askback` on
+  Python 3.14 (`coverage run --source=askback -m pytest --strict-env && coverage report
+  --precision=2`) with the old pin and with the new one, on the same commit, and record both
+  in that commit. `fail_under` is a separate decision (`pyproject.toml`).
