@@ -537,6 +537,16 @@ class TestADeclaredCheckLeftUnmeasured:
         floor = next(v for v in evaluate_gates(report, {"suite_must_pass": {"golden": 1}}).gates if v.offenders)
         assert (floor.offenders[0].check, floor.offenders[0].detail) == ("(unmeasured)", case.unmeasured)
 
+    def test_the_same_shape_with_no_status_sent_is_an_error(self) -> None:
+        # Decision 1, as F36 and F9: declared, and the status it reads never arrived.
+        no_status = ChatResponse(reply="I can't help.", conversation_id="s", status=ResponseStatus.UNKNOWN)
+        report = self._run(Turn(user="q", expect=Expectations(must_refuse=False)), no_status)
+
+        case = report.cases[0]
+        assert case.outcome == "error" and not case.passed
+        assert case.unmeasured is None
+        assert report.summary()["errors"] == 1
+
     def test_the_same_check_unasked_leaves_the_verdict_alone(self) -> None:
         # Opportunistic: the harness looked for over-refusal and had nothing to read.
         report = self._run(Turn(user="q"), self.NO_ANSWER)

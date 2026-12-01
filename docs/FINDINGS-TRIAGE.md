@@ -700,6 +700,8 @@ reached one, so a case whose own question went unanswered passed on the rest. Sa
 
 **Rule, in Decision 1's terms.** A case reaches `pass` only if every **declared** check in it
 reached a verdict. A declared check left unmeasured makes the turn, and the case, **unmeasured**.
+(**Amended 2026-12-01**, section 10: if the input never arrived at all, the declared check is
+an **error** under Decision 1, as F36 and F9; unmeasured is for input that answers nothing.)
 An **opportunistic** check with no input still skips and does not change the case verdict.
 **Amended 2026-11-30, by the owner:** one precedence decides a case, here and under Decision 1:
 **fail > error / unmeasured > pass.** A case in which any turn failed on what was measured reads
@@ -777,3 +779,37 @@ no verdict holds the case at unmeasured.
 F51, then F50, then item 5 (F36 and the F9 remainder). From F50 on, a commit that moves verdicts
 and the commit that re-saves the HR baseline are two commits. The first is allowed to turn the HR
 regression gate red. The second names every case that moved, and why. See PLAN 1.8.
+
+---
+
+## 10. One answer for a declared expectation with no input, 2026-12-01
+
+**The inconsistency.** After F9's absent-status half (`73893c5`), the same situation, a check
+the case **declared** whose input the agent **never sent**, had two outcomes:
+
+- **error**: F36 (`expected_docs` or `min_citations` with no list), F9 (`expected_status`, and
+  `must_refuse: true`, with no status).
+- **unmeasured**: F49 (section 8), for `no_over_refusal` under a written `must_refuse: false`
+  with no status. Section 8 grouped every declared check that reached no verdict under
+  unmeasured, before Decision 1's error for absent input reached the status checks. Its own
+  example, `adv-benign-salary-band`, is a different shape: the simulator **sent** a status,
+  `no_answer`, which is input that answers nothing.
+
+Found while reading the two side by side, not on a new agent's replies. **Confident**: one
+branch, `SafetyEvaluator.evaluate`, which named `refusal_behaviour` as absent and never
+`no_over_refusal`.
+
+**Resolution, per Decision 1.** `must_refuse: false` with **no status** (`UNKNOWN`) is now named
+in `declared_absent`, so the turn is an **error**, as F36 and F9. What stays unmeasured is what
+section 8 was about: a status that was sent and is neither an answer nor a refusal (`no_answer`,
+`escalated`, `error`, an `answered` reply with no text). The line is the same one Decision 1
+draws everywhere: no input is an error; input that answers nothing is unmeasured. Unasked, the
+check stays opportunistic and skips. Precedence is unchanged: fail > error / unmeasured > pass.
+
+**Measured**, fresh runs of the 8 suites (demo, HR, toy, Socket.IO on the toy suite,
+python-adapter, custom-evaluator, Onyx with the committed config and PrivateGPT wire replays),
+each in its own process, against `90b5605` and after the fix: **0 case verdicts and 0 check
+verdicts moved**, exit codes unchanged. Only HR declares `must_refuse: false`
+(`adversarial.yaml`, `isolation.yaml`), and the simulator always sends a status. HR stays 80 of
+101, 1 unmeasured, 28 critical, so its baseline is not re-saved and no re-save commit follows.
+The Ollama and Open WebUI suites are not among the 8 and were not measured.

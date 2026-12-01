@@ -84,6 +84,10 @@ config key, an endpoint or a report field, and when it does the entry says so.
   with no status the case is now an **error**, as with F36's absent lists; `escalation_status`
   under `expected_status: escalated` likewise. A status that was sent and is wrong still fails.
   On the PrivateGPT replay 2 cases move from fail to error; no other suite's case verdicts moved.
+- **`must_refuse: false` with no status was unmeasured, not an error.** The one declared check
+  whose absent input F9 left out. It is now an **error**, as every other declared expectation
+  with no input; a status that was sent and answers nothing (`no_answer`) is still unmeasured.
+  No verdict moved in any of the 8 suites measured.
 
 ## [0.2.2] - 2026-11-30
 
