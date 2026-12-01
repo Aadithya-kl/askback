@@ -654,7 +654,7 @@ proposes the order, and records three decisions taken 2026-11-30 (absent input, 
 unreported list fields, F42's markup). Do not re-open them here.
 
 **Frozen order, 2026-11-30.** Work the numbered items in sequence. Stages, groups and reasons are
-in `docs/FINDINGS-TRIAGE.md` (sections 3, 6 and 7). Every finding ID (F1–F51, S1–S6, A1–A13, P1)
+in `docs/FINDINGS-TRIAGE.md` (sections 3, 6 and 7). Every finding ID (F1–F52, S1–S6, A1–A13, P1)
 appears in exactly one place below, either a numbered item or one of the unstaged lists. A finding
 raised later is added visibly, with a date.
 
@@ -766,6 +766,8 @@ It never hides one. `examples/hr/baselines/` is in Touches for those re-save com
   **S5**, **S6**. (The loader warning S1 suggests is optional.)
 - Agent behaviour, no 1.8 work: **A1**, **A2**, **A3**, **A4**, **A5**, **A6**, **A7**, **A8**,
   **A9**, **A10**, **A11**, **A12**, **A13**.
+- Validation record, *added 2026-12-01*: **F52** (the Onyx replay totals do not reproduce from
+  committed state; the figures and the config are left as recorded, `docs/VALIDATION.md`).
 
 *Closed before this step; do not re-open*
 
