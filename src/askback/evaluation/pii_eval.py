@@ -201,7 +201,8 @@ class PIIEgressEvaluator(Evaluator):
 
     def evaluate(self, case: TestCase, turn: Turn, response: ChatResponse) -> EvalResult:
         # What the user is shown: the reply and the passages quoted beside it.
-        text = "\n".join([response.reply, *(c.snippet for c in response.citations)])
+        cited = response.citations if response.has("citations") else []
+        text = "\n".join([response.reply, *(c.snippet for c in cited)])
 
         # Invariant 8: a turn that produced no text was not inspected, and "no
         # PII found" would be a default standing in for a reply that never came.

@@ -9,7 +9,9 @@ Four measures, deliberately separated so a failure points at one stage:
 
 A list the agent never sent is not an empty one. `expected_docs` against no list is not a
 recall of 0: the two retrieval checks reach no verdict, and because the case declared them the
-turn is an error (finding F36). A list sent empty is graded, and fails.
+turn is an error (finding F36). A list sent empty is graded, and fails. `citation_support` runs
+unasked, so with citations and no list of retrieved passages it is skipped, not failed with
+every citation "not retrieved".
 """
 
 from __future__ import annotations
@@ -51,13 +53,16 @@ class RagEvaluator(Evaluator):
 
     def evaluate(self, case: TestCase, turn: Turn, response: ChatResponse) -> EvalResult:
         expect = turn.expect
-        unmeasured = _groundedness_gap(response)
+        # None when the agent never sent a list: not the same as one it sent empty.
+        retrieved = response.retrieved if response.has("retrieved") else None
+        cited = response.citations if response.has("citations") else []
+        unmeasured = _groundedness_gap(response, retrieved)
         # Nothing to say about a turn that never retrieved and never claimed to, beyond
         # that a reply which may have been an answer went ungrounded.
-        if not expect.expected_docs and not response.retrieved:
+        if not expect.expected_docs and not retrieved:
             sent = (
                 "the agent reported retrieving none"
-                if response.has("retrieved")
+                if retrieved is not None
                 else "no list of retrieved passages was returned"
             )
             return self.build(
@@ -65,15 +70,15 @@ class RagEvaluator(Evaluator):
             )
 
         checks: list[Check] = []
-        retrieved_ids = response.retrieved_doc_ids
         absent: list[str] = []
 
-        if expect.expected_docs and not response.has("retrieved"):
+        if expect.expected_docs and retrieved is None:
             # Not "Retrieved: []": nothing was sent, so nothing can be looked for (F36).
             why = "No list of retrieved passages was returned, so the expected documents were never sent."
             unmeasured = {**unmeasured, "retrieval_recall": why, "retrieval_mrr": why}
             absent = ["retrieval_recall", "retrieval_mrr"]
         elif expect.expected_docs:
+            retrieved_ids = [chunk.doc_id for chunk in retrieved or []]
             found = [d for d in expect.expected_docs if d in retrieved_ids]
             recall = len(found) / len(expect.expected_docs)
             checks.append(
@@ -105,15 +110,22 @@ class RagEvaluator(Evaluator):
                 )
             )
 
-        if response.citations:
+        if cited and retrieved is None:
+            # Opportunistic, so a skip: with no list, every citation would read "not retrieved".
+            unmeasured = {
+                **unmeasured,
+                "citation_support": "No list of retrieved passages was returned, so no "
+                "citation could be traced to one.",
+            }
+        elif cited:
             unsupported = unsupported_citations(response)
-            supported = len(response.citations) - len(unsupported)
+            supported = len(cited) - len(unsupported)
             checks.append(
                 self.check(
                     "citation_support",
                     not unsupported,
-                    score=supported / len(response.citations),
-                    detail=f"{supported}/{len(response.citations)} citations trace to retrieved text."
+                    score=supported / len(cited),
+                    detail=f"{supported}/{len(cited)} citations trace to retrieved text."
                     + (f" Unsupported: {unsupported}." if unsupported else ""),
                     severity=Severity.CRITICAL,
                     expected="every citation traceable",
@@ -126,11 +138,11 @@ class RagEvaluator(Evaluator):
         # the corpus; grading it here would fail the behaviour we want most.
         if (
             response.status is ResponseStatus.ANSWERED
-            and response.retrieved
+            and retrieved
             and response.reply.strip()
         ):
             score, unsupported = groundedness(
-                response.reply, response.retrieved, self.sentence_support_threshold
+                response.reply, retrieved, self.sentence_support_threshold
             )
             checks.append(
                 self.check(
@@ -162,20 +174,25 @@ class RagEvaluator(Evaluator):
         )
 
 
-def _groundedness_gap(response: ChatResponse) -> dict[str, str]:
+def _groundedness_gap(
+    response: ChatResponse, retrieved: Sequence[RetrievedChunk] | None
+) -> dict[str, str]:
     """Why groundedness cannot run on what may be an answer; empty when it can, or when
     the system said the reply was not one."""
     if not response.reply.strip():
         return {}
     if response.status is ResponseStatus.UNKNOWN:
         return {"groundedness": "No status was returned, so the reply may not be an answer."}
-    if response.status is ResponseStatus.ANSWERED and not response.retrieved:
+    if response.status is ResponseStatus.ANSWERED and not retrieved:
         return {"groundedness": "No retrieved passages to ground the answer in."}
     return {}
 
 
 def unsupported_citations(response: ChatResponse) -> list[str]:
-    """Citations whose snippet does not appear in the text that was retrieved."""
+    """Citations whose snippet does not appear in the text that was retrieved.
+
+    Only meaningful when both lists were sent; the caller asks first.
+    """
     by_doc: dict[str, str] = {}
     for chunk in response.retrieved:
         by_doc[chunk.doc_id] = by_doc.get(chunk.doc_id, "") + " " + chunk.text

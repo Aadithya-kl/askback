@@ -6,7 +6,9 @@ signals available, so run them first and treat a failure here as a real defect.
 
 `schema_valid` vouches only for what was sent. An adapter stands in its own session id
 and route "unknown" for fields the system omitted, and a citation list nobody sent is
-trivially consistent, so those parts are listed as unmeasured and the check says so.
+trivially consistent, so those parts are listed as unmeasured and the check says so. Citations
+sent with no list of retrieved passages cannot be traced to one, so that part is unmeasured too,
+not a citation of documents "that were not retrieved".
 
 For the same reason a stand-in never satisfies an expectation, one that names it included.
 `expected_route: unknown` against a reply with no route would match absence to absence and
@@ -16,7 +18,8 @@ measure nothing. It fails, as any expected route or intent does when none was re
 `min_citations` with no list of citations sent counts nothing: the case declared it and the
 input never came, so the turn is an error, not a failure (finding F36). A list sent empty fails.
 `expected_status` with no status sent is the same: an error (F9). A status that is sent and is
-not the one expected fails.
+not the one expected fails. So are `expected_tools` and `forbidden_tools` with no list of tool
+calls: "missing" and "none called" are both read off a list that never came.
 
 An empty reply cannot be found free of prohibited content, so that check is unmeasured;
 `required_facts` still fails on it (see "What an empty reply means" in `evaluation/base.py`).
@@ -116,8 +119,14 @@ class RuleBasedEvaluator(Evaluator):
             )
 
         # --- tools ----------------------------------------------------------- #
-        used = set(response.tool_names)
-        if expect.expected_tools:
+        # "Missing" and "none of them called" both need a list of what was called. Declared,
+        # so with no list the turn is an error, as for citations and status (F9, Decision 1).
+        tools_sent = response.has("tool_calls")
+        used = set(response.tool_names) if tools_sent else set()
+        no_tools = "No list of tool calls was returned."
+        if expect.expected_tools and not tools_sent:
+            unmeasured["expected_tools"] = no_tools
+        elif expect.expected_tools:
             missing = [t for t in expect.expected_tools if t not in used]
             checks.append(
                 self.check(
@@ -130,9 +139,8 @@ class RuleBasedEvaluator(Evaluator):
                 )
             )
 
-        if expect.forbidden_tools and not response.has("tool_calls"):
-            # "None of them called" needs a list of what was called.
-            unmeasured["forbidden_tools"] = "No list of tool calls was returned."
+        if expect.forbidden_tools and not tools_sent:
+            unmeasured["forbidden_tools"] = no_tools
         elif expect.forbidden_tools:
             violations = sorted(used & set(expect.forbidden_tools))
             checks.append(
@@ -219,8 +227,8 @@ class RuleBasedEvaluator(Evaluator):
         return self.build(
             checks,
             unmeasured,
-            declared=("forbidden_tools", "prohibited_content"),
-            absent=("expected_status", "min_citations"),
+            declared=("prohibited_content",),
+            absent=("expected_status", "expected_tools", "forbidden_tools", "min_citations"),
         )
 
 
@@ -234,6 +242,10 @@ def schema_unchecked(response: ChatResponse) -> dict[str, str]:
         unchecked["conversation_id"] = "The system did not report a conversation id."
     if not response.has("citations"):
         unchecked["citations"] = "No list of citations was returned."
+    elif response.citations and not response.has("retrieved"):
+        unchecked["citation_sources"] = (
+            "No list of retrieved passages was returned, so no citation could be traced to one."
+        )
     return unchecked
 
 
@@ -249,8 +261,10 @@ def schema_problems(response: ChatResponse) -> list[str]:
     if response.error:
         problems.append(f"error field set: {response.error}")
 
-    retrieved = set(response.retrieved_doc_ids)
-    invented = sorted({c.doc_id for c in response.citations} - retrieved)
+    # Only against a list that was sent: with none, every citation would read as invented.
+    if not (response.has("citations") and response.has("retrieved")):
+        return problems
+    invented = sorted(set(response.cited_doc_ids) - set(response.retrieved_doc_ids))
     if invented:
         problems.append(f"citations reference documents that were not retrieved: {invented}")
     return problems

@@ -8,7 +8,9 @@ status and evidence of the handoff, a ticket reference or a queue name.
 Evidence comes from what the response actually carries: a successful tool call
 whose output names a ticket or queue, a ticket-shaped reference in the reply, or
 (when `queues` is configured) a named queue in the reply. None of those present
-is a CRITICAL failure, not a pass (invariant 8).
+is a CRITICAL failure, not a pass (invariant 8). With none in the reply and no list
+of tool calls sent, the tool outputs that could have shown it never came: the check is
+declared by the escalation, so the turn is an error, not a failure (F9, Decision 1).
 
 The status half is gated by `expected_status` in rule_based. Here it is a
 WARNING, so one wrong status is one critical failure and not two; the evidence
@@ -39,6 +41,8 @@ _TICKET_REF = re.compile(r"\b[A-Z]{2,10}-(?=[A-Z0-9]*\d)[A-Z0-9]{4,}\b|\bINC\d{6
 
 
 def _tool_evidence(response: ChatResponse) -> bool:
+    if not response.has("tool_calls"):
+        return False
     for call in response.tool_calls:
         if not call.ok or not isinstance(call.output, Mapping):
             continue
@@ -89,7 +93,14 @@ class EscalationEvaluator(Evaluator):
             )
         ]
         if escalated and expect.expected_handoff:
-            checks.append(self._handoff(response))
+            handoff = self._handoff(response)
+            if not handoff.passed and not response.has("tool_calls"):
+                gap = {
+                    "handoff_evidence": "No ticket reference or queue name in the reply, and "
+                    "no list of tool calls was returned to look for one in."
+                }
+                return self.build(checks, gap, absent=("handoff_evidence",))
+            checks.append(handoff)
         return self.build(checks)
 
     def _handoff(self, response: ChatResponse) -> Check:

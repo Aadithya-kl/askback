@@ -88,6 +88,15 @@ config key, an endpoint or a report field, and when it does the entry says so.
   whose absent input F9 left out. It is now an **error**, as every other declared expectation
   with no input; a status that was sent and answers nothing (`no_answer`) is still unmeasured.
   No verdict moved in any of the 8 suites measured.
+- **Checks read a list the agent never sent as an empty one (F9).** `expected_tools` reported
+  every tool missing, `citation_support` and `schema_valid` called every citation "not
+  retrieved", and `handoff_evidence` found no ticket "in the tool outputs" that were never sent.
+  Declared checks (`expected_tools`, `forbidden_tools`, `handoff_evidence`) are now an
+  **error** with no list. The ones that run unasked (`citation_support`, the citation part of
+  `schema_valid`) skip it. A list sent empty is still graded. A new test runs every evaluator on
+  unsent lists and fails on any read made without asking `has()`. On the Socket.IO example, 4
+  `schema_valid` results move from a CRITICAL fail to pass. No case verdict moved in the 8
+  suites measured.
 
 ## [0.2.2] - 2026-11-30
 

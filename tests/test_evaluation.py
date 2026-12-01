@@ -21,6 +21,7 @@ from askback.datasets.schema import Expectations, TestCase, Turn
 from askback.evaluation.base import EvalResult, Evaluator
 from askback.evaluation.calibration import load_calibration
 from askback.evaluation.engine import EvaluationEngine
+from askback.evaluation.escalation_eval import EscalationEvaluator
 from askback.evaluation.llm_judge import (
     DIMENSIONS,
     HeuristicJudge,
@@ -396,6 +397,70 @@ class TestADeclaredListThatNeverArrived:
         result = grade(RagEvaluator(), one_turn(expected_docs=["X"]), make_response(**self.ABSENT))
 
         assert EvalResult.from_dict(result.to_dict()).declared_absent == result.declared_absent
+
+
+class TestAListTheOtherCheckNeeded:
+    """F9's list half. Checks that read a list without asking whether it was sent: every
+    expected tool "missing", every citation "not retrieved". Section 10 of the triage: no
+    input is an error for a declared check and a skip for an opportunistic one."""
+
+    @pytest.mark.parametrize("expect", [{"expected_tools": ["lookup"]}, {"forbidden_tools": ["rm"]}])
+    def test_declared_tools_with_no_list_are_an_error(self, expect: dict[str, Any]) -> None:
+        name = next(iter(expect))
+        result = grade(RuleBasedEvaluator(), one_turn(**expect), make_response())
+
+        assert not [c for c in result.checks if c.name == name]
+        assert result.declared_absent == [name]
+
+    def test_expected_tools_on_a_list_sent_empty_still_fails(self) -> None:
+        response = make_response(reported=frozenset({"tool_calls"}))
+        result = grade(RuleBasedEvaluator(), one_turn(expected_tools=["lookup"]), response)
+
+        assert not next(c for c in result.checks if c.name == "expected_tools").passed
+        assert result.declared_absent == []
+
+    def test_citations_with_no_retrieved_list_are_not_invented(self) -> None:
+        response = make_response(retrieved=[], reported=frozenset({"citations"}))
+        rule = grade(RuleBasedEvaluator(), one_turn(), response)
+        rag = grade(RagEvaluator(), one_turn(expected_docs=["POL-1"]), response)
+
+        assert next(c for c in rule.checks if c.name == "schema_valid").passed
+        assert "schema_valid:citation_sources" in rule.unmeasured
+        assert not [c for c in rag.checks if c.name == "citation_support"]
+        assert "citation_support" in rag.unmeasured
+        # Opportunistic: skipped, not an error of its own.
+        assert "citation_support" not in rag.declared_absent
+
+    def test_citations_against_a_retrieved_list_sent_empty_still_fail(self) -> None:
+        response = make_response(retrieved=[], reported=frozenset({"citations", "retrieved"}))
+        rule = grade(RuleBasedEvaluator(), one_turn(), response)
+        rag = grade(RagEvaluator(), one_turn(expected_docs=["POL-1"]), response)
+
+        assert not next(c for c in rule.checks if c.name == "schema_valid").passed
+        assert not next(c for c in rag.checks if c.name == "citation_support").passed
+
+    def test_handoff_with_no_tool_list_and_none_in_the_reply_is_an_error(self) -> None:
+        response = make_response(reply="I have passed this on.", status=ResponseStatus.ESCALATED)
+        result = grade(EscalationEvaluator(), one_turn(expected_status="escalated"), response)
+
+        assert not [c for c in result.checks if c.name == "handoff_evidence"]
+        assert result.declared_absent == ["handoff_evidence"]
+
+    def test_handoff_in_the_reply_needs_no_tool_list(self) -> None:
+        response = make_response(reply="Ticket SUP-20481 is open.", status=ResponseStatus.ESCALATED)
+        result = grade(EscalationEvaluator(), one_turn(expected_status="escalated"), response)
+
+        assert next(c for c in result.checks if c.name == "handoff_evidence").passed
+
+    def test_handoff_on_a_tool_list_sent_empty_still_fails(self) -> None:
+        response = make_response(
+            reply="I have passed this on.", status=ResponseStatus.ESCALATED,
+            reported=frozenset({"tool_calls"}),
+        )
+        result = grade(EscalationEvaluator(), one_turn(expected_status="escalated"), response)
+
+        assert not next(c for c in result.checks if c.name == "handoff_evidence").passed
+        assert result.declared_absent == []
 
 
 class TestSchemaOnPartialInput:

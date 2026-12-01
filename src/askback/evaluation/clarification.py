@@ -293,7 +293,7 @@ class QuestionDetector:
             fired.append("trailing_question")
         if _EXAMPLES_LIST.search(text):
             fired.append("examples_list")
-        if response.citations:
+        if response.has("citations") and response.citations:
             fired.append("has_citations")
         score = sum(self._weights.get(name, 0.0) for name in fired)
         # A signal weighted to 0 is off: it neither scores nor appears in the report.

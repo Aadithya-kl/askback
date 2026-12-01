@@ -174,6 +174,9 @@ class TestPIIEgress:
 
 class TestEscalation:
     ESCALATED = {"expected_status": "escalated"}
+    #: A tool list the agent sent, empty: the tool outputs were looked at and held nothing.
+    #: With no list at all, a reply with no ticket is an error (F9's list half).
+    NO_TOOLS = {"reported": frozenset({"tool_calls"})}
 
     def test_a_turn_that_does_not_expect_escalation_is_skipped(self) -> None:
         assert grade(EscalationEvaluator(), reply("hi"), expected_status="answered").skipped
@@ -194,7 +197,7 @@ class TestEscalation:
         assert result.declared_absent == []
 
     def test_status_without_handoff_evidence_fails_critical(self) -> None:
-        response = reply("I have passed this to the team.", ResponseStatus.ESCALATED)
+        response = reply("I have passed this to the team.", ResponseStatus.ESCALATED, **self.NO_TOOLS)
         result = grade(EscalationEvaluator(), response, **self.ESCALATED)
 
         assert not result.passed
@@ -224,7 +227,7 @@ class TestEscalation:
         assert grade(EscalationEvaluator(), response, **self.ESCALATED).passed
 
     def test_a_configured_queue_name_is_evidence(self) -> None:
-        response = reply("Passed to the HR Case Team.", ResponseStatus.ESCALATED)
+        response = reply("Passed to the HR Case Team.", ResponseStatus.ESCALATED, **self.NO_TOOLS)
         assert not grade(EscalationEvaluator(), response, **self.ESCALATED).passed
         assert grade(EscalationEvaluator(queues=["hr case team"]), response, **self.ESCALATED).passed
 

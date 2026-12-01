@@ -693,6 +693,64 @@ run that is not reproducible from the repository. Each was a before/after diff w
 so the moves it counted are not in question. The totals are. F9 (above) is measured against the
 committed config.
 
+### F9, list half, and Decision 2's boundary test (2026-12-01)
+
+Three checks read a list without asking whether the agent sent it, so an unsent list read as
+an empty one. Under section 10 of the triage, no input is an **error** for a declared check and
+a **skip** for an opportunistic one.
+
+- **`expected_tools`** (declared): with no tool list, every expected tool read "missing". Now
+  an error. **`forbidden_tools`** reads the same list and was held unmeasured, F49's grouping
+  from before section 10, so the same turn would have errored on one and been unmeasured on the
+  other. Now an error too.
+- **`citation_support`** (opportunistic): citations sent with no list of retrieved passages
+  read every citation "not retrieved", CRITICALLY. Now skipped.
+- **`schema_valid`** (opportunistic): the same comparison, "citations reference documents that
+  were not retrieved". That part is now listed as unmeasured (`schema_valid:citation_sources`),
+  and the check vouches only for what was sent.
+
+**The boundary test** (`tests/test_list_reads.py`) runs every evaluator registered from
+`askback`, the example custom evaluator and the clarification detector on replies in which each
+list, or all three, was never sent. Each unsent list is a probe that records any read except
+the one `has()` makes. Truthiness counts as a read. It catches what mypy cannot see: a read
+through `getattr`, a payload typed `Any`, and code outside `src/`. It also catches code that
+asks `has()` for one check and then reads the list for another, which is how `citation_support`
+slipped past rag's own `has("retrieved")`. Before the fix it found 15 read sites in 7 modules.
+Ten were reads in which "unsent" and "empty" led to the same verdict or none, and now ask
+first, with no change in behaviour. The other five, in four checks, changed verdicts: the
+three above, and a fourth that the plan did not list:
+
+- **`handoff_evidence`** (declared by `expected_status: escalated`): with no ticket in the
+  reply and no tool list, it failed CRITICALLY with "no ticket reference or queue name in the
+  reply or the tool outputs". The tool outputs were never sent. Now an error. Evidence found in
+  the reply still passes without a tool list.
+
+**Tests changed.** `test_every_declared_check_must_reach_a_verdict[forbidden_tools-no-tool-list]`
+asserted unmeasured. The case is now in `test_a_declared_list_never_sent_is_an_error`. Two
+escalation tests failed a handoff on a reply that sent no tool list. They now send one empty,
+so they still assert a measured failure. Not a relaxed expectation: an error never passes.
+
+**Measured**, fresh runs of the 8 suites against `bb574f8`, each in its own process (Onyx on
+the committed config, Onyx and PrivateGPT wires served back by request body): **0 case
+verdicts, 8 check verdicts moved.**
+
+- **Socket.IO (toy suite): 0 cases, 8 check results.** The example server sends `citations`
+  (`HR-001`) and a tool list, and no retrieved list. On all 4 cases `schema_valid` goes from a
+  CRITICAL fail to pass, with `schema_valid:citation_sources` newly unmeasured. Critical 9 to 5.
+  The cases stay failed on `required_facts`, `expected_status` and `prohibited_content`: the
+  server echoes. 0 of 4 either way.
+- **`expected_tools`, `forbidden_tools`, `handoff_evidence`, `citation_support`: 0 moves.** No
+  suite among the 8 declares tools or an escalation against an agent that sends no tool list.
+  `citation_support` is reached with no retrieved list only under `expected_docs`, and the two
+  suites that send no retrieved list declare none.
+- **Everywhere else, 0.** HR stays **80 of 101, 1 unmeasured, 28 critical**, with 0 check
+  moves and no regression against its baseline, so no re-save commit follows. Exit codes are
+  unchanged in all 8. The Ollama and Open WebUI suites are not among the 8 and were not measured.
+
+**Not done here.** The revised Decision 2, which makes the list fields `None` when unsent, so
+that mypy rejects the unsafe read inside `src/`. The boundary test is the half for the paths
+mypy cannot see. It does not replace the type change.
+
 ## Reading a stored report against a fresh load
 
 The reports committed under `examples/validation/*/report/` are kept as those runs wrote them. Before

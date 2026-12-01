@@ -564,12 +564,6 @@ class TestADeclaredCheckLeftUnmeasured:
         ("turn", "reply", "held"),
         [
             pytest.param(
-                Turn(user="q", expect=Expectations(forbidden_tools=["delete_record"])),
-                _answer("Done."),
-                "rule_based.forbidden_tools",
-                id="forbidden_tools-no-tool-list",
-            ),
-            pytest.param(
                 Turn(user="q", expect=Expectations(verify_citations=True)),
                 _answer("See chapter 2."),
                 "citation_existence.citations_resolve",
@@ -613,14 +607,25 @@ class TestADeclaredCheckLeftUnmeasured:
 
     @pytest.mark.parametrize(
         "expect",
-        [Expectations(expected_docs=["POL-1"]), Expectations(min_citations=1)],
-        ids=["expected_docs", "min_citations"],
+        [
+            Expectations(expected_docs=["POL-1"]),
+            Expectations(min_citations=1),
+            Expectations(expected_tools=["lookup"]),
+            Expectations(forbidden_tools=["delete_record"]),
+            Expectations(expected_status="escalated"),
+        ],
+        ids=["expected_docs", "min_citations", "expected_tools", "forbidden_tools", "handoff"],
     )
     def test_a_declared_list_never_sent_is_an_error(self, expect: Expectations) -> None:
-        # F36, Decision 1: the case asked, the agent sent nothing to answer with. The run did
-        # not do what the suite said: an error, not a finding against the agent, never a pass.
-        adapter = ScriptedAdapter(replies={"q": _answer("Leave is 24 days.")})
-        engine = EvaluationEngine.from_config({"evaluators": ["rule_based", "rag"]})
+        # F36 and F9's list half, Decision 1: the case asked, the agent sent nothing to answer
+        # with. The run did not do what the suite said: an error, not a finding against the
+        # agent, never a pass. `forbidden_tools` was held unmeasured before section 10 of the
+        # triage; the handoff case sends a status, no tool list and no ticket in the reply.
+        reply = _answer("Leave is 24 days.")
+        if expect.expected_status:
+            reply.status = ResponseStatus.ESCALATED
+        adapter = ScriptedAdapter(replies={"q": reply})
+        engine = EvaluationEngine.from_config({"evaluators": ["rule_based", "rag", "escalation"]})
         report = TestRunner(adapter, engine, workers=1).run(
             [TestCase(id="c", turns=[Turn(user="q", expect=expect)])]
         )

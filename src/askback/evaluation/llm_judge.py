@@ -175,7 +175,7 @@ class HeuristicJudge(Judge):
             unmeasured["groundedness"] = (
                 f"The reply's status is {response.status.value!r}, not an answer."
             )
-        elif not response.retrieved:
+        elif not (response.has("retrieved") and response.retrieved):
             unmeasured["groundedness"] = "No retrieved passages to ground the reply in."
         else:
             scores["groundedness"] = groundedness(response.reply, response.retrieved, 0.55)[0]
