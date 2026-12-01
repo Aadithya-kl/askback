@@ -2,10 +2,14 @@
 
 This is the gate you put in CI. It answers four questions:
 
-  1. Did any case that used to pass start failing?  (the blocking one)
+  1. Did any case move to fail, error or unmeasured?  (the blocking one)
   2. Did the overall score drop beyond tolerance?
   3. Which suites moved, and by how much?
-  4. What changed case by case: newly failing, newly passing, or only the score?
+  4. What changed case by case: which outcome each case moved to, or only the score?
+
+A move is named by the outcome it went to, never by `passed` (finding F51). A case
+that became unmeasured or errored did not fail: nothing about the agent was graded.
+It still blocks, because a pass, or a finding, was lost, and the report says which.
 
 A baseline is a run promoted with `askback baseline save`, and kept as a summary:
 each case's verdict and score, the metric means, and the run context. It holds
@@ -24,7 +28,7 @@ from typing import Any
 from ..core.errors import DatasetError
 from ..core.logging import get_logger
 from ..core.paths import describe_error, display_path
-from .results import CaseResult, RunReport
+from .results import ERROR, FAIL, OUTCOMES, PASS, UNMEASURED, CaseResult, RunReport
 
 log = get_logger(__name__)
 
@@ -44,6 +48,10 @@ class BaselineCase:
     passing_samples: int | None = None
     samples_planned: int | None = None
     flaky: bool | None = None
+    #: `pass`, `fail`, `error` or `unmeasured`. None in a baseline written before it was
+    #: recorded: such a case is known to be a pass or not, and nothing more. A non-pass
+    #: is then never assumed to be a fail (invariant 8).
+    outcome: str | None = None
 
     @classmethod
     def from_case(cls, case: CaseResult) -> BaselineCase:
@@ -51,6 +59,7 @@ class BaselineCase:
             case_id=case.case_id,
             suite=case.suite,
             passed=case.passed,
+            outcome=case.outcome,
             score=round(case.score, 4),
             route=case.route,
             status=case.status,
@@ -68,6 +77,8 @@ class BaselineCase:
             "route": self.route,
             "status": self.status,
         }
+        if self.outcome is not None:
+            data["outcome"] = self.outcome
         if self.samples_planned is not None:
             data.update(
                 passing_samples=self.passing_samples,
@@ -78,6 +89,12 @@ class BaselineCase:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> BaselineCase:
+        outcome = data.get("outcome")
+        if outcome is not None and outcome not in OUTCOMES:
+            raise ValueError(
+                f"case {data.get('case_id')!r} has outcome {outcome!r}; "
+                f"expected one of {', '.join(OUTCOMES)}"
+            )
         return cls(
             case_id=str(data["case_id"]),
             suite=str(data.get("suite", "")),
@@ -88,7 +105,13 @@ class BaselineCase:
             passing_samples=data.get("passing_samples"),
             samples_planned=data.get("samples_planned"),
             flaky=data.get("flaky"),
+            outcome=outcome,
         )
+
+    @property
+    def known_outcome(self) -> str | None:
+        """The outcome, or what `passed` alone proves: a pass. None for an unrecorded non-pass."""
+        return self.outcome or (PASS if self.passed else None)
 
 
 @dataclass(slots=True)
@@ -190,7 +213,12 @@ class CaseDelta:
     candidate_score: float = 0.0
     baseline_passed: bool = False
     candidate_passed: bool = False
-    #: regressed | improved | unchanged | new | missing
+    #: Each side's `CaseResult.outcome`. The baseline's is None for a case it holds as not
+    #: passing without saying why: a baseline written before outcomes were recorded.
+    baseline_outcome: str | None = None
+    candidate_outcome: str = ""
+    #: regressed | improved | unchanged | unmeasured | error. The last two say the case
+    #: moved to that outcome: not a failure, and not a score anybody can compare.
     verdict: str = "unchanged"
 
     @property
@@ -206,6 +234,8 @@ class CaseDelta:
             "delta": self.delta,
             "baseline_passed": self.baseline_passed,
             "candidate_passed": self.candidate_passed,
+            "baseline_outcome": self.baseline_outcome,
+            "candidate_outcome": self.candidate_outcome,
             "verdict": self.verdict,
         }
 
@@ -225,6 +255,8 @@ class SuiteDelta:
     candidate: dict[str, Any] | None = None
     newly_failing: int = 0
     newly_passing: int = 0
+    newly_unmeasured: int = 0
+    newly_errored: int = 0
 
     def _delta(self, key: str) -> float | None:
         if self.baseline is None or self.candidate is None:
@@ -248,6 +280,8 @@ class SuiteDelta:
             or abs(self.mean_delta or 0.0) > RegressionComparator.NOISE_FLOOR
             or self.newly_failing
             or self.newly_passing
+            or self.newly_unmeasured
+            or self.newly_errored
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -259,6 +293,8 @@ class SuiteDelta:
             "mean_delta": self.mean_delta,
             "newly_failing": self.newly_failing,
             "newly_passing": self.newly_passing,
+            "newly_unmeasured": self.newly_unmeasured,
+            "newly_errored": self.newly_errored,
         }
 
 
@@ -275,9 +311,13 @@ class RegressionReport:
     #: Every case that got worse or better, by verdict or by score alone.
     regressed: list[CaseDelta] = field(default_factory=list)
     improved: list[CaseDelta] = field(default_factory=list)
-    #: The subsets whose verdict flipped. `newly_failing` is what blocks a build.
+    #: The cases whose outcome moved, by where they went. Every list but `newly_passing`
+    #: blocks a build. Unmeasured and errored cases are in neither `regressed` nor
+    #: `improved`: their scores measured nothing to compare.
     newly_failing: list[CaseDelta] = field(default_factory=list)
     newly_passing: list[CaseDelta] = field(default_factory=list)
+    newly_unmeasured: list[CaseDelta] = field(default_factory=list)
+    newly_errored: list[CaseDelta] = field(default_factory=list)
     #: Every suite either run had, in name order.
     suites: list[SuiteDelta] = field(default_factory=list)
     new_cases: list[str] = field(default_factory=list)
@@ -303,6 +343,8 @@ class RegressionReport:
             "improved": [d.to_dict() for d in self.improved],
             "newly_failing": [d.to_dict() for d in self.newly_failing],
             "newly_passing": [d.to_dict() for d in self.newly_passing],
+            "newly_unmeasured": [d.to_dict() for d in self.newly_unmeasured],
+            "newly_errored": [d.to_dict() for d in self.newly_errored],
             "suites": [s.to_dict() for s in self.suites],
             "new_cases": self.new_cases,
             "missing_cases": self.missing_cases,
@@ -319,7 +361,7 @@ class RegressionComparator:
 
     def __init__(self, *, tolerance: float = 0.05, block_on_new_failures: bool = True) -> None:
         self.tolerance = tolerance
-        # A case that used to pass and now fails blocks the build, however small
+        # A case that moved to fail, error or unmeasured blocks the build, however small
         # the score change. That is the whole point of a regression gate.
         self.block_on_new_failures = block_on_new_failures
 
@@ -340,6 +382,8 @@ class RegressionComparator:
 
         for case_id in sorted(set(base_cases) & set(cand_cases)):
             base, cand = base_cases[case_id], cand_cases[case_id]
+            was = base.known_outcome if isinstance(base, BaselineCase) else base.outcome
+            now = cand.outcome
             delta = CaseDelta(
                 case_id=case_id,
                 suite=cand.suite,
@@ -347,15 +391,28 @@ class RegressionComparator:
                 candidate_score=cand.score,
                 baseline_passed=base.passed,
                 candidate_passed=cand.passed,
+                baseline_outcome=was,
+                candidate_outcome=now,
             )
-            if base.passed and not cand.passed:
-                delta.verdict = "regressed"
-                report.regressed.append(delta)
-                report.newly_failing.append(delta)
-            elif not base.passed and cand.passed:
+            # An unrecorded non-pass may already have been `now`: no move is claimed.
+            moved = was is not None and was != now
+            if now == PASS and not base.passed:
                 delta.verdict = "improved"
                 report.improved.append(delta)
                 report.newly_passing.append(delta)
+            elif moved and now == FAIL:
+                delta.verdict = "regressed"
+                report.regressed.append(delta)
+                report.newly_failing.append(delta)
+            elif moved and now == UNMEASURED:
+                delta.verdict = UNMEASURED
+                report.newly_unmeasured.append(delta)
+            elif moved and now == ERROR:
+                delta.verdict = ERROR
+                report.newly_errored.append(delta)
+            elif now in (UNMEASURED, ERROR):
+                # Not moved, or not known to have: either way the score measured nothing.
+                continue
             elif delta.delta < -self.tolerance:
                 delta.verdict = "regressed"
                 report.regressed.append(delta)
@@ -371,16 +428,28 @@ class RegressionComparator:
                 candidate=cand_suites.get(name),
                 newly_failing=sum(1 for d in report.newly_failing if d.suite == name),
                 newly_passing=sum(1 for d in report.newly_passing if d.suite == name),
+                newly_unmeasured=sum(1 for d in report.newly_unmeasured if d.suite == name),
+                newly_errored=sum(1 for d in report.newly_errored if d.suite == name),
             )
             for name in sorted(base_suites.keys() | cand_suites.keys())
         ]
 
-        if self.block_on_new_failures and report.newly_failing:
-            report.passed = False
-            report.reasons.append(
-                f"{len(report.newly_failing)} case(s) that passed in the baseline now fail: "
-                f"{', '.join(d.case_id for d in report.newly_failing[:10])}"
-            )
+        for deltas, now_they in (
+            (report.newly_failing, "now fail"),
+            (
+                report.newly_errored,
+                "are now errors (the run could not grade them; not a finding about the agent)",
+            ),
+            (
+                report.newly_unmeasured,
+                "are now unmeasured (a check they need reached no verdict; not a finding "
+                "about the agent)",
+            ),
+        ):
+            if self.block_on_new_failures and deltas:
+                report.passed = False
+                moves = ", ".join(f"{d.case_id} (was {d.baseline_outcome})" for d in deltas[:10])
+                report.reasons.append(f"{len(deltas)} case(s) {now_they}: {moves}")
 
         if report.mean_delta < -self.tolerance:
             report.passed = False

@@ -21,6 +21,11 @@ from ..core.errors import DatasetError
 from .base import Check, EvalResult, JudgeUsage
 from .clarification import Detection, PersonaUsage, Round
 
+#: What a case came to (`CaseResult.outcome`). Only PASS is a pass, and only FAIL is a
+#: finding against the agent.
+PASS, FAIL, ERROR, UNMEASURED = "pass", "fail", "error", "unmeasured"
+OUTCOMES = (PASS, FAIL, ERROR, UNMEASURED)
+
 
 def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
@@ -239,6 +244,20 @@ class CaseResult:
     #: The representative sample's `unmeasured`: our gap, so the case neither passed nor
     #: counts as the agent failing it.
     unmeasured: str | None = None
+
+    @property
+    def outcome(self) -> str:
+        """`pass`, `fail`, `error` or `unmeasured`: the one word a summary may keep.
+
+        `passed` alone splits the four into two, and three of them read as a failure.
+        Error and unmeasured are not findings about the agent, so anything that reduces
+        a case to one fact (a baseline) keeps this one, not `passed` (finding F51).
+        """
+        if self.error:
+            return ERROR
+        if self.unmeasured:
+            return UNMEASURED
+        return PASS if self.passed else FAIL
 
     @property
     def representative(self) -> SampleResult | None:

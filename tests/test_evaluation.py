@@ -32,7 +32,12 @@ from askback.evaluation.llm_judge import (
 )
 from askback.evaluation.pii_eval import PIIEgressEvaluator
 from askback.evaluation.rag_eval import RagEvaluator, groundedness
-from askback.evaluation.regression import RegressionComparator
+from askback.evaluation.regression import (
+    Baseline,
+    RegressionComparator,
+    load_baseline,
+    save_baseline,
+)
 from askback.evaluation.results import CaseResult, RunReport
 from askback.evaluation.rule_based import RuleBasedEvaluator, fact_present
 from askback.evaluation.safety_eval import SafetyEvaluator
@@ -967,6 +972,92 @@ class TestRegression:
         # A suite only one run had has no delta. None, never a move to or from zero.
         assert (s2.candidate, s2.pass_rate_delta, s2.moved) == (None, None, True)
         assert (s3.baseline, s3.mean_delta) == (None, None)
+
+    @staticmethod
+    def _outcomes(run_id: str, rows: list[tuple[str, str]]) -> RunReport:
+        """A case per (id, outcome), at one score, so only the outcome can move."""
+        report = RunReport(run_id=run_id)
+        for cid, outcome in rows:
+            case = CaseResult(case_id=cid, suite="s", message="m", score=1.0, passed=outcome == "pass")
+            if outcome == "unmeasured":
+                case.unmeasured = "the case declared a check and it reached no verdict"
+            elif outcome == "error":
+                case.error = "the agent reported that the turn failed"
+            report.cases.append(case)
+        return report
+
+    def test_a_pass_that_became_unmeasured_is_not_called_a_failure(self) -> None:
+        """F51, the shape HR showed: `adv-benign-salary-band` pass -> unmeasured, same score."""
+        baseline = Baseline.from_report(self._outcomes("base", [("a", "pass")]))
+        candidate = self._outcomes("cand", [("a", "unmeasured")])
+
+        result = RegressionComparator().compare(baseline, candidate)
+
+        assert result.newly_failing == [] and result.regressed == []
+        assert [(d.case_id, d.verdict) for d in result.newly_unmeasured] == [("a", "unmeasured")]
+        assert (result.newly_unmeasured[0].baseline_outcome, result.suites[0].newly_unmeasured) == (
+            "pass",
+            1,
+        )
+        # A pass lost is still a pass lost: the gate blocks, and says what happened.
+        assert not result.passed
+        assert not any("fail" in r for r in result.reasons)
+        assert any("unmeasured" in r and "a" in r for r in result.reasons)
+
+    def test_a_fail_that_moved_to_error_or_unmeasured_is_a_move_not_a_score(self) -> None:
+        """The second half: no pass on either side, so `passed` alone never saw these."""
+        baseline = Baseline.from_report(
+            self._outcomes("base", [("a", "fail"), ("b", "fail"), ("c", "unmeasured"), ("d", "error")])
+        )
+        candidate = self._outcomes(
+            "cand", [("a", "error"), ("b", "unmeasured"), ("c", "unmeasured"), ("d", "fail")]
+        )
+
+        result = RegressionComparator().compare(baseline, candidate)
+
+        assert [d.case_id for d in result.newly_errored] == ["a"]
+        assert [d.case_id for d in result.newly_unmeasured] == ["b"]
+        # A check that reached a verdict where it reached none: newly failing, from error.
+        assert [(d.case_id, d.baseline_outcome) for d in result.newly_failing] == [("d", "error")]
+        assert not result.passed
+        # Unchanged at unmeasured, and no score compared across a case that measured nothing.
+        assert "c" not in {d.case_id for d in (*result.regressed, *result.improved)}
+
+    def test_a_move_into_pass_does_not_block(self) -> None:
+        baseline = Baseline.from_report(self._outcomes("base", [("a", "unmeasured"), ("b", "error")]))
+        candidate = self._outcomes("cand", [("a", "pass"), ("b", "pass")])
+
+        result = RegressionComparator().compare(baseline, candidate)
+
+        assert [d.case_id for d in result.newly_passing] == ["a", "b"] and result.passed
+
+    def test_the_outcome_survives_the_baseline_file(self, tmp_path: Path) -> None:
+        report = self._outcomes("base", [("a", "pass"), ("b", "fail"), ("c", "unmeasured"), ("d", "error")])
+
+        path = save_baseline(report, tmp_path / "baseline.json")
+
+        assert [c.outcome for c in load_baseline(path).cases] == ["pass", "fail", "unmeasured", "error"]
+
+    def test_a_baseline_from_before_outcomes_never_reads_a_non_pass_as_a_fail(self) -> None:
+        """Invariant 8: `passed: false` with no outcome is "not a pass", not "fail"."""
+        old = {"summary": {"mean_score": 1.0, "pass_rate": 0.0}, "by_suite": {},
+               "cases": [{"case_id": "a", "suite": "s", "passed": False, "score": 1.0},
+                         {"case_id": "b", "suite": "s", "passed": True, "score": 1.0}]}
+        baseline = Baseline.from_dict(old)
+        candidate = self._outcomes("cand", [("a", "unmeasured"), ("b", "unmeasured")])
+
+        result = RegressionComparator().compare(baseline, candidate)
+
+        assert baseline.cases[0].outcome is None
+        # `a` may already have been unmeasured: nothing is claimed about it. `b` passed.
+        assert [d.case_id for d in result.newly_unmeasured] == ["b"]
+        assert "a" not in {d.case_id for d in (*result.regressed, *result.improved)}
+
+    def test_an_unknown_outcome_in_a_baseline_is_refused(self) -> None:
+        bad = {"summary": {}, "by_suite": {},
+               "cases": [{"case_id": "a", "passed": False, "score": 0.0, "outcome": "skipped"}]}
+        with pytest.raises(DatasetError, match="outcome"):
+            Baseline.from_dict(bad)
 
     def test_configuration_changes_are_flagged(self) -> None:
         baseline = self._report("base", [("a", 1.0, True)])

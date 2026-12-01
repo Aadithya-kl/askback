@@ -264,6 +264,22 @@ class TestGates:
         assert decision.exit_code == 2
         assert not_green(render_junit(report, decision.verdicts)) == ["baseline"]
 
+    def test_a_case_that_became_unmeasured_is_named_so_not_as_failing(self, tmp_path: Path) -> None:
+        """F51: the gate's offender says where the case went, and it did not go to fail."""
+        path = save_baseline(self._passing(), tmp_path / "baseline.json")
+        report = self._passing()
+        report.cases[0].passed = False
+        report.cases[0].unmeasured = "the case declared a check and it reached no verdict"
+        decision = gate(report, config(), compare_baseline=True, baseline=path)
+
+        baseline = next(v for v in decision.verdicts if v.gate == "baseline")
+
+        assert decision.exit_code == 2
+        assert [(o.case_id, o.check, o.detail) for o in baseline.offenders] == [
+            (report.cases[0].case_id, "newly unmeasured", "was pass")
+        ]
+        assert "fail" not in baseline.reason
+
     def test_a_baseline_that_cannot_be_read_turns_the_file_red(self, tmp_path: Path) -> None:
         report = self._passing()
         decision = gate(

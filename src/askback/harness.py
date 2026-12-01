@@ -118,9 +118,15 @@ class Decision:
                 passed=ok,
                 exit_code=EXIT_OK if ok else EXIT_REGRESSION,
                 reason=" ".join(self.regression.reasons),
+                # Each offender named by where it went: an unmeasured case did not fail (F51).
                 offenders=tuple(
-                    Offender(d.case_id, d.suite, "newly failing", "")
-                    for d in self.regression.newly_failing
+                    Offender(d.case_id, d.suite, label, f"was {d.baseline_outcome}")
+                    for label, deltas in (
+                        ("newly failing", self.regression.newly_failing),
+                        ("newly in error", self.regression.newly_errored),
+                        ("newly unmeasured", self.regression.newly_unmeasured),
+                    )
+                    for d in deltas
                 ),
             )
         elif self.regression_skipped is not None:

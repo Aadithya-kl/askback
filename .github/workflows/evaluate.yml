@@ -240,7 +240,8 @@ jobs:
       - name: Evaluate the HR simulator against its committed baseline
         # Exit codes, and what each means for this deliberately-red example:
         #   1  PASS. A gate failed, as designed (28 critical findings; examples/hr/README.md).
-        #   2  FAIL. A regression against the committed baseline: what the baseline is for.
+        #   2  FAIL. A case moved to fail, error or unmeasured against the committed baseline:
+        #      what the baseline is for. The log names each case and where it went.
         #   3  FAIL. The run could not be judged. Unmeasured never passes (invariant 8).
         #   0  FAIL. A deliberately red example turned green: a check stopped checking, which is a
         #      worse signal than a failure. Do not fix it by relaxing an expectation (invariant 9).
@@ -262,7 +263,7 @@ jobs:
               fi
               echo "::error title=HR example wrote no report::exit 1 but nothing was graded."
               exit 1 ;;
-            2) echo "::error title=Regression against the HR baseline::exit 2. A case that passed in the committed baseline no longer does."
+            2) echo "::error title=Regression against the HR baseline::exit 2. A case moved to fail, error or unmeasured against the committed baseline; the log says which."
                exit 2 ;;
             3) echo "::error title=HR example could not be judged::exit 3. Unmeasured never passes."
                exit 3 ;;
@@ -281,7 +282,7 @@ jobs:
             echo "baseline, a run that could not be judged, or an unexpected green all fail.** The"
             echo "simulator has real flaws that these suites exist to catch; see"
             echo "\`examples/hr/README.md\`. What matters here is the *regression comparison*: a"
-            echo "case that newly fails against the committed baseline."
+            echo "case that moved to fail, error or unmeasured against the committed baseline."
             echo
             if [ -f demo-hr.log ]; then
               echo '```text'

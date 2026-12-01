@@ -470,6 +470,8 @@ def _print_regression(decision: Decision) -> None:
     dropped = [d for d in result.regressed if d.candidate_passed == d.baseline_passed]
     for label, deltas in (
         ("newly failing", result.newly_failing),
+        ("newly in error", result.newly_errored),
+        ("newly unmeasured", result.newly_unmeasured),
         ("newly passing", result.newly_passing),
         ("score dropped", dropped[:10]),
     ):
@@ -480,7 +482,17 @@ def _print_regression(decision: Decision) -> None:
 
 
 def _case_line(delta: CaseDelta) -> str:
-    return f"{delta.suite}/{delta.case_id} {delta.baseline_score:.2f} -> {delta.candidate_score:.2f}"
+    """Each side as its outcome, with a score only where one was graded (F51)."""
+
+    def side(outcome: str | None, score: float) -> str:
+        if outcome is None:
+            return f"not a pass (outcome not recorded) {score:.2f}"
+        return f"{outcome} {score:.2f}" if outcome in ("pass", "fail") else outcome
+
+    return (
+        f"{delta.suite}/{delta.case_id} {side(delta.baseline_outcome, delta.baseline_score)} -> "
+        f"{side(delta.candidate_outcome, delta.candidate_score)}"
+    )
 
 
 def _suite_line(delta: SuiteDelta) -> str:
@@ -493,10 +505,14 @@ def _suite_line(delta: SuiteDelta) -> str:
     line = f"suite {delta.suite}: {side(base)} -> {side(cand)}"
     if base is None or cand is None:
         return line
-    return (
-        f"{line}  mean {base['mean_score']:.3f} -> {cand['mean_score']:.3f}  "
-        f"{delta.newly_failing} newly failing, {delta.newly_passing} newly passing"
-    )
+    moves = f"{delta.newly_failing} newly failing, {delta.newly_passing} newly passing"
+    for count, label in (
+        (delta.newly_errored, "newly in error"),
+        (delta.newly_unmeasured, "newly unmeasured"),
+    ):
+        if count:
+            moves += f", {count} {label}"
+    return f"{line}  mean {base['mean_score']:.3f} -> {cand['mean_score']:.3f}  {moves}"
 
 
 # --------------------------------------------------------------------------- #

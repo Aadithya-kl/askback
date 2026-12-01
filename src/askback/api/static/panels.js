@@ -318,13 +318,19 @@ const EvaluationPanel = {
 
   async compareWithBaseline() {
     const result = await api.get('/api/eval/compare', { candidate: this.activeRun, baseline: 'baseline' });
-    const rows = [...result.regressed, ...result.improved].map((d) => [
+    // A case that moved to unmeasured or error did not fail, and its score measured
+    // nothing: it is shown by where it went, never as a delta (F51).
+    const moved = [...result.newly_errored, ...result.newly_unmeasured];
+    const rows = [...result.regressed, ...moved, ...result.improved].map((d) => [
       d.case_id,
       d.suite,
-      fmt.score(d.baseline_score),
-      fmt.score(d.candidate_score),
-      el('span', { class: `pill ${d.verdict === 'regressed' ? 'fail' : 'pass'}` },
-        `${d.delta > 0 ? '+' : ''}${d.delta.toFixed(2)}`),
+      d.baseline_outcome === 'unmeasured' || d.baseline_outcome === 'error'
+        ? d.baseline_outcome : fmt.score(d.baseline_score),
+      moved.includes(d) ? d.candidate_outcome : fmt.score(d.candidate_score),
+      moved.includes(d)
+        ? el('span', { class: 'pill' }, `newly ${d.candidate_outcome}`)
+        : el('span', { class: `pill ${d.verdict === 'regressed' ? 'fail' : 'pass'}` },
+            `${d.delta > 0 ? '+' : ''}${d.delta.toFixed(2)}`),
     ]);
 
     mount('eval-body',
@@ -337,6 +343,7 @@ const EvaluationPanel = {
         statCard('Change', `${result.mean_delta > 0 ? '+' : ''}${result.mean_delta.toFixed(3)}`,
           result.mean_delta < 0 ? 'fail' : 'pass'),
         statCard('Regressed', result.regressed.length, result.regressed.length ? 'fail' : ''),
+        statCard('Newly unmeasured or error', moved.length),
         statCard('Improved', result.improved.length, 'pass')),
       result.reasons.length
         ? el('div', { class: 'case' }, el('div', { class: 'case-body', style: { paddingTop: '10px', borderTop: '0' } },

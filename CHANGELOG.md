@@ -42,6 +42,17 @@ config key, an endpoint or a report field, and when it does the entry says so.
   `must_refuse` left unwritten loads as `None`, not `false`, and each result names its held checks
   in a new report field, `declared_unmeasured`. The HR example moves from 81 to 80 of 101
   passing, with 1 unmeasured and 28 critical unchanged.
+- **The baseline comparison called a case that became unmeasured "newly failing" (F51).** A
+  baseline kept only `passed`, so every case that was not a pass read as a failure, and a move
+  that did not start from a pass (fail to error, fail to unmeasured) was compared on score alone.
+  A baseline now records each case's `outcome` (`pass`, `fail`, `error`, `unmeasured`), and the
+  comparison names each move by where it went: `newly_failing`, `newly_errored`,
+  `newly_unmeasured`, `newly_passing`. Every move but into a pass still blocks (exit 2). An
+  unmeasured or errored case is in neither `regressed` nor `improved`: its score graded nothing.
+  A baseline saved before this has no `outcome`; its non-passing cases are compared on `passed`
+  as before and never assumed to be failures. Re-save it to get the new labels. **Report
+  change:** `CaseDelta` gains `baseline_outcome` and `candidate_outcome`, and its `verdict` can
+  be `unmeasured` or `error`.
 
 ## [0.2.2] - 2026-11-30
 
