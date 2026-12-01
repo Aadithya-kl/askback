@@ -693,7 +693,7 @@ raised later is added visibly, with a date.
     terms of F14's amendment (1.3d): the baseline recorded that case's pass, which is the false
     result the fix removes, so the fix comes first and the re-saved baseline follows it in the
     same commit, with the one moved case named. `examples/hr/baselines/` is added to Touches for
-    that commit. The clause stands for every other commit.
+    that commit. The clause stands for every other commit. **Done, `5415c68`.**
 
 5. **F36, F9** (its remainder) — declared expectations on absent input. One commit per check, or
    one for the class with its boundary test. Count the moves per suite, HR included.
