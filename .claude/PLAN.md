@@ -89,7 +89,7 @@ Phase 1 — first contact with a real agent
 - [x] `1.5` Third real agent: PrivateGPT — `7577ce4`, `8e9e40b`
 - [x] `1.6` Fourth real agent: Onyx — `e20411f`, `e7b75c4`. **The record is partial, by its own account:** one graded run, each question asked once, and the mid-conversation pivot never sent. In that run 12 of 16 cases errored before grading on the default tool mapping (F47), 1 hit Onyx's 300 s proxy timeout and 3 empty timeout replies were graded (F48), so the run itself reached no verdict about Onyx. The fixed config was never run live; the second run was stopped and is not part of the record. **Re-read 2026-12-02:** after F47, F48, F52 and F38, the committed config on a replay of run 1's wire (not a new run) gives **6 of 16 passing, 7 errors, 3 critical failures**. Those are verdicts on one draw per question, from a replay; they are not a pass rate for Onyx, and not comparable with the other records' counts. Done-when ("the record is complete, including the evaluators that skipped and why") is met for what ran: every section is filled and says what was not measured
 - [-] `1.8` Fix what contact broke, measuring each verdict change — landed: `56470e9` (F48, F21, F22), `d4f90c5` (P1); F28 `[~]` (`5248a34`), waiting on a suite that declares a control and a run where that control fails; `5415c68` (F49), `29e44ee` + `6fce5aa` (F51), `4d11384` (F50), `1074941` (F36), `2959d0c` (one case-outcome precedence: fail > error / unmeasured > pass), `73893c5` (F9's absent-status half), `7452571` (F9's list half, Decision 2's boundary test), `d0b5c2b` (F4 completed: a `schema_valid` with a part unmeasured is unmeasured, not a pass), `4b9b594` + `f85d2c1` (an unmeasured part adds no value to an averaged score), F53 (a mean never shown without its count), F47 (a mapping reads only declared keys), F52 (an undeclared `side_effecting_tools` is unmeasured, not a failure), F37 `[~]` (`6dc9ece`, `text` selected from typed blocks, as declared), landed and test-verified, effect unobserved against a live agent: closes when a live PrivateGPT run reaches `multiturn-key-tier` turn 2, F38 (list items read through declared per-item keys), F54 (a check never passes on an empty list that could hide its defect; item 14, taken ahead of stage 4)..
-- [ ] `1.7` Fifth real agent: Dify — **deliberately moved after 1.8, 2026-11-30; after 1.10 as well, 2026-12-01** (see 1.3 – 1.7)
+- [x] `1.7` Fifth real agent: Dify — **deliberately moved after 1.8, 2026-11-30; after 1.10 as well, 2026-12-01** (see 1.3 – 1.7). `99743b7`, `882b04a`, `2c213ca`, `5ee95df`, and the commit that marks this line. Ran 2026-12-02 at `2c213ca`; F59 to F65 are in 1.8
 - [ ] `1.10` Publish the findings report — **moved ahead of 1.7 and 1.9, 2026-12-01**, covering four agents (see 1.10). Outline at `docs/FINDINGS.md`; replay script `examples/validation/replay.py`
 - [ ] `1.9` Rewrite the README Status table against the evidence — **after 1.10, 2026-12-01**
 
@@ -661,7 +661,7 @@ proposes the order, and records three decisions taken 2026-11-30 (absent input, 
 unreported list fields, F42's markup). Do not re-open them here.
 
 **Frozen order, 2026-11-30.** Work the numbered items in sequence. Stages, groups and reasons are
-in `docs/FINDINGS-TRIAGE.md` (sections 3, 6 and 7). Every finding ID (F1–F58, S1–S6, A1–A13, P1)
+in `docs/FINDINGS-TRIAGE.md` (sections 3, 6 and 7). Every finding ID (F1–F65, S1–S6, A1–A13, P1)
 appears in exactly one place below, either a numbered item or one of the unstaged lists. A finding
 raised later is added visibly, with a date.
 
@@ -783,6 +783,10 @@ It never hides one. `examples/hr/baselines/` is in Touches for those re-save com
 
 9. **F42, F40** — markup scored as reply words (Decision 3), then re-measure 0.55. No threshold
    change; that is 4.7.
+   *Added 2026-12-02, from step 1.7:* **F59, F60**, F42's class: reasoning inside the reply passes
+   checks (F59) and fails them (F60). One declared-markup fix with F42, and **the first thing done
+   when 1.8 resumes**. Measure it by replaying the PrivateGPT and Dify wires. `replay.py` has no
+   `dify` row yet (`examples/validation/dify/RECORD.md` section 8), so that row comes first.
 10. **F35** — a denial fails as an invented citation. Defer with the reason if the structured
     route does not close it.
     *Tried and deferred to 4.1, 2026-12-02:* it does not. The denial sends five real structured
@@ -837,6 +841,8 @@ the step resumes: F42 first, then F40 (which needs F42 before its 0.55 is judged
   among failing checks. `docs/FINDINGS-TRIAGE.md` section 14.
 - **F58** — *added 2026-12-02.* OPEN, not fixed. The example custom evaluator fails CRITICALLY when
   the agent sends no status; Decision 1 says error. `docs/FINDINGS-TRIAGE.md` section 14.
+- **F61** — *added 2026-12-02.* OPEN, not fixed. A read timeout is reported as "unreachable": the
+  agent was reached and was slow. `examples/validation/dify/RECORD.md` section 6.
 - **F43** — in the `askback-action` repository, outside this step's Touches. OPEN, 2026-12-02.
 - Tooling, not a plan step — *added 2026-12-02: measurement script, so every later 1.8 count is
   reproducible by one command*: `python scripts/verdict_moves.py BASE HEAD`.
@@ -851,9 +857,12 @@ the step resumes: F42 first, then F40 (which needs F42 before its 0.55 is judged
 *Unstaged, not `src/` work*
 
 - Suite edits, before any re-run that 1.9 or 1.10 quotes, each recorded: **S1**, **S2**, **S4**,
-  **S5**, **S6**. (The loader warning S1 suggests is optional.)
+  **S5**, **S6**. (The loader warning S1 suggests is optional.) *Added 2026-12-02:* **F64** (the Dify
+  config's `timeout_s: 300` equals Dify's own timeout on Ollama), **F65** (`fact-api-batch`'s
+  reference answer holds a number the case does not ask for).
 - Agent behaviour, no 1.8 work: **A1**, **A2**, **A3**, **A4**, **A5**, **A6**, **A7**, **A8**,
-  **A9**, **A10**, **A11**, **A12**, **A13**.
+  **A9**, **A10**, **A11**, **A12**, **A13**. *Added 2026-12-02:* **F63** (very long generations, one
+  past Dify's 300 s).
 - Validation record, *added 2026-12-01*: **F52** (the Onyx replay totals do not reproduce from
   committed state; the figures and the config are left as recorded, `docs/VALIDATION.md`).
   *Fixed 2026-12-01, in `src/`:* the cause was `tool_side_effects` failing CRITICALLY with no
@@ -1237,7 +1246,9 @@ prevent.
   chapter cited for an unrelated claim passes, and a reader assumes otherwise. Needs the judge
   calibrated (4.7) and the resolver returning the passage, not just resolving the reference.
   Carries F35 from 1.8: a correct denial of a chapter fails as an invented citation.
-- **`4.2` Manifest formats.** Multiple documents, roman numerals, `Ch.`, and — first, because it
+- **`4.2` Manifest formats.** *Carries F62's harness miss from 1.7, 2026-12-02:* Dify's
+  `cite-other-document` named a wrong chapter and nothing in the run failed it; the citation went
+  unmeasured. The wrong chapter is the agent's. Multiple documents, roman numerals, `Ch.`, and — first, because it
   is a correctness bug by this repository's own standard — a **warning when a sentence-case
   manifest silently disables the title check**. A check that stops checking without saying so
   is the worst failure mode here.

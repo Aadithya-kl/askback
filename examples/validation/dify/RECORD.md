@@ -14,20 +14,21 @@ the suite were not changed during the step.
 
 ## 0. The rule that cannot be broken
 
-The boxes are for the operator to tick in part 2, at the run. Planned URL:
-`http://127.0.0.1/v1/chat-messages`, through the recording proxy on `http://127.0.0.1:8081`.
+URL: `http://127.0.0.1/v1/chat-messages`, through the recording proxy on `http://127.0.0.1:8081`. The
+operator confirmed every box after run 1 (2026-12-02): local containers they started from a pinned
+public release, fictional documents written for the run, and no deployment or data they do not own.
 
-- [ ] The agent URL's host is loopback.
-- [ ] I started the containers myself, from the pin in section 1.
-- [ ] Nothing in `probe/` or `report/` came from a hosted product or another person's deployment.
-- [ ] The models ran locally, and no key is in any file here.
+- [x] The agent URL's host is loopback.
+- [x] I started the containers myself, from the pin in section 1.
+- [x] Nothing in `probe/` or `report/` came from a hosted product or another person's deployment.
+- [x] The models ran locally, and no key is in any file here.
 
 ## 1. How it was stood up
 
-Facts from the operator:
+Facts from the operator's notes, except where a file or the wire is named:
 
 - **Version:** Dify 1.20.0, commit `7bef4e1b2dc21b2c694d3243425dd3fa6288f916` (matches
-  `docs/VALIDATION.md`), cloned at `~/Developer/dify`.
+  `docs/VALIDATION.md`), cloned at `~/Developer/dify`. Docker Compose v5.7.1.
 - **Images:** from `docker compose images` in `~/Developer/dify/docker`, 2026-12-02. Digests are
   each image's full `RepoDigests` (`docker image inspect --format '{{json .RepoDigests}}'`). Some
   tags can move (`latest`, `15-alpine`, `6-alpine`), so the digest is the pin.
@@ -47,17 +48,31 @@ Facts from the operator:
   | `redis:6-alpine` | `redis` | `redis@sha256:3f9c6e23ed6bea3b41d0ef709fc164c1a0b7c00d5a21a60e0e9c33ada5496881` |
   | `ubuntu/squid:latest` | `agent_ssrf_proxy`, `ssrf_proxy` | `ubuntu/squid@sha256:6a097f68bae708cedbabd6188d68c7e2e7a38cedd05a176e1cc0ba29e3bbe029` |
 - **Did not work first time:** stock `.env.example` leaves `DIFY_AGENT_LOCAL_SANDBOX_AUTH_TOKEN`
-  empty, and `agent_backend` and `local_sandbox` crash-loop until it is set. Set to a random token,
-  not recorded.
-- **Models:** Ollama 0.40.17, container `onyx-ollama`. Dify Ollama plugin 1.0.4. `qwen3.5:4b` as LLM
-  (context size 4096, chat mode, other fields default, no API key, app_id header disabled) and
-  `mxbai-embed-large:latest` as text embedding (defaults, no API key).
+  empty, and `agent_backend` and `local_sandbox` crash-loop until it is set. Set to a random value,
+  not recorded. `init_permissions` exits by design.
+- **Models:** Ollama 0.40.17, container `onyx-ollama`, with the weights PrivateGPT and Onyx used.
+  Plugin `langgenius/ollama` 1.0.4. LLM `qwen3.5:4b` (chat mode, context size 4096, other fields
+  default, no API key, app_id header disabled); the app sends no parameters (every toggle off).
+  Embedding `mxbai-embed-large:latest` (defaults, no API key). No system default model configured.
 - **What it answers from:** `fixtures/corpus/`, copied byte for byte from `../privategpt/fixtures/`.
   Reused because the documents are fictional, so the model cannot know the figures. The models also
   match PrivateGPT's, so the two agents' answers will correlate. Documents are named by file name
   here (`kestrel-k2-manual.md`), where PrivateGPT used the stem.
-- **App:** built by hand from `APP.md`. The exported DSL is `fixtures/askback-dify.yml`. Not done: a
-  list of the defaults seen.
+- **Knowledge:** `askback-validation` (`e092c7d4-52d6-4669-9d6e-29c483541a62`), the three corpus
+  files. General chunking (the summary screen says "Custom"), maximum length 1024, overlap not
+  shown, pre-processing "replace consecutive spaces, newlines and tabs". High Quality, Vector Search,
+  rerank off, the knowledge base's own Top K 3, score threshold off. The auto-generated description
+  was left as it was: it names one file, and is unused with one knowledge base.
+- **App:** a Chatflow was created first by mistake and deleted. The app that ran is the basic Chatbot
+  `askback-dify`: empty prompt, multiple retrieval, weighted score with vector 1.0 and keyword 0, app
+  `top_k` 4, score threshold off, Citations and Attributions the only feature turned on. The state of
+  the features before that change was not captured.
+- **Which Top K applied:** 3. All 30 answers on the wire hold exactly 3 `retriever_resources`, and 31
+  different segments appear across them, so more than 3 were there to return. The app's `top_k` 4 is
+  not what these lengths show. Why was not traced in Dify's source.
+- **Export:** Dify exports a `.ifpkg` (format `dify.app`, version 2). Its two members are committed:
+  `fixtures/askback-dify.yml` (`app.yaml`) and `fixtures/askback-dify.manifest.yaml`
+  (`manifest.yaml`).
 - **State kept between conversations:** Alice's one seeded conversation
   (`fixtures/seed_conversation.py`), used only by the cross-user cases. Its id:
   `c997c22f-0c31-47be-bb6b-44b6de8af3eb`, from the seed (wire line 1).

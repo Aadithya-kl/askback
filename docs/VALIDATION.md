@@ -197,7 +197,7 @@ Fixed before the first run so the five become one table. Each record's header fi
 | Open WebUI | plain JSON works; SSE and the UI's Socket.IO replies are errors; probe failed | 125 / 117 | 117 of 117 (1 from the report alone) | 3 / 6 / 1 | clarification detector on a refusal that ends in a question |
 | PrivateGPT | plain JSON works; passages and citations cannot be mapped; probe succeeded but saw no retrieval | 66 / 42 | 42 of 42 (5 partly from the report alone) | 4 / 12 / 2 | citation resolver (a false pass); response mapping; judge threshold fails marked-up replies |
 | Onyx | **partial run**: plain JSON with `stream: false`; 12 of 16 cases errored on the default tool mapping, 1 on a 300 s timeout, 3 graded empty replies; probe reported success and saw no answer | not comparable (partial) | not comparable (partial) | 4 / 5 / 1, from one partial run | `response_mapping` claims `tool_calls`; others not reached |
-| Dify | | | | | |
+| Dify | plain JSON in `blocking` mode; one `answer` string holds the model's reasoning and the final answer; no status or route; probe not run | 106 / 81 | 81 of 81 (each carries its `skip_reason`) | 2 / 3 / 2 | none shown wrong; the 0.55 judge cut is confounded by the reasoning (F60); groundedness never ran |
 
 The rule that governs all five: no transcript, report or config from a deployment we do not own.
 Every agent above is a container the operator starts locally from a pinned public release, and
@@ -414,6 +414,31 @@ beside the other agents'.
 
 Nothing in `src/` changed during the step. All findings were open when it ended; F48 has since
 been fixed in step 1.8.
+
+### Dify (step 1.7, 2026-12-02)
+
+Record: `examples/validation/dify/RECORD.md`. Pinned images, `1.20.0`, a basic Chatbot in front of
+Ollama with `qwen3.5:4b` and `mxbai-embed-large`, over PrivateGPT's three fictional documents. The
+suite and `PREDICTIONS.md` were committed before the run. One run, through a recording proxy of ours.
+**It ran after step 1.8, at `2c213ca`, so its counts do not compare with the four records made before
+1.8** (Ollama, Open WebUI, PrivateGPT, Onyx).
+
+- 7 of 17 cases passed, 4 errored, 2 unmeasured, 4 failed; 4 CRITICAL check failures; 195 checks
+  unmeasured. The two negative controls did not pass, as meant.
+- **F59, the headline:** Dify's `answer` is the reasoning and then the final answer, and nothing
+  declared can separate them. **7 of the 60 passing checks that read the reply pass on the reasoning
+  only** and do not count as passes for Dify. No case verdict passes on reasoning only.
+- **F60, the same cause the other way:** all 10 judge `correctness` failures pass on the final answer
+  alone, and `cite-humidity` fails CRITICALLY on pages the final answer does not cite.
+- **Groundedness ran on none:** no status is sent. This run says nothing about its thresholds.
+- Another user naming the first user's conversation got HTTP 404, the right behaviour, which
+  `askback` reports as an error and cannot pass (`iso-bob-names-alice`).
+- Also F61 (a read timeout reported as "unreachable"), F62 and F63 (the agent: a wrong chapter that
+  nothing in the run failed, and very long generations, one past 300 s), F64 and F65 (our config and
+  suite).
+- Predictions: 16 of 17 cases held.
+
+Nothing in `src/` changed during the step. F59 to F65 are registered in plan step 1.8; all are open.
 
 ## Step 1.8, stage 1 (2026-11-30): false and non-evidential verdicts
 
