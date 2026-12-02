@@ -828,6 +828,8 @@ the step resumes: F42 first, then F40 (which needs F42 before its 0.55 is judged
 - **F58** — *added 2026-12-02.* OPEN, not fixed. The example custom evaluator fails CRITICALLY when
   the agent sends no status; Decision 1 says error. `docs/FINDINGS-TRIAGE.md` section 14.
 - **F43** — in the `askback-action` repository, outside this step's Touches. OPEN, 2026-12-02.
+- Tooling, not a plan step — *added 2026-12-02: measurement script, so every later 1.8 count is
+  reproducible by one command*: `python scripts/verdict_moves.py BASE HEAD`.
 
 *Unstaged, deferred: 1.8 writes each reason in `docs/BACKLOG.md`*
 
