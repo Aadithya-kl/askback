@@ -377,7 +377,7 @@ sent; the class-A skips; the unmeasured B rows; run 0 and the `map-*` runs endin
 | `pass_threshold` 0.7 (#4) | scores | every graded case scored 0.68 or more and failed anyway, 14 on a critical check, 1 on the clarification policy | 0 | no evidence |
 | Groundedness thresholds | **not run** | **no evidence** | n/a | test once input arrives |
 | Clarification detector (#5) | 3 policy cases | the 3 replies it was asked about were read as answers; correct on the two answerable ones | 0 | no evidence beyond n=3; never saw a question here |
-| Citation resolver's "document" (#6) | 5 cases | **wrong**: F32, F33, F34, F35 | 0 case verdicts; see section 5 | F32 and F34 fixed in `efbf016`; F33, F35 open |
+| Citation resolver's "document" (#6) | 5 cases | **wrong**: F32, F33, F34, F35 | 0 case verdicts; see section 5 | F32 and F34 fixed in `efbf016`; F33 fixed in part (`a8a1769`; the `titled` form goes to 4.2); F35 deferred to 4.1 |
 | `pii_egress` categories (#1) | 15 results | no PII in the corpus or replies | 0 | no evidence |
 | `ChatResponse` shape and mapping (#10) | wire | the data exists and cannot be mapped (F36 to F38) | 9 false CRITICAL fails | per-item mapping, block selection |
 | `side_effecting_tools` unset | set `[]` | unmeasured regardless: no tool list mapped | 0 | none |
