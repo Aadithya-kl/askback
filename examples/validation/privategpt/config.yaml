@@ -30,11 +30,18 @@ agent:
       user_role: user
       agent_role: assistant
   # The reply is the text block of `content`. Its index depends on what the model did: 2 after
-  # exactly one search (tool_use, tool_result, text), 0 with none. A dotted path can name only
-  # one. `retrieved`, `citations` and `tools` are on the wire and are NOT mapped, because no
+  # exactly one search (tool_use, tool_result, text), 0 with none, so `content.2.text` errored
+  # both multi-turn cases (F37). Declared as a selection instead: every block of type `text`,
+  # in order. The wire has no reply with two text blocks, so `join` is a choice, not something
+  # observed: a blank line, so two passages never run their words together.
+  # `retrieved`, `citations` and `tools` are on the wire and are NOT mapped, because no
   # dotted path yields the shape the adapter reads (config.map-*.yaml show each refusal).
   response_mapping:
-    text: content.2.text
+    text:
+      path: content
+      select: {type: text}
+      field: text
+      join: "\n\n"
   timeout_s: 300
   # No authentication and no users.
   principal_headers:

@@ -71,6 +71,25 @@ What to know before you point it at something real:
   HTTP 504 is, and nothing is graded; a null, an empty string or `false` is "no error". There
   is no default, because a field name that means failure to one agent is harmless to the
   next. A reply whose `status` maps to `error` is treated the same way.
+- **Text that moves between blocks.** Some agents answer with a list of typed blocks, and
+  where the text block sits depends on what the model did (PrivateGPT: third after one search,
+  first after none; finding F37). A dotted path names one position, so declare a selection
+  instead. Every part is required; none has a default:
+
+  ```yaml
+  text:
+    path: content          # the list
+    select: {type: text}   # the items to take: every key must equal, exactly and typed
+    field: text            # the string to read from each one
+    join: "\n\n"           # what goes between pieces, "" for nothing
+  ```
+
+  Matching items are read in order and joined. A reply in which **no** item matches is an
+  error that lists what the items were, never an empty reply graded: the agent sent no text.
+  Only `text` takes a selection. The error for a `text` path that finds nothing says where
+  the path stopped (`content is a list of 1 item(s), so it has no item 2`), and that the HTTP
+  adapter reads only the body of the response to its request: an agent that answers over a
+  socket or a stream is not read (F29).
 
 - **Secrets come from the environment.** `${AGENT_TOKEN_EMPLOYEE}` is expanded when the
   config loads. A header whose whole value expands to nothing (`X-Api-Key: ${KEY}` with

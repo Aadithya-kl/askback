@@ -133,6 +133,10 @@ They need two separate fixes.
   and `artifact_id`. Onyx is predicted to fail the same way (its prediction 9). There is no
   per-item key mapping.
 
+**F37 chosen in 1.8 (2026-12-01): a declared selection.** `response_mapping.text` may be
+`{path, select, field, join}`, no part defaulted, and a reply with no matching block is an
+error. F29's wording rode with it. Counts in `docs/VALIDATION.md`, "F37".
+
 **This group blocks the most measurement.** On a retrieval agent, the following run only once
 it is fixed: `rag.*`, both `groundedness` evaluators, `citation_support`, `tenant_isolation`,
 `tool_side_effects`, and `schema_valid:citations`. On PrivateGPT that is the 109 unmeasured

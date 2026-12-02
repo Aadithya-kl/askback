@@ -9,6 +9,14 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Added
 
+- **`response_mapping.text` can select typed blocks and join them (F37).** Declared as
+  `{path, select, field, join}`, every part required: the items of the list at `path` whose
+  keys equal `select` are read at `field` and joined with `join`. For agents whose text block
+  moves (PrivateGPT: `content.2.text` after one search, `content.0.text` after none, which
+  errored both multi-turn cases). A reply with no matching item is an error, never an empty
+  reply graded. The error for a `text` path that finds nothing now says where the path
+  stopped, not only the top-level keys, and names the transport it read; the Socket.IO
+  adapter's timeout says it sends and listens only on the socket (F29's wording).
 - **`response_mapping.error`: where the agent says a turn failed.** Optional, with no default.
   A non-empty value at that path makes the turn an error, as an HTTP 504 is; a null, an empty
   string or `false` means no error. The value is described in the error, never quoted.

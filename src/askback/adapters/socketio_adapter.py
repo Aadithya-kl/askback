@@ -71,11 +71,11 @@ from .payload import (
     citation,
     declared_error,
     declares_server_state,
-    dig,
     fill,
     read,
     reported_fields,
     status_from,
+    text_source,
     tool,
     unmapped,
     validated_headers,
@@ -357,7 +357,7 @@ class SocketIOAdapter(AdapterLifecycle):
         socketio_path: str = "socket.io",
         transports: Sequence[str] | None = None,
         request_template: Mapping[str, Any] | None = None,
-        response_mapping: Mapping[str, str] | None = None,
+        response_mapping: Mapping[str, Any] | None = None,
         content_mode: str = "append",
         timeout_s: float = 120.0,
         idle_timeout_s: float | None = None,
@@ -405,6 +405,7 @@ class SocketIOAdapter(AdapterLifecycle):
         self._auth = auth
         self._template = validated_template(request_template or DEFAULT_REQUEST_TEMPLATE)
         self._mapping = validated_mapping(response_mapping)
+        self._text = text_source((response_mapping or {})["text"])
         #: Keys the config left out, so never read (F47; see HTTPAdapter.unmapped).
         self.unmapped = unmapped(self._mapping)
         self._content_mode = content_mode
@@ -648,9 +649,13 @@ class SocketIOAdapter(AdapterLifecycle):
             now = time.monotonic()
             wait = deadline - now
             if wait <= 0:
+                # Names the transport (F29): an agent that takes its turns over HTTP never
+                # answers one sent on the socket, and the wait alone does not say so.
                 raise AgentCallError(
                     f"{self._endpoint} sent no complete reply for session {session_id!r} within "
-                    f"{self._timeout_s:g}s; the turn was delivered and is not retried"
+                    f"{self._timeout_s:g}s; the turn was delivered and is not retried. This "
+                    "adapter sends each turn and reads its reply on the Socket.IO connection "
+                    "only: a turn an agent takes over HTTP is never sent this way"
                 )
             if self._idle_timeout_s is not None and texts:
                 quiet_left = self._idle_timeout_s - (now - last)
@@ -698,12 +703,14 @@ class SocketIOAdapter(AdapterLifecycle):
     def _text_of(self, payload: Any, event: str) -> str | None:
         if isinstance(payload, str):
             return payload
-        found = dig(payload, self._mapping["text"]) if isinstance(payload, dict) else MISSING
+        # An event with no text at the declared place carries none, as before: a reply is
+        # assembled from the events that do.
+        found = self._text.read(payload) if isinstance(payload, dict) else MISSING
         if found is MISSING:
             return None
         if not isinstance(found, str):
             raise AgentCallError(
-                f"content event {event!r}: response_mapping.text path {self._mapping['text']!r} "
+                f"content event {event!r}: response_mapping.text {self._text.describe()} "
                 f"is a {type(found).__name__}, not text"
             )
         return found

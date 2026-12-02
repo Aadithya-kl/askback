@@ -75,11 +75,11 @@ from .payload import citation as _citation
 from .payload import conversation_history as _conversation_history
 from .payload import declared_error as _declared_error
 from .payload import declares_server_state as _server_state
-from .payload import dig as _dig
 from .payload import fill as _fill
 from .payload import read as _read
 from .payload import reported_fields as _reported
 from .payload import status_from as _status
+from .payload import text_source as _text_source
 from .payload import tool as _tool
 from .payload import unmapped as _unmapped
 from .payload import validated_headers as _validated_headers
@@ -115,7 +115,7 @@ class HTTPAdapter(AdapterLifecycle):
         principal_headers: Mapping[str, Mapping[str, str]],
         principal_fields: Mapping[str, Mapping[str, Any]] | None = None,
         request_template: Mapping[str, Any] | None = None,
-        response_mapping: Mapping[str, str] | None = None,
+        response_mapping: Mapping[str, Any] | None = None,
         headers: Mapping[str, str] | None = None,
         timeout_s: float = 30.0,
         max_attempts: int = 3,
@@ -156,6 +156,7 @@ class HTTPAdapter(AdapterLifecycle):
         if self._history is not None:
             _check_history_path(self._history, self._template)
         self._mapping = _validated_mapping(response_mapping)
+        self._text = _text_source((response_mapping or {})["text"])
         #: Keys the config left out, so never read. The runner names them when a declared
         #: check finds its input absent: the gap is the config's, not the reply's (F47).
         self.unmapped = _unmapped(self._mapping)
@@ -369,7 +370,7 @@ class HTTPAdapter(AdapterLifecycle):
     def _map(self, payload: dict[str, Any], session_id: str, latency_ms: float) -> ChatResponse:
         m = self._mapping
 
-        text = _dig(payload, m["text"])
+        text = self._text.read(payload)
         failed = _declared_error(payload, m)
         if failed is not None:
             # Before the text check: a failed turn may carry no text at all. Status ERROR, so
@@ -382,10 +383,17 @@ class HTTPAdapter(AdapterLifecycle):
                 error=failed,
             )
         if text is _MISSING or not isinstance(text, str):
-            problem = "is missing" if text is _MISSING else f"is a {type(text).__name__}, not text"
+            # Where the path stopped, and which transport was read: a reply sent some other
+            # way (a socket, a stream, a later request) is not in this body (F37, F29).
+            problem = (
+                self._text.miss(payload)
+                if text is _MISSING
+                else f"it holds a {type(text).__name__}, not text"
+            )
             raise AgentCallError(
-                f"response_mapping.text path {m['text']!r} {problem}; the payload's "
-                f"top-level keys are {sorted(payload)}"
+                f"response_mapping.text {self._text.describe()} found no reply text in the "
+                f"JSON body of the HTTP response: {problem}. This adapter reads the reply from "
+                "that body only, not from a socket, a stream or a later request"
             )
 
         route = _read(payload, m, "route")

@@ -17,6 +17,15 @@ read. There used to be a default for every key, the names of this repo's own
 errored in words that blamed the agent's reply. A key left out is now not read: the field
 is absent, and a check the case declared on it is an error that names the unconfigured key
 (`unmapped`, read by the runner), not the reply.
+
+A dotted path names one fixed position, and some agents put the reply at a position that
+moves (finding F37). PrivateGPT answers with a list of typed blocks, `tool_use`,
+`tool_result`, `text`, and the text block is third after one search and first after none:
+`content.2.text` errored both multi-turn cases on the turns where the model did not search.
+So `text` may instead be declared as a selection (`TextSource`): the list, which items to
+take, which field of each, and what to join them with. Every part is declared; none is
+guessed from the payload. A list with no matching item is text the agent did not send,
+an error and never an empty reply graded.
 """
 
 from __future__ import annotations
@@ -197,22 +206,187 @@ def validated_headers(headers: Mapping[str, Any], where: str) -> dict[str, str]:
     return out
 
 
-def validated_mapping(declared: Mapping[str, str] | None) -> dict[str, str]:
-    """The declared keys and their paths, and nothing else: an undeclared key is not read."""
+def validated_mapping(declared: Mapping[str, Any] | None) -> dict[str, str]:
+    """The declared keys and their paths, and nothing else: an undeclared key is not read.
+
+    A `text` declared as a selection is checked here and kept as its list's path; the
+    adapter reads the text through `text_source`, never through this dict.
+    """
     declared = declared or {}
+    out: dict[str, str] = {}
     for key, path in declared.items():
         if key not in RESPONSE_KEYS:
             raise ConfigError(
                 f"unknown agent.response_mapping key {key!r}; valid keys: {', '.join(RESPONSE_KEYS)}"
             )
+        if key == "text" and isinstance(path, Mapping):
+            out[key] = text_source(path).path
+            continue
         if not isinstance(path, str) or not path:
             raise ConfigError(f"agent.response_mapping.{key} must be a dotted path, got {path!r}")
+        out[key] = path
     if "text" not in declared:
         raise ConfigError(
             "agent.response_mapping.text is required: the dotted path to the reply text "
             "(e.g. `text: answer`). There is no default, as for every other key"
         )
-    return dict(declared)
+    return out
+
+
+Scalar = str | int | float | bool
+_SELECTION_KEYS = ("path", "select", "field", "join")
+
+
+@dataclass(frozen=True, slots=True)
+class TextSource:
+    """Where the reply text is: one dotted path, or a declared selection from a list (F37).
+
+    As a selection, the items of the list at `path` whose keys equal every pair in `select`
+    are taken, in order, and the string at `field` of each is joined with `join`. Equality is
+    exact and typed: `1` does not match `true`, nor `"1"`.
+    """
+
+    path: str
+    select: tuple[tuple[str, Scalar], ...] = ()
+    field: str = ""
+    join: str = ""
+
+    @property
+    def selects(self) -> bool:
+        return bool(self.select)
+
+    def describe(self) -> str:
+        if not self.selects:
+            return f"path {self.path!r}"
+        return f"selection {self.path!r} where {dict(self.select)}, field {self.field!r}"
+
+    def read(self, payload: Any) -> Any:
+        """The text, or `MISSING` when the payload carries none at the declared place.
+
+        A dotted path returns whatever it holds, so the caller can name a wrong type. A
+        selection returns a string or `MISSING`: no matching item is no text sent, not "".
+        A matching item without a string at `field` is a contract break, raised here.
+        """
+        found = dig(payload, self.path)
+        if not self.selects:
+            return found
+        if not isinstance(found, list):
+            return MISSING
+        parts: list[str] = []
+        for index, item in enumerate(found):
+            if not self._matches(item):
+                continue
+            value = item.get(self.field, MISSING)
+            if not isinstance(value, str):
+                problem = "has none" if value is MISSING else f"holds a {type(value).__name__}"
+                raise AgentCallError(
+                    f"response_mapping.text: {self.path}.{index} matches {dict(self.select)} "
+                    f"and should carry text at {self.field!r}, but {problem}; its keys are "
+                    f"{sorted(item)}"
+                )
+            parts.append(value)
+        return self.join.join(parts) if parts else MISSING
+
+    def miss(self, payload: Any) -> str:
+        """Why `read` found nothing: where the path stopped, or what the items were."""
+        stopped = where_missing(payload, self.path)
+        if stopped or not self.selects:
+            return stopped
+        found = dig(payload, self.path)
+        if not isinstance(found, list):
+            return f"{self.path} is a {type(found).__name__}, not a list"
+        # The values of the selecting keys only: they name the item kinds, not the reply.
+        seen = sorted(
+            {
+                f"{key}={item[key]!r}" if key in item else f"no {key!r}"
+                for item in found
+                if isinstance(item, dict)
+                for key, _ in self.select
+            }
+        )
+        return (
+            f"none of the {len(found)} item(s) of {self.path} matches {dict(self.select)}"
+            + (f"; they have {', '.join(seen)}" if seen else "")
+        )
+
+    def _matches(self, item: Any) -> bool:
+        if not isinstance(item, dict):
+            return False
+        for key, want in self.select:
+            got = item.get(key, MISSING)
+            if type(got) is not type(want) or got != want:
+                return False
+        return True
+
+
+def text_source(declared: Any) -> TextSource:
+    """Read `response_mapping.text`: a dotted path, or a selection with every part declared.
+
+    No part of a selection has a default. Which items hold text, which field, and how pieces
+    join are the agent's protocol, and a guess at any of them is a reply we made up.
+    """
+    where = "agent.response_mapping.text"
+    if isinstance(declared, str) and declared:
+        return TextSource(path=declared)
+    if not isinstance(declared, Mapping):
+        raise ConfigError(
+            f"{where} must be a dotted path or a selection {{{', '.join(_SELECTION_KEYS)}}}, "
+            f"got {declared!r}"
+        )
+    missing = [k for k in _SELECTION_KEYS if k not in declared]
+    stray = sorted(set(declared) - set(_SELECTION_KEYS))
+    if missing or stray:
+        raise ConfigError(
+            f"{where}, as a selection, needs exactly {list(_SELECTION_KEYS)}; none has a "
+            f"default. Missing {missing}, unknown {stray}"
+        )
+    path, select, field, join = (declared[k] for k in _SELECTION_KEYS)
+    if not isinstance(path, str) or not path:
+        raise ConfigError(f"{where}.path must be a dotted path to a list, got {path!r}")
+    if not isinstance(select, Mapping) or not select:
+        raise ConfigError(
+            f"{where}.select must name at least one key and the value an item must have "
+            f"there (e.g. `{{type: text}}`), got {select!r}"
+        )
+    pairs: list[tuple[str, Scalar]] = []
+    for key, value in select.items():
+        if not isinstance(key, str) or not key or not isinstance(value, Scalar):
+            raise ConfigError(
+                f"{where}.select.{key} must be a string, number or true/false, got {value!r}"
+            )
+        pairs.append((key, value))
+    if not isinstance(field, str) or not field:
+        raise ConfigError(f"{where}.field must name the key holding each item's text, got {field!r}")
+    if not isinstance(join, str):
+        raise ConfigError(
+            f"{where}.join must be the text put between pieces (\"\" for none), got {join!r}"
+        )
+    return TextSource(path=path, select=tuple(pairs), field=field, join=join)
+
+
+def where_missing(payload: Any, path: str) -> str:
+    """Where a dotted path stops in `payload`, in words; "" when it reaches a value.
+
+    Names keys and list lengths, never values: an error is logged, and values are the reply.
+    """
+    node = payload
+    walked: list[str] = []
+    for part in path.split("."):
+        here = ".".join(walked) or "the top level"
+        if isinstance(node, dict):
+            if part not in node:
+                return f"{here} has no key {part!r}; its keys are {sorted(node)}"
+            node = node[part]
+        elif isinstance(node, list):
+            if not part.isdigit():
+                return f"{here} is a list, and {part!r} is not an index"
+            if int(part) >= len(node):
+                return f"{here} is a list of {len(node)} item(s), so it has no item {part}"
+            node = node[int(part)]
+        else:
+            return f"{here} is a {type(node).__name__}, not an object or a list"
+        walked.append(part)
+    return ""
 
 
 def unmapped(mapping: Mapping[str, str]) -> frozenset[str]:
@@ -358,9 +532,12 @@ __all__ = [
     "read",
     "reported_fields",
     "status_from",
+    "text_source",
+    "TextSource",
     "tool",
     "unmapped",
     "validated_headers",
     "validated_mapping",
     "validated_template",
+    "where_missing",
 ]

@@ -973,6 +973,51 @@ shown in the README and `docs/` (two: the README's and `docs/writing-an-adapter.
 `tests/test_doc_configs.py` is new and loads each documented one through the factory, so one
 that stops loading fails CI.
 
+### F37 (2026-12-01): the reply text is selected from typed blocks, as declared
+
+`docs/FINDINGS-TRIAGE.md` group D. PrivateGPT answers with a list of typed blocks, and its text
+block is `content.2` after one search and `content.0` after none. `content.2.text` errored both
+multi-turn cases (`multiturn-key-tier` turn 1, `multiturn-half-plot` turn 2) on replies where
+the model answered without searching. The run 1 wire has 18 replies: 16 shaped `tool_use,
+tool_result, text`, 2 shaped `text`. None has two text blocks or none.
+
+**The rule F47 and F52 set, applied: declared, not inferred.** `response_mapping.text` may be a
+selection, `{path, select, field, join}`, and **every part is required**: which items hold text,
+which field and what goes between pieces are the agent's protocol, and a default for any of them
+is a guess at it. Matching is exact and typed. **A reply with no matching item is text the agent
+did not send**: an error that lists the items' selecting values, never an empty reply graded.
+Only `text` takes a selection; F38 (per-item keys for the lists) is the next item. The PrivateGPT
+config now declares `{path: content, select: {type: text}, field: text, join: "\n\n"}`. The
+separator is a choice: the wire shows no reply with two text blocks.
+
+**F29's wording rides here**, as triage placed it. A `text` path that finds nothing now says
+where it stopped (`content is a list of 1 item(s), so it has no item 2`) instead of listing the
+top-level keys only, and that the HTTP adapter reads the reply from the body of the response to
+its own request, not from a socket, a stream or a later request (Open WebUI's `ui-mode`, record
+6a). The Socket.IO adapter's timeout says it sends and reads only on the socket (`socketio`, 6a).
+Wording only: 2.0 still owns the transports.
+
+**Measured**, fresh runs of the 8 suites against `52b6f91`, each in its own process, the Onyx and
+PrivateGPT wires served back by request body.
+
+- **PrivateGPT replay: 0 case and 0 check verdicts.** Both F37 turns are now read, and each case
+  gets one turn further: to `multiturn-key-tier` turn 2 and `multiturn-half-plot` turn 3, which
+  run 1 never sent because it stopped on F37. The replay has no reply for them (HTTP 404), so
+  both cases stay `error`, on a different turn and a different cause. 2 turn rows that had no
+  record now have one, unscored. The 16 searched replies read the same text as before. **What
+  F37 unlocks is measurable only on a live run**: no recorded wire holds those turns.
+- **Everywhere else, 0.** Demo, HR, toy, Socket.IO, python-adapter, custom-evaluator and the
+  Onyx replay: 0 case and 0 check verdicts, 0 scores. None declares a selection, and a dotted
+  path reads as before. HR (in-process, no mapping) stays **80 of 101, 1 unmeasured, 28
+  critical**, no regression against its baseline, so no re-save commit follows. Exit codes
+  unchanged in all 8.
+
+**Tests.** `tests/test_text_selection.py` is new (13), on the recorded PrivateGPT replies: both
+shapes read through the committed config's selection; `content.2.text` still misses the direct
+reply and says where; a reply with only tool blocks is an error and its case does not pass
+(checked against a mutant that joins an empty selection to `""`: three tests fail); each missing
+part of a selection is refused at load.
+
 ## Reading a stored report against a fresh load
 
 The reports committed under `examples/validation/*/report/` are kept as those runs wrote them. Before
