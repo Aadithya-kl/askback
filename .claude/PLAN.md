@@ -1,5 +1,7 @@
 # PLAN.md
 
+This is the working plan, kept public on purpose: the findings report cites its dated decisions, including the ones that were wrong.
+
 The execution plan. One step at a time, in order, each one shippable on its own.
 
 `docs/ROADMAP.md` says what and why, for the public. This file says exactly what to change and
@@ -121,7 +123,7 @@ Phase 5 — ecosystem
 - [ ] `5.1` The MCP server
 - [ ] `5.2` The documentation site
 - [ ] `5.3` The comparison page
-- [ ] `5.4` Launch (see `.claude/LAUNCH.md`)
+- [ ] `5.4` Launch (plan kept outside the repository)
 
 ---
 
@@ -1271,4 +1273,5 @@ prevent.
   at least two rows where it wins. A comparison that never recommends the alternative is
   discounted entirely, and this project cannot afford to be discounted on honesty — that is the
   one thing it is selling.
-- **`5.4` Launch.** `.claude/LAUNCH.md`. Not before 1.10 exists.
+- **`5.4` Launch.** The launch plan, kept outside the repository, covers how and when the project
+  is announced. Not before 1.10 exists.

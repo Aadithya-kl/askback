@@ -249,9 +249,8 @@ remaining is there by decision rather than by deferral.
   comparison page as a first-class entry: when to use this instead of DeepEval, Promptfoo,
   Ragas, Inspect — and when not to. Written fairly. A comparison that never recommends the
   alternative is read as marketing and discounted entirely.
-- **The launch itself.** Mechanics, targets and the honest arithmetic of star counts are in
-  [`.claude/LAUNCH.md`](../.claude/LAUNCH.md). The short version: the artifact that travels is
-  the Phase 1 findings report, not the framework. Do not launch before Phase 1 is true.
+- **The launch itself.** The launch plan, kept outside the repository, covers how and when the
+  project is announced, and no launch happens before Phase 1 is true.
 
 ---
 
