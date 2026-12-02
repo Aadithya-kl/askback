@@ -20,7 +20,7 @@ agent:
   principal_headers:
     default: {}
   # `[]` says no tool of this agent has side effects. Leave it unset if you do not know: the check
-  # then fails loudly instead of passing on a list nobody wrote.
+  # is then reported as not measured instead of passing on a list nobody wrote.
   # side_effecting_tools: []
 
 evaluation:

@@ -166,7 +166,8 @@ def _side_effecting_tools(agent: Mapping[str, Any]) -> frozenset[str] | None:
     None when the key is absent, and absent is not the same as empty: `[]`
     states that no tool has side effects, and the check can then pass on a reply
     that lists its tool calls (without that list it is unmeasured). Absent
-    states nothing, so the check keeps failing until someone does (invariant 8).
+    states nothing, so the check is unmeasured until someone does: never a pass
+    (invariant 8), and not a failure, which would be the config's (F52).
     A bare string is refused; iterating it would declare its letters.
     """
     declared = agent.get("side_effecting_tools")

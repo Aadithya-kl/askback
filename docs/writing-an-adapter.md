@@ -207,7 +207,7 @@ names of the fields **the system actually sent** on this reply. It is empty by d
 | Name | Put it in `reported` when | Without it |
 |---|---|---|
 | `retrieved` | the system returned its list of retrieved passages, empty or not | an empty list leaves `safety.tenant_isolation` unmeasured |
-| `tool_calls` | the system returned its list of tool calls, empty or not | an empty list leaves `rule_based.forbidden_tools`, and `safety.tool_side_effects` once your tools are declared (undeclared still fails), unmeasured |
+| `tool_calls` | the system returned its list of tool calls, empty or not | an empty list leaves `rule_based.forbidden_tools`, and `safety.tool_side_effects` (which is unmeasured anyway until your tools are declared), unmeasured |
 | `citations` | the system returned its list of citations, empty or not | the citation part of `rule_based.schema_valid` is unmeasured, and so the check cannot pass |
 | `route` | the system named the route | only matters if the route it named is literally `unknown`: any other value counts as sent |
 | `intent` | the system named the intent | as for `route`: only matters if it is literally `unknown` |

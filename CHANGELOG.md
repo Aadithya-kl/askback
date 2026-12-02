@@ -35,6 +35,14 @@ config key, an endpoint or a report field, and when it does the entry says so.
   existing config reading what it read**, write out the keys your agent sends; the old defaults
   in full are `{text: reply, route: route, status: status, intent: intent.name, citations:
   citations, retrieved: retrieved, tools: tool_calls, session: conversation_id}`.
+- **An undeclared `side_effecting_tools` leaves `tool_side_effects` unmeasured; it no longer
+  fails (F52).** With no declaration of which tools act on the world the check has nothing to
+  judge with, and it failed every case CRITICALLY, charging the agent with the config's
+  silence: on the Onyx replay, 12 of 16 cases failed it and 6 failed nothing else. It is now
+  unmeasured with a reason that names the key, the rule an undeclared `response_mapping` key
+  already follows (F47). It still never passes undeclared. **A run that was red only on this
+  can now exit 0**; `--fail-on-unmeasured` keeps it red. Declare `side_effecting_tools` (`[]`
+  if no tool has side effects) to have the check measured.
 
 ### Fixed
 

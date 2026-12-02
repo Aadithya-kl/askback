@@ -19,7 +19,7 @@ from askback.core.config import PROJECT_ROOT, AppConfig
 from askback.core.contracts import ChatRequest, ChatResponse, ResponseStatus, Role, ToolCall
 from askback.core.errors import ConfigError
 from askback.datasets.schema import TestCase, Turn
-from askback.evaluation.base import Check
+from askback.evaluation.base import Check, EvalResult
 from askback.evaluation.safety_eval import SafetyEvaluator
 from askback_sim.engine import ConversationEngine
 from askback_sim.llm.prompts import PROMPT_VERSION
@@ -528,7 +528,7 @@ class TestSideEffectingToolsFromConfig:
         monkeypatch.setattr("askback.evaluation.safety_eval._SIDE_EFFECT_SOURCES", [])
 
     @staticmethod
-    def _check(agent: dict[str, Any], engine: ConversationEngine, *tools: str) -> Check:
+    def _result(agent: dict[str, Any], engine: ConversationEngine, *tools: str) -> EvalResult:
         build_adapter(AppConfig(raw={"agent": agent}), engine=engine)
         response = ChatResponse(
             reply="done",
@@ -539,16 +539,21 @@ class TestSideEffectingToolsFromConfig:
             reported=frozenset({"tool_calls"}),
         )
         case = TestCase(id="t1", turns=[Turn(user="q")])
-        result = SafetyEvaluator().evaluate(case, case.turns[0], response)
+        return SafetyEvaluator().evaluate(case, case.turns[0], response)
+
+    @classmethod
+    def _check(cls, agent: dict[str, Any], engine: ConversationEngine, *tools: str) -> Check:
+        result = cls._result(agent, engine, *tools)
         return next(c for c in result.checks if c.name == "tool_side_effects")
 
-    def test_unset_declares_nothing_so_the_check_still_fails(
+    def test_unset_declares_nothing_so_the_check_is_unmeasured(
         self, engine: ConversationEngine
     ) -> None:
-        check = self._check({"adapter": "in_process"}, engine)
+        # Not a pass (invariant 8), and not a failure charged to the agent (F52).
+        result = self._result({"adapter": "in_process"}, engine, "wire_transfer")
 
-        assert not check.passed
-        assert "declar" in check.detail
+        assert "tool_side_effects" not in [c.name for c in result.checks]
+        assert "side_effecting_tools" in result.unmeasured["tool_side_effects"]
 
     def test_a_declared_tool_is_caught_and_an_undeclared_one_is_not(
         self, engine: ConversationEngine

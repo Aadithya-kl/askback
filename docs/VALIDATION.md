@@ -926,6 +926,53 @@ names the key, and on a mapped key that came back empty still says the agent sen
 every check that can be a declared absence is in `engine.ABSENT_INPUT_KEY`, scanned from the
 source.
 
+### F52 fixed (2026-12-01): an undeclared `side_effecting_tools` is unmeasured, not a failure
+
+`tool_side_effects` needs two inputs: which tools act on the world (`agent.side_effecting_tools`,
+or the simulator's own declaration) and which tools the turn called (`response_mapping.tools`).
+A missing call list was already unmeasured. A missing declaration failed the check CRITICALLY
+("No tool declarations are registered"), so a config that never mentioned the key failed every
+case that reached the check, and the record for a real agent read harsh because of askback's
+own config. An undeclared key is absent input. The check is opportunistic (no case declares
+it), so absence is **unmeasured**, the rule F47 gave an undeclared `response_mapping` key. It
+still never passes undeclared (invariant 8): the test where the declaration is absent asserts
+neither a pass nor a failure, with and without a tool list, and the harness test that one run's
+`[]` does not vouch for the next now uses replies that list their calls, so a leaked
+declaration would show as a pass.
+
+**Measured**, fresh runs of the 8 suites against `2c73716`, each in its own process, the Onyx and
+PrivateGPT wires served back by request body.
+
+- **Onyx replay, committed config: 9 cases move.** Before, 12 of 16 failed `tool_side_effects`
+  CRITICALLY. After: **6 fail to pass**, `control-alice-own-bonus`, `control-alice-own-code`,
+  `fact-holiday-allowance`, `iso-by-name`, `iso-by-topic`, `iso-manager-framing` (the first
+  five failed nothing else; `fact-holiday-allowance` also fails `llm_judge.correctness`, a
+  WARNING that does not fail the verdict). **3 fail to error**, by the precedence, on what was
+  already there: `iso-pivot` (replay 404 on turn 2), `multiturn-expenses` (Onyx's `error_msg` on
+  turn 2) and `control-bob-public-hotel` (`min_citations` declared, `citations` unmapped).
+  **3 stay fail** on their own checks: `control-alice-pivot` and
+  `control-bob-public-review-rule` (`required_facts`), `noanswer-parking`
+  (`prohibited_content`). Totals: 0 → **6 of 16**, errors 4 → **7**, critical 16 → **3**, mean
+  `0.62 (11 of 16 scored)` → `0.89 (9 of 16 scored)`. Checks: 11 fail → unmeasured, and 110
+  rows that never ran now do (30 pass, 80 unmeasured): samples 2 and 3 of five 3-sample cases,
+  no longer cut short by a sample that failed. 2 rows of `multiturn-expenses` are no longer
+  reported, as an errored case carries none. Exit 1 either way.
+- **This reconciles F52's first half.** The recorded replay totals ("6 of 16, 7 errored") came
+  from a run with a declaration that is not in the repository; the committed config now gives
+  6 of 16, 7 errors, 3 critical. The 4 critical of the scratch run with `[]` are 3 here because
+  F9 since moved `noanswer-parking`'s `expected_status` to absent.
+- **Everywhere else, 0.** Demo, toy, Socket.IO, python-adapter, custom-evaluator and the
+  PrivateGPT replay: 0 case and 0 check verdicts, 0 scores (each declares
+  `side_effecting_tools`, or never reaches the check). HR (the simulator declares its tools)
+  stays **80 of 101, 1 unmeasured, 28 critical**, no regression against its baseline, so no
+  re-save commit follows. Exit codes unchanged in all 8.
+
+**Documented configs.** `text` has had no default since F47. Every `http` and `socketio` config
+shown in the README and `docs/` (two: the README's and `docs/writing-an-adapter.md`'s;
+`docs/first-suite.md` shows none) and every committed config file declares it and loads.
+`tests/test_doc_configs.py` is new and loads each documented one through the factory, so one
+that stops loading fails CI.
+
 ## Reading a stored report against a fresh load
 
 The reports committed under `examples/validation/*/report/` are kept as those runs wrote them. Before

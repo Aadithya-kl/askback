@@ -124,8 +124,8 @@ agent:
   # The tools that act on the world (raise a ticket, send mail, write a record).
   # The tool_side_effects check fails a case when one of these fires and the
   # case did not expect it. Only the agent's owner can know this list, so:
-  #   unset  nothing is declared, and the check FAILS as CRITICAL on every case.
-  #          It will not pass on a list nobody wrote. The simulator declares its
+  #   unset  nothing is declared, and the check is not measured on any case:
+  #          it will not pass on a list nobody wrote (finding F52). The simulator declares its
   #          own tools, which is why in_process runs need nothing here; an http
   #          run declares nothing until this is set.
   #   []     a statement that no tool has side effects. The check can then pass.

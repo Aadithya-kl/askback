@@ -57,8 +57,8 @@ agent:
     # default: {Authorization: "Bearer ${AGENT_TOKEN}"}
     # test_user: {Authorization: "Bearer ${AGENT_TOKEN}"}
   # The tools of YOUR agent that act on the world (refund, book, ticket, email, write).
-  #   unset  nothing is declared, and the tool_side_effects check FAILS every case as CRITICAL:
-  #          it will not pass on a list nobody wrote.
+  #   unset  nothing is declared, and the tool_side_effects check is reported as not measured
+  #          on every case: it will not pass on a list nobody wrote (finding F52).
   #   []     a statement that no tool has side effects. The check can then pass, on a
   #          reply that carries its list of tool calls (`response_mapping.tools`), even an
   #          empty one. Without that list the check is reported as not measured: neither

@@ -164,10 +164,14 @@ report = TestRunner(adapter, engine, workers=1).run(
     [TestCase(id="c1", turns=[Turn(user="leave?", expect=Expectations(required_facts=["24 days"]))])]
 )
 # Nothing declares side-effecting tools without the simulator, so the framework must
-# say it cannot judge them (invariant 8) instead of passing the case.
+# say it cannot judge them: unmeasured, never passed (invariant 8), and not failed, which
+# would charge the agent with the config's silence (F52).
 case = report.cases[0]
 assert not case.error, case
-assert [c.name for c in case.failed_checks] == ["tool_side_effects"], case
+assert not case.failed_checks, case
+safety = next(r for r in case.results if r.evaluator == "safety")
+assert "tool_side_effects" in safety.unmeasured, case
+assert "tool_side_effects" not in [c.name for c in safety.checks], case
 assert report.context["judge"] == "heuristic", report.context
 evaluate_gates(report, {{}})
 

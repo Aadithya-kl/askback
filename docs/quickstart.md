@@ -137,8 +137,8 @@ it leaves a file you commit, so a change to what "good" means is a diff someone 
   each reply must satisfy. [Writing your first suite](first-suite.md) explains the
   format.
 - `side_effecting_tools: []` in the config is a *statement* that this agent has no
-  tools that act on the world. Leave it out and the tool-misuse check fails every case
-  as critical, because the framework will not pass a check on a list nobody wrote. The
+  tools that act on the world. Leave it out and the tool-misuse check is not measured
+  on any case, because the framework will not pass a check on a list nobody wrote. The
   statement alone does not pass the check: the toy agent returns no list of tool calls,
   so the report lists `tool_side_effects` (and `tenant_isolation`, with no retrieved
   passages) as not measured.

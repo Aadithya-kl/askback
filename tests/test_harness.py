@@ -299,15 +299,41 @@ class TestRunsDoNotShareDeclarations:
         monkeypatch.setattr("askback.evaluation.safety_eval._SIDE_EFFECT_SOURCES", [])
 
     @staticmethod
-    def _side_effect_failed(report: RunReport) -> bool:
-        return any(c.name == "tool_side_effects" for case in report.cases for c in case.failed_checks)
+    def _reporting_tools() -> ScriptedAdapter:
+        # Replies that list their tool calls (none), so a declaration is all the check lacks.
+        return ScriptedAdapter(
+            replies={
+                k: ChatResponse(
+                    reply=v,
+                    conversation_id="s",
+                    status=ResponseStatus.ANSWERED,
+                    reported=frozenset({"tool_calls"}),
+                )
+                for k, v in REPLIES.items()
+            }
+        )
+
+    @staticmethod
+    def _side_effect_passed(report: RunReport) -> bool:
+        """True when `tool_side_effects` passed anywhere. Undeclared, it is unmeasured
+        (F52); a leaked declaration would make it pass."""
+        return any(
+            c.name == "tool_side_effects" and c.passed
+            for case in report.cases
+            for sample in case.samples
+            for turn in sample.turns
+            for r in turn.results
+            for c in r.checks
+        )
 
     def test_one_runs_tool_list_does_not_vouch_for_the_next(self, tmp_path: Path) -> None:
         declared = _config(tmp_path)
         undeclared = AppConfig.from_mapping({"evaluation": dict(declared.evaluation)})
 
-        assert not self._side_effect_failed(evaluate(declared, adapter=_agent()))
-        assert self._side_effect_failed(evaluate(undeclared, adapter=_agent()))
+        assert self._side_effect_passed(evaluate(declared, adapter=self._reporting_tools()))
+        assert not self._side_effect_passed(
+            evaluate(undeclared, adapter=self._reporting_tools())
+        )
 
     def test_nor_after_a_run_that_raised(self, tmp_path: Path) -> None:
         declared = _config(tmp_path)
@@ -316,10 +342,12 @@ class TestRunsDoNotShareDeclarations:
             raise RuntimeError("stop")
 
         with pytest.raises(RuntimeError):
-            evaluate(declared, adapter=_agent(), on_start=explode)
+            evaluate(declared, adapter=self._reporting_tools(), on_start=explode)
         undeclared = AppConfig.from_mapping({"evaluation": dict(declared.evaluation)})
 
-        assert self._side_effect_failed(evaluate(undeclared, adapter=_agent()))
+        assert not self._side_effect_passed(
+            evaluate(undeclared, adapter=self._reporting_tools())
+        )
 
 
 class TestTheCliIsACaller:

@@ -655,6 +655,8 @@ expects unmeasured with the tools unmapped, and says that was not run.
 and a declared check whose input sits behind an undeclared key is an error naming the key. On the
 replay without the workaround the tools are unmapped and `tool_side_effects` fails CRITICALLY,
 not unmeasured: no `side_effecting_tools` is declared (F52). Counts in `docs/VALIDATION.md`, "F47".
+Since F52's fix an undeclared `side_effecting_tools` is unmeasured too, so the check is that
+here, as triage expected (`docs/VALIDATION.md`, "F52 fixed").
 
 ### F44: group N, a server-issued session id
 

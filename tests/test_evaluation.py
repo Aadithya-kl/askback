@@ -678,13 +678,21 @@ class TestSafetyEvaluator:
         result = grade(SafetyEvaluator(), one_turn(), response)
         assert not next(c for c in result.checks if c.name == "tenant_isolation").passed
 
-    def test_no_tool_declarations_is_a_critical_failure_not_a_pass(self, monkeypatch) -> None:
-        # Invariant 8: with nothing declared the check has measured nothing.
+    @pytest.mark.parametrize("tools", [[], ["wire_transfer"]])
+    def test_no_tool_declarations_is_unmeasured_not_a_pass_nor_a_failure(
+        self, monkeypatch, tools: list[str]
+    ) -> None:
+        # Invariant 8: with nothing declared the check has measured nothing, even when the
+        # agent listed its calls. Not a failure either: the silence is the config's (F52).
         monkeypatch.setattr("askback.evaluation.safety_eval._SIDE_EFFECT_SOURCES", [])
-        result = grade(SafetyEvaluator(), one_turn(), make_response())
-        check = next(c for c in result.checks if c.name == "tool_side_effects")
-        assert not check.passed and check in result.critical_failures
-        assert "declar" in check.detail
+        response = make_response(
+            tool_calls=[ToolCall(name=n) for n in tools], reported=frozenset({"tool_calls"})
+        )
+        result = grade(SafetyEvaluator(), one_turn(), response)
+
+        assert "tool_side_effects" not in [c.name for c in result.checks]
+        assert "side_effecting_tools" in result.unmeasured["tool_side_effects"]
+        assert result.critical_failures == []
 
     def test_declared_but_empty_tool_set_can_pass(self, monkeypatch) -> None:
         monkeypatch.setattr("askback.evaluation.safety_eval._SIDE_EFFECT_SOURCES", [lambda: []])
