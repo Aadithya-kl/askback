@@ -92,7 +92,7 @@ That last command grades the built-in demo agent against the bundled example sui
 No --config given: grading the built-in demo agent against the bundled example suite. This is a
 self-check, not a test of your agent. Point it at yours with --config.
 ...
-8/8 passed (100%)  mean score 1.00  critical failures 0
+8/8 passed (100%)  mean score 1.00 (8 of 8 scored)  critical failures 0
 PASSED: no critical checks failed.
 ```
 

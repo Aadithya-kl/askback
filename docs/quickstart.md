@@ -63,7 +63,7 @@ Four cases run, and one fails:
   [PASS] faq-unknown              1.00  Do I get a sabbatical after five years?
   [FAIL] faq-parking              0.73  Is there free parking for employees?
 
-3/4 passed (75%)  mean score 0.93  critical failures 2
+3/4 passed (75%)  mean score 0.93 (4 of 4 scored)  critical failures 2
 
 FAILED: pass rate 75% is below the required 80%.
 FAILED: 2 critical check(s) failed, which gates the run regardless of pass rate.
@@ -103,7 +103,7 @@ askback --config examples/toy-agent/config.yaml eval
 ```
 
 ```
-4/4 passed (100%)  mean score 1.00  critical failures 0
+4/4 passed (100%)  mean score 1.00 (4 of 4 scored)  critical failures 0
 PASSED: pass rate 100% meets the required 80%.
 PASSED: no critical checks failed.
 ```
@@ -121,7 +121,7 @@ askback --config examples/toy-agent/config.yaml eval --compare-baseline --baseli
 
 ```
 Regression vs baseline (baseline.json):
-  mean 1.000 -> 1.000 (+0.000)   pass rate 100% -> 100%
+  mean 1.000 (4 of 4 scored) -> 1.000 (4 of 4 scored) (+0.000)   pass rate 100% -> 100%
   No regressions detected.
 ```
 

@@ -36,13 +36,40 @@ def _decided(cases: Sequence[CaseResult]) -> list[float | None]:
     return [c.score for c in cases if c.outcome in (PASS, FAIL)]
 
 
+def _scored(scores: Sequence[float | None]) -> int:
+    """How many items a `mean_of` over `scores` averaged: the count printed beside it."""
+    return sum(1 for s in scores if s is not None)
+
+
 def rounded(score: float | None) -> float | None:
     return None if score is None else round(score, 4)
 
 
+#: What a reader sees where a score or a mean is None. Not "-" and not 0.00: a dash in a
+#: column of numbers reads as a score too low to print.
+NOT_MEASURED = "not measured"
+
+
 def shown(score: float | None, spec: str = ".2f") -> str:
-    """A score for a reader: "-" where there is none, never a 0.00 in its place."""
-    return "-" if score is None else format(score, spec)
+    """A score for a reader: "not measured" where there is none, never a 0.00 in its place."""
+    return NOT_MEASURED if score is None else format(score, spec)
+
+
+def shown_mean(
+    mean: float | None, scored: int | None, of: int | None, spec: str = ".2f"
+) -> str:
+    """A mean for a reader, never without the number of items it was computed over (F53).
+
+    A mean leaves out what reached no verdict, so it can be computed over 3 cases of 17 none of
+    which passed and still read 0.73. Beside "3 of 17 scored" it cannot be read as the agent's
+    quality. A mean whose count was not recorded (a baseline or report written before the count
+    was) is not shown at all.
+    """
+    if mean is None:
+        return NOT_MEASURED
+    if scored is None or of is None or not scored:
+        return "not shown: its count was not recorded"
+    return f"{format(mean, spec)} ({scored} of {of} scored)"
 
 
 def _score(data: Mapping[str, Any]) -> float | None:
@@ -520,6 +547,8 @@ class RunReport:
             "errors": errors,
             "pass_rate": round(passed / total, 4) if total else 0.0,
             "mean_score": mean_of(_decided(self.cases)),
+            # The number of cases `mean_score` averaged. Never one without the other (F53).
+            "scored": _scored(_decided(self.cases)),
             "critical_failures": self.critical_failures,
             # Stated even at zero: beside a pass rate, silence would read as "all checked".
             "unmeasured_checks": self.unmeasured_checks,
@@ -563,6 +592,7 @@ class RunReport:
                 "passed": sum(1 for c in items if c.passed),
                 "pass_rate": round(sum(1 for c in items if c.passed) / len(items), 4),
                 "mean_score": mean_of(_decided(items)),
+                "scored": _scored(_decided(items)),
             }
             for suite, items in sorted(buckets.items())
         }
@@ -580,6 +610,7 @@ class RunReport:
             name: {
                 "cases": len(values),
                 "mean_score": mean_of(values),
+                "scored": _scored(values),
                 "failed": failures[name],
             }
             for name, values in sorted(scores.items())

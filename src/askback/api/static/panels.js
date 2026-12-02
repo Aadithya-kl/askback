@@ -339,9 +339,13 @@ const EvaluationPanel = {
         el('span', { class: 'muted' }, `baseline → ${this.activeRun}`)),
       el('div', { class: 'cards' },
         statCard('Verdict', result.passed ? 'PASS' : 'BLOCKED', result.passed ? 'pass' : 'fail'),
-        statCard('Mean score', fmt.score(result.candidate_mean)),
-        statCard('Change', `${result.mean_delta > 0 ? '+' : ''}${result.mean_delta.toFixed(3)}`,
-          result.mean_delta < 0 ? 'fail' : 'pass'),
+        statCard('Mean score', fmt.mean(result.candidate_mean, result.candidate_scored, result.candidate_total)),
+        // A difference of two means is shown only where both counts are known.
+        result.mean_delta === null || !result.baseline_scored || !result.candidate_scored
+          ? statCard('Change', 'not measured')
+          : statCard('Change', `${result.mean_delta > 0 ? '+' : ''}${result.mean_delta.toFixed(3)}`
+              + ` (${result.baseline_scored} → ${result.candidate_scored} scored)`,
+            result.mean_delta < 0 ? 'fail' : 'pass'),
         statCard('Regressed', result.regressed.length, result.regressed.length ? 'fail' : ''),
         statCard('Newly unmeasured or error', moved.length),
         statCard('Improved', result.improved.length, 'pass')),
@@ -371,11 +375,11 @@ const EvaluationPanel = {
     const suiteRows = Object.entries(report.by_suite || {}).map(([name, d]) => [
       name, d.total, d.passed,
       el('span', { class: `pill ${d.pass_rate === 1 ? 'pass' : 'fail'}` }, fmt.pct(d.pass_rate)),
-      fmt.score(d.mean_score),
+      fmt.mean(d.mean_score, d.scored, d.total),
     ]);
 
     const evaluatorRows = Object.entries(report.by_evaluator || {}).map(([name, d]) => [
-      name, d.cases, fmt.score(d.mean_score),
+      name, d.cases, fmt.mean(d.mean_score, d.scored, d.cases),
       el('span', { class: d.failed ? 'pill fail' : 'pill pass' }, d.failed),
     ]);
 
@@ -388,15 +392,15 @@ const EvaluationPanel = {
         statCard('Passed', s.passed, 'pass'),
         statCard('Failed', s.failed, s.failed ? 'fail' : ''),
         statCard('Pass rate', fmt.pct(s.pass_rate), s.failed ? 'fail' : 'pass'),
-        statCard('Mean score', fmt.score(s.mean_score)),
+        statCard('Mean score', fmt.mean(s.mean_score, s.scored, s.total)),
         statCard('Critical', s.critical_failures, s.critical_failures ? 'fail' : ''),
         statCard('Latency', fmt.ms(s.mean_latency_ms))),
 
       el('h3', { style: { margin: '4px 0 8px' } }, 'By suite'),
-      dataTable(['Suite', 'Cases', 'Passed', 'Rate', 'Score'], suiteRows, { numeric: [1, 2, 4] }),
+      dataTable(['Suite', 'Cases', 'Passed', 'Rate', 'Mean score'], suiteRows, { numeric: [1, 2] }),
 
       evaluatorRows.length ? el('h3', { style: { margin: '4px 0 8px' } }, 'By evaluator') : null,
-      evaluatorRows.length ? dataTable(['Evaluator', 'Scored', 'Mean', 'Failed'], evaluatorRows, { numeric: [1, 2, 3] }) : null,
+      evaluatorRows.length ? dataTable(['Evaluator', 'Graded', 'Mean', 'Failed'], evaluatorRows, { numeric: [1, 3] }) : null,
 
       failingRows.length ? el('h3', { style: { margin: '4px 0 8px' } }, 'Most frequent failing checks') : null,
       failingRows.length ? dataTable(['Check', 'Failures'], failingRows, { numeric: [1] }) : null,

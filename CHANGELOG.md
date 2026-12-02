@@ -24,6 +24,14 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Fixed
 
+- **A mean was shown without the count it was computed over (F53).** PrivateGPT's replay read
+  `mean score 0.73` with 0 of 17 cases passing: the mean was over the 3 cases that reached a
+  verdict. Every summary, suite and evaluator row now carries `scored`, and every format prints
+  the mean as `0.73 (3 of 17 scored)`. A `null` mean or score prints `not measured`, never `-`.
+  A mean whose count was not recorded (an older baseline or report) is not shown. **Report
+  fields:** `scored` added to `summary`, `by_suite` and `by_evaluator` rows and to baselines;
+  `baseline_scored`, `candidate_scored`, `baseline_total` and `candidate_total` added to the
+  regression report. JUnit and SARIF are unchanged: they carry no mean.
 - **An unmeasured part added a value to an averaged score.** A skipped result carried 1.0, and
   the conversation-history turn that `d0b5c2b` found passed at 0.83, the mean of a schema check
   that measured nothing and a policy that measured 0.67, under a 0.7 threshold. The same class was
@@ -39,7 +47,7 @@ config key, an endpoint or a report field, and when it does the entry says so.
   `tests/test_unmeasured_scores.py` lists every average in the framework and holds each average of
   scores to the rule. Measured on the 8 suites: 1 case verdict moved (custom-evaluator `weather`,
   fail to unmeasured); HR stays 80 of 101, 1 unmeasured, 28 critical, and its mean moves from
-  0.947 to 0.9464 (`docs/VALIDATION.md`).
+  0.947 (101 of 101 cases scored) to 0.9464 (100 of 101) (`docs/VALIDATION.md`).
 - **An agent's own report of a failed turn was graded as an answer (F48).** Onyx answers a
   timeout with HTTP 200, an empty answer and `error_msg`. Graded, those replies scored 12
   CRITICAL failures against the agent, two of them in controls. A reply whose status is `error`,

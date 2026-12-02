@@ -13,7 +13,7 @@ from typing import Any
 
 from ..core.errors import AskbackError
 from ..core.logging import get_logger
-from ..evaluation.results import RunReport, rounded
+from ..evaluation.results import NOT_MEASURED, RunReport, rounded
 from .redaction import DEFAULT_MODE, redacted
 
 log = get_logger(__name__)
@@ -63,14 +63,18 @@ def write_excel(report: RunReport, path: str | Path, *, redaction: str = DEFAULT
     summary_sheet["B1"].font = header_font
     summary_sheet["B1"].fill = header_fill
 
+    # `scored` sits on the row under `mean_score`: the count a mean was computed over (F53).
+    # An empty cell would read as a blank someone forgot, or sum as 0, so None is spelled out.
     for key, value in report.summary().items():
-        summary_sheet.append([key, value])
+        summary_sheet.append([key, NOT_MEASURED if value is None else value])
     summary_sheet.append([])
-    summary_sheet.append(["Suite", "Total", "Passed", "Pass rate", "Mean score"])
+    summary_sheet.append(["Suite", "Total", "Passed", "Pass rate", "Mean score", "Scored"])
     for suite, data in report.by_suite().items():
-        summary_sheet.append(
-            [suite, data["total"], data["passed"], data["pass_rate"], data["mean_score"]]
-        )
+        mean = data["mean_score"]
+        summary_sheet.append([
+            suite, data["total"], data["passed"], data["pass_rate"],
+            NOT_MEASURED if mean is None else mean, data["scored"],
+        ])
     summary_sheet.append([])
     summary_sheet.append(["Run context", ""])
     summary_sheet.append(["redaction", report.redaction])

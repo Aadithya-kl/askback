@@ -842,3 +842,34 @@ when unsent) is **superseded by the boundary test** in `tests/test_list_reads.py
 payloads, serialised reports read back, and code outside `src/`. The type change would catch
 only what mypy sees, and costs a breaking change to the adapter seam, the fourth, restarting the
 stability clock in `docs/api.md`. It buys weaker coverage at a higher price.
+
+---
+
+## 11. F53: a mean shown without the count it was computed over (score dilution), 2026-12-01
+
+Found reading the measurement of `4b9b594`, not on a new agent's replies.
+
+**What it is.** A mean is only as honest as its denominator, and the denominator was never
+printed. Before `4b9b594`, unmeasured and errored cases were averaged in (as 0.0, or as a skip's
+1.0) and diluted the mean toward a number nobody measured: PrivateGPT read **0.1294** over all 17
+cases, 14 of them errors. `4b9b594` took them out, which was right, and the dilution turned round:
+PrivateGPT now reads **0.7333 with 0 of 17 cases passing**, because the mean is over the 3 cases
+that reached a verdict (failures at 1.0, 0.6 and 0.6). Printed alone, as every format printed it
+(`mean score 0.73`), it reads as agent quality. Neither number could say what it averaged.
+
+**Mechanism.** Confident: `RunReport.summary()`, `by_suite()` and `by_evaluator()` returned
+`mean_score` and no count, and every renderer (console, JSON, HTML, Markdown, Excel, the dashboard,
+the regression line, the baseline) printed or stored it bare. A `null` mean printed as `-` (`–` on
+the dashboard), which in a column of scores reads as one too low to print. JUnit and SARIF carry
+no mean.
+
+**Rule.** A mean never appears without the number of items it averaged: `scored` beside
+`mean_score` in every summary, suite and evaluator row, rendered as `0.73 (3 of 17 scored)`. A
+`null` mean renders `not measured`, never 0.00 and never a dash. A mean whose count was not
+recorded (a baseline or report written before F53) is not shown. The difference of two means is
+shown only where both counts are.
+
+**Not closed here.** The regression gate still compares a baseline mean with a candidate mean
+over different counts. That is a gating question, not a rendering one; it is noted, not changed.
+The reports committed under `examples/validation/*/report/` keep their bare means, as written
+("Reading a stored report against a fresh load", `docs/VALIDATION.md`).

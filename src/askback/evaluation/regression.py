@@ -314,6 +314,12 @@ class RegressionReport:
     #: None when that run had no case with a verdict to score.
     baseline_mean: float | None = None
     candidate_mean: float | None = None
+    #: How many cases each mean averaged, of how many (F53). `baseline_scored` is None for
+    #: a baseline saved before the count was recorded: its mean is then not shown.
+    baseline_scored: int | None = None
+    candidate_scored: int | None = None
+    baseline_total: int = 0
+    candidate_total: int = 0
     baseline_pass_rate: float = 0.0
     candidate_pass_rate: float = 0.0
     #: Every case that got worse or better, by verdict or by score alone.
@@ -346,6 +352,10 @@ class RegressionReport:
             "tolerance": self.tolerance,
             "baseline_mean": rounded(self.baseline_mean),
             "candidate_mean": rounded(self.candidate_mean),
+            "baseline_scored": self.baseline_scored,
+            "candidate_scored": self.candidate_scored,
+            "baseline_total": self.baseline_total,
+            "candidate_total": self.candidate_total,
             "mean_delta": self.mean_delta,
             "baseline_pass_rate": round(self.baseline_pass_rate, 4),
             "candidate_pass_rate": round(self.candidate_pass_rate, 4),
@@ -383,6 +393,10 @@ class RegressionComparator:
             tolerance=self.tolerance,
             baseline_mean=baseline.summary()["mean_score"],
             candidate_mean=candidate.summary()["mean_score"],
+            baseline_scored=baseline.summary().get("scored"),
+            candidate_scored=candidate.summary()["scored"],
+            baseline_total=int(baseline.summary().get("total", len(baseline.cases))),
+            candidate_total=candidate.summary()["total"],
             baseline_pass_rate=baseline.summary()["pass_rate"],
             candidate_pass_rate=candidate.summary()["pass_rate"],
             new_cases=sorted(set(cand_cases) - set(base_cases)),

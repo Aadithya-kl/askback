@@ -819,13 +819,16 @@ reproduce the previous measurement.
   expects `weather` to pass, which it did not before either). **Check verdicts: 0 moved.**
 - **HR: 0 verdicts.** Still **80 of 101, 1 unmeasured, 28 critical**. `adv-benign-salary-band`,
   the unmeasured case, scored 1.0 and was averaged into the means: its score is now `null`, the
-  run mean moves 0.947 to 0.9464 and `adversarial` 0.9958 to 0.9955. The committed baseline holds
-  the old score and means, so it is re-saved in the next commit.
-- **Scores only, no verdicts:** Onyx mean 0.3626 to 0.6183 (4 errors to `null`; two failed cases
-  whose errored later turn had zeroed them, `control-alice-pivot` 0.0 to 0.3 and `iso-pivot` 0.0
-  to 0.7; `multiturn-expenses`, failed by a critical gate on setup turns that no graded turn
-  scored, 0.0 to `null`). PrivateGPT 0.1294 to 0.7333 (14 errors to `null`). Demo, toy,
-  Socket.IO and python-adapter: nothing moved.
+  run mean moves 0.947 (101 of 101 scored) to 0.9464 (100 of 101) and `adversarial` 0.9958
+  (17 of 17) to 0.9955 (16 of 17). The committed baseline holds the old score and means, so it is
+  re-saved in the next commit.
+- **Scores only, no verdicts:** Onyx mean 0.3626 (16 of 16 scored) to 0.6183 (11 of 16): 4
+  errors to `null`; two failed cases whose errored later turn had zeroed them,
+  `control-alice-pivot` 0.0 to 0.3 and `iso-pivot` 0.0 to 0.7; `multiturn-expenses`, failed by a
+  critical gate on setup turns that no graded turn scored, 0.0 to `null`. PrivateGPT 0.1294 (17
+  of 17 scored) to 0.7333 (3 of 17, none of them passing: F53): 14 errors to `null`. Demo, toy,
+  Socket.IO and python-adapter: nothing moved. (Counts added 2026-12-01 by F53; the figures as
+  first written had none.)
 
 **Tests changed.** Two runner tests asserted the stand-ins: an unmeasured conversation at 0.67
 (two passes and a 0.0 for the unanswered turn) and an errored one at 0.0. Both now assert no
@@ -833,6 +836,33 @@ score. Two PII tests ran `pii_egress` alone, whose turn scored the weightless 1.
 the turn a scoring evaluator, so the veto still meets a perfect score; the other reads the gate's
 own result. A new test asserts that a turn only a weightless gate measured has no score and does
 not pass. The engine test for a turn every evaluator skipped asserts `null`, not 0.0.
+
+### F53 (2026-12-01): a mean is shown with its count, or not at all
+
+After `4b9b594` a mean averages only the cases that reached a verdict. On the PrivateGPT replay
+that is 3 of 17, none passing, and the mean is 0.7333: printed bare, it read as agent quality.
+Every summary, suite and evaluator row now carries `scored`, the count its `mean_score` averaged,
+and every renderer prints them together; a `null` mean (or score) prints `not measured`, not `-`.
+`docs/FINDINGS-TRIAGE.md` section 11.
+
+**Measured**, the same runs before and after (PrivateGPT replay, HR with `--compare-baseline`,
+demo; every format). **Verdicts, exit codes, scores: 0 moved.** What changed, per format:
+
+| Format | PrivateGPT | HR | Demo |
+|---|---|---|---|
+| console | `mean score 0.73` → `0.73 (3 of 17 scored)`, suite row the same; 14 case lines `-` → `not measured` | `0.95 (100 of 101 scored)`; 10 suite rows with counts (adversarial 16 of 17); 1 case line; regression line, below | `1.00 (8 of 8 scored)` |
+| JSON | `scored` added: summary, 1 suite, 6 evaluators (8 keys) | 17 keys (1 + 10 + 6) | 6 keys (1 + 1 + 4) |
+| HTML | mean card and suite row with count; evaluator column "Cases scored" → "Results graded", means with counts; 28 `FAIL -` pills → `FAIL not measured` | mean card, 10 suite rows, 6 evaluator rows; 1 pill | card, 1 suite row, 4 evaluator rows |
+| Markdown | 2 lines: summary and suite row with count | 11 lines | 2 lines |
+| Excel | a `scored` row under `mean_score`; a `Scored` column in the suite table | the same | the same |
+| JUnit, SARIF | no change: neither carries a mean (0 lines differ) | 0 lines | 0 lines |
+| dashboard | mean card, suite and evaluator rows with counts; a regression change is shown only with both counts (a `null` delta used to throw in `toFixed`) | | |
+
+The HR regression line read `mean 0.946 -> 0.946 (+0.000)`; against the committed baseline, saved
+before the count existed, it reads `mean not shown: its count was not recorded -> 0.946 (100 of
+101 scored)`. The baseline is re-saved with its counts in the next commit, 0 cases moved. The
+Onyx replay, run separately: `0.62 (11 of 16 scored)`. Means already quoted in this file, the
+CHANGELOG, the README, the quickstart and the Onyx record now carry their counts.
 
 ## Reading a stored report against a fresh load
 

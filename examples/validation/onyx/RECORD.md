@@ -283,7 +283,8 @@ route (F46).
 | **1** (`clarify-required-days`) | HTTP 504 after 300.1 s (A12) | no |
 | **3** (`clarify-forbidden-answerable`, `control-expects-route`, `control-expects-doc`) | HTTP 200, empty `answer`, `error_msg` "Request timed out" after 60.6 s | **yes, as empty replies** (F48) |
 
-The report's summary line reads 0 of 16, mean score 0.00, exit 1. **Do not read it as a result
+The report's summary line reads 0 of 16, mean score 0.00, exit 1 (that 0.00 averaged all 16
+cases, errors in as 0.0; the line printed no count then, F53). **Do not read it as a result
 about Onyx**, and it is not comparable with the other agents' tables: 13 cases were never graded,
 and the 3 graded ones graded a timeout.
 

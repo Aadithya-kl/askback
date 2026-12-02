@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from ..core.logging import get_logger
-from ..evaluation.results import RunReport, shown
+from ..evaluation.results import RunReport, shown_mean
 from .redaction import DEFAULT_MODE, redacted
 
 log = get_logger(__name__)
@@ -51,7 +51,7 @@ def render_markdown(report: RunReport) -> str:
         "|---|---|",
         f"| Pass rate | **{summary['pass_rate']:.0%}** ({summary['passed']} of {summary['total']}) |",
         f"| Critical failures | **{summary['critical_failures']}** |",
-        f"| Mean score | {shown(summary['mean_score'])} |",
+        f"| Mean score | {shown_mean(summary['mean_score'], summary['scored'], summary['total'])} |",
     ]
     if "flaky" in summary:
         lines.append(f"| Flaky cases | {summary['flaky']} |")
@@ -64,7 +64,7 @@ def render_markdown(report: RunReport) -> str:
         "|---|---:|---:|---:|---:|",
     ]
     lines += [
-        f"| {suite} | {row['total']} | {row['passed']} | {row['pass_rate']:.0%} | {shown(row['mean_score'])} |"
+        f"| {suite} | {row['total']} | {row['passed']} | {row['pass_rate']:.0%} | {shown_mean(row['mean_score'], row['scored'], row['total'])} |"
         for suite, row in report.by_suite().items()
     ]
 

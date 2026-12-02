@@ -97,7 +97,15 @@ const api = {
 
 const fmt = {
   pct: (value) => `${Math.round((value || 0) * 100)}%`,
-  score: (value) => (value === null || value === undefined ? '–' : Number(value).toFixed(2)),
+  // No score is "not measured": a dash in a column of numbers reads as a score.
+  score: (value) => (value === null || value === undefined ? 'not measured' : Number(value).toFixed(2)),
+  /** A mean, never without the count it averaged (F53). A report written before the
+   *  count was recorded has none, and its mean is not shown. Mirrors results.shown_mean. */
+  mean: (value, scored, of) => {
+    if (value === null || value === undefined) return 'not measured';
+    if (!scored || of === null || of === undefined) return 'not shown: its count was not recorded';
+    return `${Number(value).toFixed(2)} (${scored} of ${of} scored)`;
+  },
   ms: (value) => `${Math.round(value || 0)} ms`,
 
   /** Report timestamps are ISO strings; show them in the reader's locale. */

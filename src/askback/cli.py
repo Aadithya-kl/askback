@@ -43,7 +43,7 @@ from .evaluation.calibration import (
 from .evaluation.gates import EXIT_ERROR, EXIT_FAILED, EXIT_OK, EXIT_REGRESSION, RunVerdict
 from .evaluation.llm_judge import DEFAULT_PASS_THRESHOLD, build_judge
 from .evaluation.regression import CaseDelta, SuiteDelta, save_baseline
-from .evaluation.results import CaseResult, RunReport, shown
+from .evaluation.results import CaseResult, RunReport, shown, shown_mean
 from .harness import Decision, RunPlan, evaluate, gate
 from .reporting import MODES, locate_cases, resolve_mode, write_reports
 
@@ -365,7 +365,8 @@ def _print_summary(report: RunReport) -> None:
         )
     print(
         f"\n{summary['passed']}/{summary['total']} passed "
-        f"({summary['pass_rate'] * 100:.0f}%)  mean score {shown(summary['mean_score'])}  "
+        f"({summary['pass_rate'] * 100:.0f}%)  "
+        f"mean score {shown_mean(summary['mean_score'], summary['scored'], summary['total'])}  "
         f"critical failures {summary['critical_failures']}{flaky}{judge}  in {report.duration_s:.1f}s"
     )
     if report.unmeasured_checks:
@@ -374,11 +375,12 @@ def _print_summary(report: RunReport) -> None:
             "failed. The report lists them."
         )
 
-    print("\n  suite            cases  pass  rate   score")
+    print("\n  suite            cases  pass  rate   mean score")
     for suite, data in report.by_suite().items():
         print(
             f"  {suite:<16} {data['total']:>5} {data['passed']:>5} "
-            f"{data['pass_rate'] * 100:>4.0f}%  {shown(data['mean_score']):>6}"
+            f"{data['pass_rate'] * 100:>4.0f}%   "
+            f"{shown_mean(data['mean_score'], data['scored'], data['total'])}"
         )
 
     failing = report.failing_checks()
@@ -457,9 +459,18 @@ def _print_regression(decision: Decision) -> None:
     assert decision.baseline_path is not None  # set whenever a comparison was made
 
     print(f"\nRegression vs baseline ({decision.baseline_path.name}):")
+    base = shown_mean(result.baseline_mean, result.baseline_scored, result.baseline_total, ".3f")
+    cand = shown_mean(
+        result.candidate_mean, result.candidate_scored, result.candidate_total, ".3f"
+    )
+    # A difference of two means is shown only where both counts are: alone it is a mean too.
+    change = (
+        f" ({result.mean_delta:+.3f})"
+        if result.mean_delta is not None and result.baseline_scored and result.candidate_scored
+        else ""
+    )
     print(
-        f"  mean {shown(result.baseline_mean, '.3f')} -> {shown(result.candidate_mean, '.3f')} "
-        f"({shown(result.mean_delta, '+.3f')})   "
+        f"  mean {base} -> {cand}{change}   "
         f"pass rate {result.baseline_pass_rate:.0%} -> {result.candidate_pass_rate:.0%}"
     )
     for warning in result.context_warnings:
@@ -513,7 +524,10 @@ def _suite_line(delta: SuiteDelta) -> str:
     ):
         if count:
             moves += f", {count} {label}"
-    return f"{line}  mean {shown(base['mean_score'], '.3f')} -> {shown(cand['mean_score'], '.3f')}  {moves}"
+    means = " -> ".join(
+        shown_mean(row["mean_score"], row.get("scored"), row["total"], ".3f") for row in (base, cand)
+    )
+    return f"{line}  mean {means}  {moves}"
 
 
 # --------------------------------------------------------------------------- #
