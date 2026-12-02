@@ -87,9 +87,9 @@ Phase 1 — first contact with a real agent
 - [x] `1.5` Third real agent: PrivateGPT — `7577ce4`, `8e9e40b`
 - [x] `1.6` Fourth real agent: Onyx — `e20411f`, `e7b75c4`. **The record is partial, by its own account:** one graded run, each question asked once, and the mid-conversation pivot never sent. In that run 12 of 16 cases errored before grading on the default tool mapping (F47), 1 hit Onyx's 300 s proxy timeout and 3 empty timeout replies were graded (F48), so the run itself reached no verdict about Onyx. The fixed config was never run live; the second run was stopped and is not part of the record. **Re-read 2026-12-02:** after F47, F48, F52 and F38, the committed config on a replay of run 1's wire (not a new run) gives **6 of 16 passing, 7 errors, 3 critical failures**. Those are verdicts on one draw per question, from a replay; they are not a pass rate for Onyx, and not comparable with the other records' counts. Done-when ("the record is complete, including the evaluators that skipped and why") is met for what ran: every section is filled and says what was not measured
 - [-] `1.8` Fix what contact broke, measuring each verdict change — landed: `56470e9` (F48, F21, F22), `d4f90c5` (P1); F28 `[~]` (`5248a34`), waiting on a suite that declares a control and a run where that control fails; `5415c68` (F49), `29e44ee` + `6fce5aa` (F51), `4d11384` (F50), `1074941` (F36), `2959d0c` (one case-outcome precedence: fail > error / unmeasured > pass), `73893c5` (F9's absent-status half), `7452571` (F9's list half, Decision 2's boundary test), `d0b5c2b` (F4 completed: a `schema_valid` with a part unmeasured is unmeasured, not a pass), `4b9b594` + `f85d2c1` (an unmeasured part adds no value to an averaged score), F53 (a mean never shown without its count), F47 (a mapping reads only declared keys), F52 (an undeclared `side_effecting_tools` is unmeasured, not a failure), F37 `[~]` (`6dc9ece`, `text` selected from typed blocks, as declared), landed and test-verified, effect unobserved against a live agent: closes when a live PrivateGPT run reaches `multiturn-key-tier` turn 2, F38 (list items read through declared per-item keys), F54 (a check never passes on an empty list that could hide its defect; item 14, taken ahead of stage 4)..
-- [ ] `1.7` Fifth real agent: Dify — **deliberately moved after 1.8, 2026-11-30** (see 1.3 – 1.7)
-- [ ] `1.9` Rewrite the README Status table against the evidence
-- [ ] `1.10` Publish the findings report
+- [ ] `1.7` Fifth real agent: Dify — **deliberately moved after 1.8, 2026-11-30; after 1.10 as well, 2026-12-02** (see 1.3 – 1.7)
+- [ ] `1.10` Publish the findings report — **moved ahead of 1.7 and 1.9, 2026-12-02**, covering four agents (see 1.10). Outline at `docs/FINDINGS.md`; replay script `examples/validation/replay.py`
+- [ ] `1.9` Rewrite the README Status table against the evidence — **after 1.10, 2026-12-02**
 
 Phase 2 — a finding in sixty seconds
 - [ ] `2.0` Streaming transports: SSE, WebSocket, streaming HTTP  ← **sized by Phase 1**
@@ -892,7 +892,26 @@ and none claims more than five agents' worth of evidence.
 
 **Why.** This is the artifact that travels. Not the framework — the findings.
 
+**Reordered 2026-12-02: 1.10 runs before 1.7 and 1.9, deliberately.** Not a slip and not a
+hardware wait. The report is the test of whether the story holds: what the harness got wrong, by
+mechanism, each claim with its fix commit and its measurement. Writing it before a fifth agent is
+stood up finds out, while Dify is still unrun, whether that account survives being written down
+with its denominators. If it does not, 1.7's suite and `PREDICTIONS.md` are written against a
+corrected story and not a flattering one. 1.9 follows because it states the same evidence in the
+README and should quote the report, not precede it.
+
+**1.10 covers four agents, not five.** Ollama, Open WebUI, PrivateGPT and Onyx. Dify is unrun,
+and the report says so under its limitations; it does not say "five". 1.9's Done-when ("none
+claims more than five agents' worth of evidence") is unchanged and still holds, as four is fewer.
+The "five" below is the plan's original text and is read as four until 1.7 lands.
+
 **Touches.** `docs/FINDINGS.md` (new) or a blog post, plus a README link.
+*Widened 2026-12-02, visibly:* `examples/validation/replay.py` (new, one file, no
+`src/` change), and the Reproduce sections of the Onyx and PrivateGPT records and
+`examples/validation/README.md`, which point at it. Reason: findings measured on a replay of the
+committed wire (`docs/VALIDATION.md`) could not be reproduced by a reader in two commands, since
+the server that served the wire back was never committed. Ollama's and Open WebUI's findings
+reproduce from their committed reports and configs, which need no replay.
 
 **Do.** Write up what five open-source chatbots actually did: the invented policies with
 citations, the escalations that reached nobody, the cross-user answers, the turn-1 facts
