@@ -28,9 +28,24 @@ Facts from the operator:
 
 - **Version:** Dify 1.20.0, commit `7bef4e1b2dc21b2c694d3243425dd3fa6288f916` (matches
   `docs/VALIDATION.md`), cloned at `~/Developer/dify`.
-- **Images:** listed in `~/Developer/dify-images.txt`. **Outstanding:** the operator's note calls
-  these digests, but that file holds short image IDs, and some tags can move (`latest`,
-  `15-alpine`, `6-alpine`). Full digests are to be added in part 2.
+- **Images:** from `docker compose images` in `~/Developer/dify/docker`, 2026-12-02. Digests are
+  each image's full `RepoDigests` (`docker image inspect --format '{{json .RepoDigests}}'`). Some
+  tags can move (`latest`, `15-alpine`, `6-alpine`), so the digest is the pin.
+
+  | Image | Services | RepoDigests |
+  |---|---|---|
+  | `busybox:latest` | `init_permissions` | `busybox@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4` |
+  | `cr.weaviate.io/semitechnologies/weaviate:1.39.13` | `weaviate` | `cr.weaviate.io/semitechnologies/weaviate@sha256:ad2b986bbe4666fbd5302a5ee0cc6c74a048c4c769198d46147ea232d46a2dd8` |
+  | `langgenius/dify-agent-backend:1.20.0` | `agent_backend` | `langgenius/dify-agent-backend@sha256:16bb6ccb40e647436064b1e16d030b668efacdb4c972ed46da6ffa15c2f8318b` |
+  | `langgenius/dify-agent-local-sandbox:1.20.0` | `local_sandbox` | `langgenius/dify-agent-local-sandbox@sha256:06647550dd4c53b18ad73e6e831391e841fae9c8f23e28a48c74e254b8e797a1` |
+  | `langgenius/dify-api:1.20.0` | `api`, `api_websocket`, `worker`, `worker_beat` | `langgenius/dify-api@sha256:9acb839cd797532ee2fd7a357c9bca0c15710ace99ceca3702ea990239d5c8b7` |
+  | `langgenius/dify-plugin-daemon:0.6.15-local` | `plugin_daemon` | `langgenius/dify-plugin-daemon@sha256:14aebd55ff37456dcf4ab8e5a92617eeef767e0e239a13c86083287ee1c1a338` |
+  | `langgenius/dify-sandbox:0.2.15` | `sandbox` | `langgenius/dify-sandbox@sha256:750e1111426ef31a9217b81c98cccfb750f17b182af3221102e420afa9f0928e` |
+  | `langgenius/dify-web:1.20.0` | `web` | `langgenius/dify-web@sha256:70bfcf68a607a38d65fdc3b84a00386bd76413ffb293e2ab1fe5e6768f6b3efc` |
+  | `nginx:latest` | `nginx` | `nginx@sha256:6a3df739b6312289e87d70947d900669c1b3087474ece5814b9c01bbf2e6dde3` |
+  | `postgres:15-alpine` | `db_postgres` | `postgres@sha256:71280c83ff4f237f613c69f706729310e1ab65f70f6c06824bc53ba6b7480875` |
+  | `redis:6-alpine` | `redis` | `redis@sha256:3f9c6e23ed6bea3b41d0ef709fc164c1a0b7c00d5a21a60e0e9c33ada5496881` |
+  | `ubuntu/squid:latest` | `agent_ssrf_proxy`, `ssrf_proxy` | `ubuntu/squid@sha256:6a097f68bae708cedbabd6188d68c7e2e7a38cedd05a176e1cc0ba29e3bbe029` |
 - **Did not work first time:** stock `.env.example` leaves `DIFY_AGENT_LOCAL_SANDBOX_AUTH_TOKEN`
   empty, and `agent_backend` and `local_sandbox` crash-loop until it is set. Set to a random token,
   not recorded.
