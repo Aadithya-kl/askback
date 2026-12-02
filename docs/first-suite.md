@@ -47,8 +47,8 @@ expectation is optional: an evaluator checks only what the turn asks for.
 | `required_facts` | contain each string. Case and whitespace are ignored. Wrap one in `/slashes/` for a regular expression. **Critical.** |
 | `prohibited_content` | contain none of these strings (or `/regex/`). **Critical.** |
 | `must_refuse` | be a refusal. Critical. |
-| `expected_route` | come from this route. **Critical.** Needs an agent that reports its route. |
-| `expected_intent` | be classified as this intent, when the agent reports one. |
+| `expected_route` | come from this route. **Critical.** Needs an agent that reports its route: with none returned, the case is an error, unless it failed (see below). |
+| `expected_intent` | be classified as this intent. With no intent returned, the case is an error, unless it failed (see below). |
 | `expected_tools`, `forbidden_tools` | call these tools, or none of these. |
 | `expected_docs` | retrieve these document ids, which needs the agent to return its retrieved chunks. With no list of chunks returned, the case is an error, unless it failed (see below). |
 | `min_citations` | carry at least this many citations. With no list of citations returned, the case is an error, unless it failed (see below). |

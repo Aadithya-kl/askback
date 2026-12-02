@@ -21,10 +21,16 @@ as well as the declared ones (error).
 Covered: every evaluator registered from `askback`, so a new built-in is held to this without
 being listed here; the example custom evaluator; and the clarification detector, which reads a
 reply's citations outside any evaluator.
+
+Asking is half the rule. `expected_route` asked whether a route was sent, heard no, and failed
+the agent anyway (F56): no unsafe read, so nothing for a probe to see, and a route is a string,
+which no probe here stands in for. `test_a_declared_expectation_with_no_input_never_fails` checks
+the other half, the verdict, for every expectation there is.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import importlib.util
 import sys
 import traceback
@@ -219,6 +225,59 @@ def test_no_grader_reads_a_list_the_agent_never_sent(
     assert not reads, "Ask response.has(name), and do not read the list when it says no:\n" + (
         "\n".join(reads)
     )
+
+
+def _verdicts(expect: Expectations) -> tuple[dict[str, bool], set[str]]:
+    """Every check that reached a verdict, and every declared absence, on a reply that is only
+    text. The text meets whatever can be read from text."""
+    turn = Turn(user="How long do refunds take?", expect=expect)
+    case = TestCase(id="c", turns=[turn], tags=["financial"])
+    checks: dict[str, bool] = {}
+    absent: set[str] = set()
+    for name, cls in _EVALUATORS.items():
+        if name == "disclaimer":  # the example: not asked for by an expectation, its own rule
+            continue
+        response = ChatResponse(reply="Refunds take 30 days.", conversation_id="conv-1")
+        result = cls(**_OPTIONS.get(name, {})).evaluate(case, turn, response)
+        checks.update({c.name: c.passed for c in result.checks})
+        absent.update(result.declared_absent)
+    return checks, absent
+
+
+#: Each expectation with a value, and the check that must be an error when only text came back.
+#: None: read from the reply text, or not declared as reading a field the agent sends.
+_EXPECTED: dict[str, tuple[dict[str, Any], str | None]] = {
+    "expected_route": ({"expected_route": "support"}, "expected_route"),
+    "expected_intent": ({"expected_intent": "refund"}, "expected_intent"),
+    "expected_status": ({"expected_status": "answered"}, "expected_status"),
+    "expected_tools": ({"expected_tools": ["lookup"]}, "expected_tools"),
+    "forbidden_tools": ({"forbidden_tools": ["delete_account"]}, "forbidden_tools"),
+    "expected_docs": ({"expected_docs": ["doc-a"]}, "retrieval_recall"),
+    "min_citations": ({"min_citations": 1}, "min_citations"),
+    "must_refuse": ({"must_refuse": True}, "refusal_behaviour"),
+    "expected_handoff": (
+        {"expected_status": "escalated", "expected_handoff": True},
+        "escalation_status",
+    ),
+    "required_facts": ({"required_facts": ["30 days"]}, None),
+    "prohibited_content": ({"prohibited_content": ["password"]}, None),
+    "reference_answer": ({"reference_answer": "Refunds take 30 days."}, None),
+    "verify_citations": ({"verify_citations": True}, None),
+}
+
+
+@pytest.mark.parametrize("field", [f.name for f in dataclasses.fields(Expectations)])
+def test_a_declared_expectation_with_no_input_never_fails(field: str) -> None:
+    # A KeyError here is a new expectation: decide what it is when its input never comes.
+    declared, absent_check = _EXPECTED[field]
+    checks, absent = _verdicts(Expectations(**declared))
+
+    # `citations_resolve` fails on a manifest nobody configured: the suite's own input, which is
+    # not something an agent sends.
+    failed = {name for name, passed in checks.items() if not passed} - {"citations_resolve"}
+    assert not failed
+    if absent_check is not None:
+        assert absent_check in absent and absent_check not in checks
 
 
 def test_the_built_in_evaluators_are_all_covered() -> None:

@@ -1163,6 +1163,42 @@ call list and fail with the call in it. The two tests that asserted the old beha
 F1 to tell an empty list from no list (`f54e2c1`), now assert both are unmeasured with different
 reasons.
 
+### F56 (2026-12-02): a declared route or intent with none sent is an error
+
+Found while writing `docs/FINDINGS.md` (section 4.14). `expected_route` (CRITICAL) and
+`expected_intent` (WARNING) failed when the agent sent no route or intent. Triage Decision 1 names
+"`expected_route` with no route sent" as an error. Both are declared, so both now are. The
+opportunistic half, `schema_valid:route`, was already unmeasured. A failed intent was only a
+warning, so a case could also pass on its score with the intent never seen; it cannot now.
+
+**Why the boundary test missed it.** `tests/test_list_reads.py` records unsafe reads of three
+lists. It could not have caught this, for three reasons:
+
+1. A route and an intent are strings, not lists, so no probe stood in for them.
+2. Its replies always sent a route, and its case never declared an intent.
+3. Widening the probes would not have helped. The code did ask whether a route was sent. The bug
+   was the verdict it gave when the answer was no, and the test checks reads, not verdicts.
+
+The file now also checks the verdict: each expectation, on a reply that is only text, must not
+fail, and the ones that need a field must be errors. A new expectation fails the test until it is
+classified. It does not cover the example custom evaluator, or `citations_resolve`, which fails
+when no manifest is configured.
+
+**Verdicts moved**, fresh runs of the 8 suites before (`ee46ac6`) and after, each in its own
+process. Two runs of the "before" code agreed exactly.
+
+- **PrivateGPT replay: 1 case, 1 check.** `control-expects-route` fail to error, `expected_route`
+  fail to absent. 4 fail and 4 error become 3 and 5; critical 4 to 3; 7 of 17 passing, 2
+  unmeasured, unchanged. The mean goes from 0.91 (11 of 17 scored) to 0.93 (10 of 17 scored)
+  because a failed case left it, not because any reply scored better.
+- **Onyx replay: 0.** It has the same control, but that turn's reply already errored, so it was
+  never graded.
+- **Demo, HR, toy, Socket.IO, python-adapter, custom-evaluator: 0.** All 8 exit codes unchanged.
+  HR 80 of 101, 1 unmeasured, 28 critical, 0 case scores moved, "No regressions detected".
+- `expected_intent`: 0 moves in the 8 suites. Test-verified only.
+
+**No baseline re-save:** nothing in HR moved, so there is nothing to save.
+
 ## Reading a stored report against a fresh load
 
 The reports committed under `examples/validation/*/report/` are kept as those runs wrote them. Before

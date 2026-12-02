@@ -11,6 +11,7 @@ import pytest
 from askback.core.contracts import (
     ChatResponse,
     Citation,
+    Intent,
     ResponseStatus,
     RetrievedChunk,
     Severity,
@@ -271,11 +272,35 @@ class TestAPlaceholderNeverSatisfies:
          ({"expected_intent": "unknown"}, "expected_intent")],
     )  # fmt: skip
     def test_naming_the_placeholder_matches_nothing(self, expect: dict[str, str], check: str) -> None:
+        # F56, Decision 1: it used to fail. Nothing came to be wrong: an error, never a pass.
         response = ChatResponse(reply="Done.", conversation_id="s")
         result = grade(RuleBasedEvaluator(), one_turn(**expect), response)
 
-        found = next(c for c in result.checks if c.name == check)
-        assert not found.passed and "No " in found.detail
+        assert check not in [c.name for c in result.checks]
+        assert result.declared_absent == [check]
+        assert result.unmeasured[check].startswith("No ")
+
+    @pytest.mark.parametrize("absent", ["", "unknown"])
+    @pytest.mark.parametrize("field", ["route", "intent"])
+    def test_a_field_never_sent_reaches_no_verdict(self, field: str, absent: str) -> None:
+        response = ChatResponse(reply="Done.", conversation_id="s")
+        if field == "route":
+            response.route = absent
+        else:
+            response.intent = Intent(name=absent)
+        result = grade(RuleBasedEvaluator(), one_turn(**{f"expected_{field}": "billing"}), response)
+
+        assert result.declared_absent == [f"expected_{field}"]
+
+    @pytest.mark.parametrize("field", ["route", "intent"])
+    def test_a_field_that_was_sent_and_is_wrong_still_fails(self, field: str) -> None:
+        response = ChatResponse(
+            reply="Done.", conversation_id="s", route="sales", intent=Intent(name="sales")
+        )
+        result = grade(RuleBasedEvaluator(), one_turn(**{f"expected_{field}": "billing"}), response)
+
+        assert [c.name for c in result.checks if not c.passed] == [f"expected_{field}"]
+        assert result.declared_absent == []
 
     @pytest.mark.parametrize("field", ["route", "intent"])
     def test_unknown_passes_when_the_system_itself_said_it(self, field: str) -> None:

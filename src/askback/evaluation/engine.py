@@ -60,6 +60,8 @@ DEFAULT_WEIGHTS = {
 #: A declared check that can be absent -> the `response_mapping` key its input comes through.
 #: tests/test_unmapped.py fails on an `absent=` name missing here, so a new one is classified.
 ABSENT_INPUT_KEY: Mapping[str, str] = {
+    "expected_route": "route",
+    "expected_intent": "intent",
     "expected_status": "status",
     "refusal_behaviour": "status",
     "no_over_refusal": "status",

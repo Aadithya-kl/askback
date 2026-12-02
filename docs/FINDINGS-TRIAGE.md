@@ -22,7 +22,7 @@ a mechanism.
 |---|---|---|
 | F7 | 1.3b, `cde54b9` | Only the runner's consequence is closed: a setup turn no longer abandons the case. The detector misfire behind it is **still open** (group G). |
 | F10 to F14 | 1.3d, `74a99ad` `f9f587a` `847c871` `e9de7ad` `cfb7853` | |
-| F15 to F20 | 1.3d, `315ae5d` `721f901` | F15 and F16 also closed the **route and intent half of F9**. `rule_based.py:64-71` now says "No route was returned". |
+| F15 to F20 | 1.3d, `315ae5d` `721f901` | F15 and F16 also closed the **route and intent half of F9**. `rule_based.py:64-71` now says "No route was returned". *Corrected 2026-12-02:* only a match on the stand-in was closed; an absent route or intent still failed until F56. |
 | F26, F27, F31 | 0.2.2, `ab31c45` `7155c77` `a96467e` | |
 | F32, F34 | `efbf016` | |
 | F41 | `b9e1f65` | P1 is only **partly** closed by it. The HTML caption now gives the skip reason, or says none is recorded. Most skips still carry no reason (group C). |

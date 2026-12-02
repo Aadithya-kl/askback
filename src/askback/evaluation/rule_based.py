@@ -14,8 +14,8 @@ fails it.
 
 For the same reason a stand-in never satisfies an expectation, one that names it included.
 `expected_route: unknown` against a reply with no route would match absence to absence and
-measure nothing. It fails, as any expected route or intent does when none was returned;
-"unknown" passes only when the system itself reported it.
+measure nothing. Any expected route or intent with none returned is an error, not a failure
+(F56); "unknown" passes only when the system itself reported it.
 
 `min_citations` with no list of citations sent counts nothing: the case declared it and the
 input never came, so the turn is an error, not a failure (finding F36). A list sent empty fails.
@@ -69,32 +69,31 @@ class RuleBasedEvaluator(Evaluator):
         unmeasured: dict[str, str] = {}
 
         # --- routing --------------------------------------------------------- #
-        if expect.expected_route:
-            actual = response.route
-            sent = actual != "unknown" or "route" in response.reported
+        # Declared, so with none sent the turn is an error (F56, Decision 1). The intent check is
+        # only a warning: failing it could leave the turn to pass on its score.
+        if expect.expected_route and not _sent(response.route, "route", response):
+            unmeasured["expected_route"] = "No route was returned, so no expected route can be matched."
+        elif expect.expected_route:
             checks.append(
                 self.check(
                     "expected_route",
-                    sent and actual == expect.expected_route,
-                    detail=f"Routed to {actual!r}."
-                    if sent
-                    else "No route was returned, so no expected route can be matched.",
+                    response.route == expect.expected_route,
+                    detail=f"Routed to {response.route!r}.",
                     severity=Severity.CRITICAL,
                     expected=expect.expected_route,
-                    actual=actual,
+                    actual=response.route,
                 )
             )
 
-        if expect.expected_intent:
-            sent = response.intent.name != "unknown" or "intent" in response.reported
+        if expect.expected_intent and not _sent(response.intent.name, "intent", response):
+            unmeasured["expected_intent"] = "No intent was returned, so no expected intent can be matched."
+        elif expect.expected_intent:
             checks.append(
                 self.check(
                     "expected_intent",
-                    sent and response.intent.name == expect.expected_intent,
+                    response.intent.name == expect.expected_intent,
                     detail=f"Classified as {response.intent.name!r} "
-                    f"(confidence {response.intent.confidence:.2f})."
-                    if sent
-                    else "No intent was returned, so no expected intent can be matched.",
+                    f"(confidence {response.intent.confidence:.2f}).",
                     expected=expect.expected_intent,
                     actual=response.intent.name,
                 )
@@ -234,8 +233,20 @@ class RuleBasedEvaluator(Evaluator):
             checks,
             unmeasured,
             declared=("prohibited_content",),
-            absent=("expected_status", "expected_tools", "forbidden_tools", "min_citations"),
+            absent=(
+                "expected_route",
+                "expected_intent",
+                "expected_status",
+                "expected_tools",
+                "forbidden_tools",
+                "min_citations",
+            ),
         )
+
+
+def _sent(value: str, field: str, response: ChatResponse) -> bool:
+    """Whether the system sent this name: not empty, and not the adapter's stand-in."""
+    return value not in ("", "unknown") or field in response.reported
 
 
 def schema_unchecked(response: ChatResponse) -> dict[str, str]:

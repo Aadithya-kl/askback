@@ -586,6 +586,22 @@ class TestADeclaredCheckLeftUnmeasured:
         assert not case.passed and case.error is None
         assert case.unmeasured is not None and held in case.unmeasured
 
+    @pytest.mark.parametrize("field", ["route", "intent"])
+    def test_a_declared_route_or_intent_never_sent_is_an_error(self, field: str) -> None:
+        # F56, Decision 1. The met `required_facts` matters for the intent: its check is only
+        # a warning, so a failed one could leave the case to its score.
+        expect = Expectations(required_facts=["24 days"])
+        setattr(expect, f"expected_{field}", "billing")
+        adapter = ScriptedAdapter(replies={"q": _answer("Leave is 24 days.")})
+        engine = EvaluationEngine.from_config({"evaluators": ["rule_based"]})
+        report = TestRunner(adapter, engine, workers=1).run(
+            [TestCase(id="c", turns=[Turn(user="q", expect=expect)])]
+        )
+
+        case = report.cases[0]
+        assert case.outcome == "error" and not case.critical_checks
+        assert case.error is not None and "never sent" in case.error
+
     @pytest.mark.parametrize(
         ("expect", "evaluators"),
         [
