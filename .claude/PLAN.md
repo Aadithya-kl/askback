@@ -809,8 +809,11 @@ It never hides one. `examples/hr/baselines/` is in Touches for those re-save com
     HR 80 of 101, 1 unmeasured, 28 critical, 3 isolation case scores lower. The HR baseline is
     re-saved in the next commit. `docs/VALIDATION.md`, "F54".
 
-*Stage 4 status, 2026-12-02: all OPEN, deliberately deferred.* Items 9 to 13 (F42, F40, F35,
-F33, F23, F44) are not started, except F35, since tried and deferred (item 10). The reason is the same for each: they are depth (a score read off
+*Stage 4 status, 2026-12-02: OPEN, deliberately deferred, except F33, fixed in part.* Of items 9
+to 13 (F42, F40, F35, F33, F23, F44), F33 is fixed in part (`a8a1769`): a declined title is now
+unmeasured. Its residual, `**Chapter 2**, titled "X"`, where a wrong title still passes, goes to
+4.2 (item 11). F35 was tried and deferred (item 10). The rest are not started. The reason they
+were deferred is the same for each: they are depth (a score read off
 markup, a denial graded as an invented citation, a silent title check, isolation on ungraded
 replies, a server-issued session id), not false verdicts. Stages 1 to 3 and F54 closed every
 path found where a check passes, or a score is built, on input that was absent. The findings

@@ -62,6 +62,13 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Fixed
 
+- **A declined chapter title was dropped without saying so, and the turn passed (F33, in part).**
+  Text in a title's place after "Chapter N" that is not title-cased is not read as a title. It
+  now makes `citation_title` unmeasured, with a reason that names the chapter and the text, and
+  holds a `verify_citations` turn at unmeasured. A title that was read and is wrong still fails.
+  Ordinary prose after "Chapter 5:" is held too. **Still open:** a wrong title written
+  `**Chapter 2**, titled "X"` passes. On the PrivateGPT replay 1 case moves from pass to
+  unmeasured, 7 to 6 of 17 passing; no verdict moved in the other 7 suites.
 - **`expected_route` and `expected_intent` failed when the agent sent no route or intent (F56).**
   Both are declared, so with no input the case is now an **error**, as with status, lists and
   citations (F9, F36). A route or intent that was sent and is wrong still fails. On the PrivateGPT

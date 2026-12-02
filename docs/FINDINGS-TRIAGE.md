@@ -177,6 +177,11 @@ it again on PrivateGPT and Onyx replies. If it still misfires, that is 4.7's job
 - F33 and the BACKLOG sentence-case entry are **one problem**: the title check stops checking and
   does not say so. Confident. Its invariant-8 half ("not listed as unmeasured") is cheap and
   belongs in 1.8. The other half, reading `, titled "X"` and other forms, is 4.2.
+
+  **Fixed in part 2026-12-02, `a8a1769`.** Text in a title's place that is declined as not
+  title-cased now makes `citation_title` unmeasured, and the turn does not pass. Still silent:
+  `**Chapter 2**, titled "X"`, which has no text to decline, so a wrong title passes. That is 4.2.
+  Counts in `docs/VALIDATION.md`, "F33".
 - F35 (a correct denial of a chapter fails CRITICAL) is a **wrong verdict on correct
   behaviour**. A negation word list would be a new vocabulary to grow. My guess is that F35 is
   better solved **after D**: once the agent's structured `citations[]` can be mapped,
@@ -397,7 +402,7 @@ how those runs are measured.
 | F30 | G | escalate, 4.3 |
 | F31 | — | closed in 0.2.2 |
 | F32 | — | closed, `efbf016` |
-| F33 | F | stage 4 (silence), 4.2 (forms) |
+| F33 | F | fixed in part 2026-12-02, `a8a1769`; residual (`titled` form, still silent) to 4.2 |
 | F34 | — | closed, `efbf016` |
 | F35 | F | tried 2026-12-02, deferred to 4.1 |
 | F36 | B | stage 2 |
