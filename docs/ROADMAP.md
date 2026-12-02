@@ -16,7 +16,7 @@ why, not how.
 |---|---|
 | Framework | 12.3k lines under `src/askback`, 7.7k lines of tests, 769 passing |
 | Gates | `ruff`, `mypy --strict` with no exemption list, `pytest --strict-env` — all clean |
-| Validated against | the built-in demo agent, the bundled HR simulator, two example servers we wrote, and the real agents recorded in [VALIDATION.md](VALIDATION.md). Each is a local container from a public release, not a production deployment. |
+| Run against | the built-in demo agent, the bundled HR simulator, two example servers we wrote, and five real agents (matrix in Phase 1). All five ran locally from a public release; none is a production deployment. *(This row: 2026-12-02.)* |
 | Installable by a stranger | **Yes.** `pip install askback`: on PyPI since 0.1.0, tagged and released. |
 | Time from `pip install` to a finding about *your* agent | unbounded: you must write a config and a suite first |
 | Distribution surface | a CLI, and a workflow file to copy by hand |
@@ -90,10 +90,10 @@ README's first command is that, not `git clone`.
 
 *Cost: 2–3 weeks, most of it reading failures. The highest-value work in this document.*
 
-When this phase was written, the README's first table said the framework had never been run
-against a real agent. That honesty was the right call and also the reason a serious reader
-closes the tab. The fix was not to soften the sentence. It was to make it untrue. How far the runs
-since have got is recorded in [VALIDATION.md](VALIDATION.md).
+When this phase was written, the README's first table said the framework had met no agent but our
+own. That honesty was the right call and also the reason a serious reader closes the tab. The fix
+was not to soften the sentence. It was to make it untrue. Five agents have since been run: see the
+matrix below and [VALIDATION.md](VALIDATION.md).
 
 There are a dozen conversational agents on GitHub that anyone can run in a container:
 chat-over-your-docs assistants, support-bot starters, RAG templates, open deployments of
@@ -113,22 +113,30 @@ Fix what the exercise breaks. Expect the clarification detector, the greeting ru
 100% — invariant 9 governs: a verdict that changes is data, not a regression to undo.
 
 **Done when:** `docs/VALIDATION.md` describes five real agents, the README's Status table
-reads "validated against N real agents, here is what it found and what it got wrong," and the
+says "run against N real agents, here is what it found and what it got wrong," and the
 compatibility matrix below is real.
 
-*Where the count lives (settled 2026-11-30, so step 1.9 does not rediscover it):* in two places,
-`docs/VALIDATION.md` (the record) and the README's Status table, because stating what has and has
-not been validated is that table's job. Every other sentence in the repository points at
-`docs/VALIDATION.md` and states no number: `CLAUDE.md`, the rest of the README, this file's
-status table. Until 1.9 rewrites it, the README row points at the record without a number.
+*Where the count lives (amended 2026-12-02, step 1.9):* in `docs/VALIDATION.md`,
+`docs/FINDINGS.md`, the README, `CLAUDE.md` §2 and §8, and this file. Change them
+together. Every other sentence points at `docs/VALIDATION.md` and states no number.
+
+"Verified" means only that graded replies, or recorded errors, came back this way. It does not mean
+the agent, or askback on that agent, is correct.
 
 | Agent / stack | Transport | Verified | Findings |
 |---|---|---|---|
-| *(to be filled by Phase 1 — an empty row is better than an implied one)* | | | |
+| [Ollama](../examples/validation/ollama/RECORD.md) `v0.40.17` | HTTP, plain JSON (`stream: false`) | Before 1.8. 18 cases, 0 passed. Multi-turn needs askback to resend the history | 67 of 110 passing checks had missing or partial input: F1 to F4, fixed. Open: F8, F25 |
+| [Open WebUI](../examples/validation/open-webui/RECORD.md) `v0.13.4` | HTTP, plain JSON. **Not** SSE, its web UI's Socket.IO replies or the `socketio` adapter: each is an error | Before 1.8. 18 cases, 11 passed, all on reply text alone | F26 and F27 fixed; F28 fixed, failing control not yet seen. Open: F29, F30 |
+| [PrivateGPT](../examples/validation/privategpt/RECORD.md) `v1.0.1` | HTTP, plain JSON | Before 1.8. 17 cases, 0 passed, 2 errored. Passages and citations could not be mapped in the run | F32, F34, F36, F38, F41 fixed; F33 in part; F37 in tests only. Open: F35, F39, F40, F42 |
+| [Onyx](../examples/validation/onyx/RECORD.md) `v5.1.3` | HTTP, plain JSON (`stream: false`) | Before 1.8. **Partial:** 16 cases, no verdict about Onyx. Fixed config never run live | F47, F48, F52, F38, F54 fixed, checked on a replay only. Open: F44, F45, F46 |
+| [Dify](../examples/validation/dify/RECORD.md) `1.20.0` | HTTP, plain JSON (`blocking` mode) | **After 1.8**, so not comparable. 17 cases: 7 passed, 4 failed, 4 errored, 2 unmeasured | Reasoning graded as the answer: F59, F60. Also F61. All open |
+
+**Not covered:** deployed production agents, models above 4B, an isolation verdict, side effects, or
+outside reproduction. The full list is [FINDINGS.md section 4](FINDINGS.md#4-limitations).
 
 This phase is also the only honest route to a launch. "A framework I wrote" is not a story.
-"I pointed a new harness at five open-source chatbots and all five invented a policy and cited
-it" is a story, and it is the kind that travels.
+"I pointed a new harness at five open-source agents, and here is what it got wrong about them" is a
+story, and it is the one the records support.
 
 ---
 
@@ -138,9 +146,9 @@ it" is a story, and it is the kind that travels.
 
 First, the transport gap, because it is the one that makes the tool unusable rather than
 inconvenient. Raw WebSocket, Server-Sent Events and streamed HTTP replies are all listed as
-unsupported, and **most deployed chat agents stream**. Phase 1 will show how many of five real
-agents needed one of them; that number sizes the work, and the work comes before any
-convenience feature, since a convenience that cannot connect is worth nothing. The hard part is
+unsupported, and **most deployed chat agents stream**. Phase 1 ran all five agents over
+plain JSON and tried streaming on Open WebUI only, so how many agents need one of these is not
+measured. The work still comes before any convenience feature, since a convenience that cannot connect is worth nothing. The hard part is
 not the protocol, it is deciding what "the reply" is when it arrives in pieces, and saying so
 in writing.
 

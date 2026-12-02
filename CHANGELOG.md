@@ -629,8 +629,8 @@ was longer than 100. Or use the repository's **Actions → Caches** page.
 
 ### Known limitations
 
-- **Never run against a real agent.** Every number in this repository describes the built-in
-  demo agent, the HR simulator or an example server. `askback --config
+- **0.1.0 had met no real agent** (later runs: `docs/VALIDATION.md`). Every number in 0.1.0 describes
+  the built-in demo agent, the HR simulator or an example server. `askback --config
   examples/hr/config.yaml eval` exits `1` with 28 critical failures: those are findings about
   the simulator (see `examples/hr/README.md`), not defects to close by editing a dataset.
 - `.github/workflows/evaluate.yml` has been checked as a file (`tests/test_workflow.py`) and its

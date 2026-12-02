@@ -91,7 +91,7 @@ Phase 1 — first contact with a real agent
 - [-] `1.8` Fix what contact broke, measuring each verdict change — landed: `56470e9` (F48, F21, F22), `d4f90c5` (P1); F28 `[~]` (`5248a34`), waiting on a suite that declares a control and a run where that control fails; `5415c68` (F49), `29e44ee` + `6fce5aa` (F51), `4d11384` (F50), `1074941` (F36), `2959d0c` (one case-outcome precedence: fail > error / unmeasured > pass), `73893c5` (F9's absent-status half), `7452571` (F9's list half, Decision 2's boundary test), `d0b5c2b` (F4 completed: a `schema_valid` with a part unmeasured is unmeasured, not a pass), `4b9b594` + `f85d2c1` (an unmeasured part adds no value to an averaged score), F53 (a mean never shown without its count), F47 (a mapping reads only declared keys), F52 (an undeclared `side_effecting_tools` is unmeasured, not a failure), F37 `[~]` (`6dc9ece`, `text` selected from typed blocks, as declared), landed and test-verified, effect unobserved against a live agent: closes when a live PrivateGPT run reaches `multiturn-key-tier` turn 2, F38 (list items read through declared per-item keys), F54 (a check never passes on an empty list that could hide its defect; item 14, taken ahead of stage 4)..
 - [x] `1.7` Fifth real agent: Dify — **deliberately moved after 1.8, 2026-11-30; after 1.10 as well, 2026-12-01** (see 1.3 – 1.7). `99743b7`, `882b04a`, `2c213ca`, `5ee95df`, and the commit that marks this line. Ran 2026-12-02 at `2c213ca`; F59 to F65 are in 1.8
 - [ ] `1.10` Publish the findings report — **moved ahead of 1.7 and 1.9, 2026-12-01**, covering four agents (see 1.10). Outline at `docs/FINDINGS.md`; replay script `examples/validation/replay.py`
-- [ ] `1.9` Rewrite the README Status table against the evidence — **after 1.10, 2026-12-01**
+- [x] `1.9` Rewrite the README Status table against the evidence — **after 1.10, 2026-12-01**. Done 2026-12-02 in the commit that marks this line; widened to `docs/VALIDATION.md`, `docs/HR-COUPLING-AUDIT.md`, `CHANGELOG.md`, the wire-format issue template and this file, where the Done-when grep hit
 
 Phase 2 — a finding in sixty seconds
 - [ ] `2.0` Streaming transports: SSE, WebSocket, streaming HTTP  ← **sized by Phase 1**
@@ -191,8 +191,8 @@ and `pip install askback==` has nothing to resolve.
 **Touches.** `CHANGELOG.md`, a git tag, the GitHub release.
 
 **Do.** Tag `v0.1.0` at the commit that passed 0.1's check. Release notes are the CHANGELOG
-section verbatim, plus the two sentences the README's Status table leads with: never run against
-a real agent, the first run is green and means little. Leading with the caveat in a release note
+section verbatim, plus the two sentences the README's Status table led with then: no real agent
+met yet, the first run is green and means little. Leading with the caveat in a release note
 is unusual and it is the correct call here; it is also the thing that makes the Phase 1
 announcement land.
 
@@ -908,12 +908,12 @@ the checks inside skipped results as run.
 
 ## 1.9 Rewrite the README Status table against the evidence
 
-**Why.** "Never run against a real agent" becomes false here, and the replacement must be as
+**Why.** The old claim, that no real agent had been met, becomes false here, and the replacement must be as
 precise as the original was.
 
 **Touches.** `README.md`, `CLAUDE.md` §2 and §8, `docs/ROADMAP.md`.
 
-**Do.** Replace the row with what is now true: validated against five agents, named, with a
+**Do.** Replace the row with what is now true: run against five agents, named, with a
 link to the record; here is what skipped against each; here is what it got wrong and what was
 fixed. Fill the compatibility matrix in `docs/ROADMAP.md`. **Keep "your first run is green and
 means little."** Resist the pull to upgrade the tone: the credibility of this project is the

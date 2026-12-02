@@ -48,12 +48,19 @@ the framework must still import and run, including the default `askback eval`.
   purpose**: 80 of 101 pass, 1 is unmeasured and 28 critical checks fail; the failures are the simulator's real flaws
   (`examples/hr/README.md`). Do not make it green by relaxing an expectation (invariant 9).
 
-**Never present any of these numbers as results about a real agent.** Which real agents the
-framework has been run against, and what each run found, is recorded in `docs/VALIDATION.md`:
-read it before stating a count. The count appears in two places only, that record and the
-README's Status table (whose job is to say what has and has not been validated); everywhere
-else points at the record. Every one is a container started locally from a public release, not
-a deployed production agent.
+**Never present any of these numbers as results about a real agent.** The framework has been run
+against five: Ollama, Open WebUI, PrivateGPT, Onyx (partial) and Dify. The records are
+`examples/validation/{ollama,open-webui,privategpt,onyx,dify}/RECORD.md`, each with what ran, what
+skipped, what the harness got wrong and what was fixed; `docs/VALIDATION.md` summarises them. Four
+ran before the step 1.8 fixes and Dify after, so Dify's counts do not compare with theirs.
+
+**What that evidence does not cover:** local runs only, small models, no deployed production agent,
+no isolation verdict on any real agent, side effects never graded, no outside reproduction. The full
+list is `docs/FINDINGS.md` section 4. Five agents is five agents: never write that askback is
+validated in general.
+
+The count is stated in `docs/VALIDATION.md`, `docs/FINDINGS.md`, the README, the matrix in
+`docs/ROADMAP.md` and here. Change them together; everywhere else points at `docs/VALIDATION.md`.
 
 ---
 
@@ -257,10 +264,13 @@ useful guidance if you write HR suites of your own:
 `docs/BACKLOG.md` is the list of deferred work, each with the reason it waits. The common
 reason is that it needs traffic from a real system to be built against.
 
-### Blocked on a real agent
-The adapters' code is done and its tests pass against the demo agent, the simulator and our own
-example servers. Runs against real agents, which transport each used and what broke, are recorded
-in `docs/VALIDATION.md`. None is a production deployment.
+### Blocked on a deployed agent
+The adapters' tests pass against the demo agent, the simulator and our own example servers. All five
+real agents (§2) gave their graded replies to the `http` adapter as plain JSON. Streaming was tried
+on Open WebUI only: SSE, its web UI's Socket.IO replies and the `socketio` adapter each ended in an
+error (F29), so no real agent's reply has been graded over Socket.IO. None of the five is a
+production deployment, and four have not been run live since the step 1.8 fixes.
+Still open from those runs: `docs/FINDINGS.md` section 4.
 Before pointing an adapter at a real system, find out:
 1. Does the API expose the resolved sub-agent / route per turn?
 2. Does it return the retrieved chunks and citations?

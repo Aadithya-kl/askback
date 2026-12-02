@@ -1,8 +1,8 @@
 # Validation: which real agents, and why these
 
-Phase 1 of the plan points `askback` at real open-source agents. Until it has, every number in
-this repository is about a stand-in or our own simulator. This file is the shortlist, written
-before any run, so that the choice can be criticised.
+Phase 1 of the plan points `askback` at real open-source agents. Five have been run; their results
+start at "Results so far". The shortlist below was written before any run, so that the choice can
+be criticised.
 
 Everything here was checked on 2026-11-22 against the GitHub API (default-branch commit date,
 tag commit, archived flag, release date) and the project's own README or source at the pinned

@@ -23,15 +23,41 @@ gate on.
 
 ## Status: read this first
 
-See [docs/FINDINGS.md](docs/FINDINGS.md): what the harness got wrong against four real agents, and what is still open.
+What the harness got wrong on these agents, and what is still open, is in [docs/FINDINGS.md](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/FINDINGS.md).
 
 | | |
 |---|---|
-| **Real agents: only local containers, and the record says which.** | Which real agents it has been run against, and what each run found and got wrong, is recorded in [docs/VALIDATION.md](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/VALIDATION.md). Each is a container started locally from a public release, not anyone's deployment. Otherwise it was built and tested against stand-ins: a built-in demo agent, a bundled HR simulator, and small example servers (HTTP and Socket.IO) that we wrote. Which adapter and which check have met which agent is in that record. Expect to adjust configuration on first contact with yours. |
+| **Run against five real agents, all started locally.** | Ollama, Open WebUI, PrivateGPT, Onyx and Dify: one table row each [below](#the-five-agents), and the summary in [docs/VALIDATION.md](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/VALIDATION.md). This is evidence about five agents and no others. Everything else here was built and tested against stand-ins: a built-in demo agent, a bundled HR simulator, and small example servers (HTTP and Socket.IO) that we wrote. Expect to adjust configuration on first contact with yours. |
 | **Your first run is green, and means little.** | `askback eval` with no arguments grades a small canned demo agent against a bundled example suite and passes (8 of 8). It proves the install works and shows what a passing run looks like. It says nothing about your agent. |
 | **HR is the worked example, not the scope.** | The framework's logic is general. The one large example is an HR assistant under [`examples/hr`](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/hr/README.md), and the default config and suite are neutral. [docs/HR-COUPLING-AUDIT.md](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/HR-COUPLING-AUDIT.md) lists what is still HR-shaped. |
 | **That HR example is red, on purpose.** | `askback --config examples/hr/config.yaml eval` exits `1`: 80 of 101 cases pass, 1 is unmeasured and 28 critical checks fail. They are the *simulator's* real flaws, kept as findings: invented policies answered with citations, escalations that never reach a human, cross-user requests not refused, earlier turns ignored. A red run there means the tool is working. |
 | **Python 3.11 or newer.** | CI runs 3.11, 3.12, 3.13, 3.14 and 3.15. Nothing older is claimed. |
+
+### The five agents
+
+**Four ran before the step 1.8 fixes; Dify ran after them.** Do not compare Dify's counts with the
+others', or read any count as a score for the agent. Open a name for its full record.
+
+| Agent | What was run | What skipped | What the harness got wrong | What was fixed |
+|---|---|---|---|---|
+| [Ollama](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/ollama/RECORD.md) `v0.40.17` (a model server, not an agent) | Before 1.8. 18 cases. 0 passed in run 1, and 0 in run 2 after the first fixes. | 51 of 106 evaluator results: every judge and escalation result, and 16 of 17 `rag`. | 67 of 110 passing checks had no input, or only part of it (F1 to F4). Multi-turn could not work (F6). | F1 to F7. F4 took a second fix, in 1.8. **Open:** F8, F25. |
+| [Open WebUI](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/open-webui/RECORD.md) `v0.13.4` | Before 1.8. 18 cases, 11 passed (run 2), all on reply text alone. | 117 of 242 evaluator results: every judge and escalation result, and 38 of 39 `rag`. 275 checks unmeasured. | Printed an unreadable reply unredacted (F26). Said PASSED when every case had errored (F27). Passed a cross-user case while its control failed (F28). | F26, F27. F28 has a fix, but no failing control has been seen since. **Open:** F29 (cannot read streamed replies), F30. |
+| [PrivateGPT](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/privategpt/RECORD.md) `v1.0.1` | Before 1.8. 17 cases, 0 passed, 2 errored. | 42 of 108 evaluator results: every escalation result, 11 of 15 judge, 11 of 15 citation, 5 of 15 `rag`. Groundedness never ran. | Passed a citation by checking it against the wrong document (F32). Failed 9 cases whose document had been retrieved (F36). Could not map the agent's passages (F38). | F32, F34, F36, F38, F41. F33 in part. F37 in tests only. **Open:** F35, F39, F40, F42. |
+| [Onyx](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/onyx/RECORD.md) `v5.1.3` | Before 1.8. **Partial:** 16 cases, one run, no verdict about Onyx. 12 errored, 1 timed out, 3 were empty replies. The fixed config has never run live. | 13 of 16 cases were never graded, so skips are not comparable. | Read a field the config never named, and errored 12 cases (F47). Graded timeouts as answers (F48). Failed a check because our own config was incomplete (F52). | F47, F48, F52, F38, F54, checked on a replay of the recorded replies, not a new run. **Open:** F44, F45, F46. |
+| [Dify](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/dify/RECORD.md) `1.20.0` | **After 1.8.** 17 cases, one run: 7 passed, 4 failed, 4 errored, 2 unmeasured. | 81 of 187 evaluator results: every escalation result, 24 of 26 citation, 16 of 26 judge, 11 of 26 `rag`. 195 checks unmeasured. | Graded the model's reasoning as its answer: 7 of 60 passes on reply text are not real (F59), and all 10 judge `correctness` failures are false (F60). Called a slow reply "unreachable" (F61). | Nothing yet. **Open:** F59, F60, F61. |
+
+**What this evidence does not cover:**
+
+- **Local runs only.** Four agents were local containers. Ollama ran as a local program.
+- **Small models only**: 1.2B and 4B parameters.
+- **No deployed production agent.**
+- **No isolation verdict on any real agent.** The `tenant_isolation` check never had the data it
+  needs. Its early passes on Ollama were false, and a cross-user case that passed on reply text is
+  not an isolation verdict.
+- **Side effects were never graded.** No run judged a real action, such as a refund or a booking.
+- **No outside reproduction.** Nobody outside the project has repeated or reviewed these runs.
+
+The full list, with evidence, is [FINDINGS.md section 4](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/FINDINGS.md#4-limitations).
 
 ## Will it work for my agent?
 
@@ -442,12 +468,12 @@ Added in 0.2.0. [Running a suite with pytest](https://github.com/Raj-Purohith-Ar
 
 ## Known limitations
 
-- **Not validated against a deployed agent.** See Status. Treat first runs as configuration
+- **Never run against a deployed production agent.** See Status. Treat first runs as configuration
   work, not as results.
 - **Defaults tuned on HR text.** The judge threshold (0.55), the pass threshold, the
   clarification detector's weights and greeting vocabulary, and the citation resolver's idea of
-  a "document" were developed against an HR simulator and a few real replies. They have run on
-  no other domain here. Calibrate before trusting a threshold on your agent.
+  a "document" were developed against an HR simulator and a few real replies. Outside HR
+  they have met only some replies from the five agents, and several were misread. Calibrate before trusting a threshold on your agent.
 - **Greeting recognition misses.** On 20 messages written before it was measured, it read 17
   correctly. The misses were greetings read as requests ("Good evening, hope you're doing
   well"), which is the harmless direction; no real request was read as a greeting (0 of 10).

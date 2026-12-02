@@ -5,8 +5,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        **This is the most useful report you can send us.** askback has only ever been run
-        against stand-ins we wrote, so how real agents answer is exactly what we are missing.
+        **This is the most useful report you can send us.** askback has met only the few
+        real agents in `docs/VALIDATION.md`, all run locally, so how other agents answer is exactly
+        what we are missing.
 
         Run the standalone probe against your agent. It imports nothing from this repository
         and needs no credentials from us:
