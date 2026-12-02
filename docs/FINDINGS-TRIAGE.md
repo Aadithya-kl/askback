@@ -929,3 +929,22 @@ whether a filter held, and only what passed through it can show that.
 `correctness` score when the reference answer holds no figures, so a default stands in for a
 measurement (invariant 8's second sentence). It does not pass on an empty list, it copies a score,
 so it is not F54. Unscheduled.
+
+---
+
+## 13. F55: the heuristic judge's `reasoning` is a default, 2026-12-02. OPEN
+
+Found while judging F54's class, and left out of it: nothing passes on an empty list here.
+
+**What it is.** `HeuristicJudge.score` sets `reasoning` to `_numeric_agreement(reply, reference,
+default=correctness)`. When the reference answer holds no figures there is nothing to agree on,
+and the function returns the default: the `correctness` score. A dimension with no input
+reports another dimension's value as its own measurement (invariant 8, second sentence: "a
+default must never stand in for the missing value"), and it is averaged into the judge's score
+beside the real one, so `correctness` may weigh in twice. The same class as F53: a number whose
+denominator is not what it appears to be.
+
+**Not fixed.** Recorded open, with no `src/` change. The fix is that `reasoning` is unmeasured
+when the reference has no figures (the judge already has `unmeasured` for a dimension with no
+score). It will move scores, and verdicts on any case whose turn passes or fails on the judge's
+mean; that is to be measured across the 8 suites when it is taken. No count is claimed here.

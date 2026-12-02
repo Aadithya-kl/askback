@@ -80,8 +80,8 @@ Phase 1 — first contact with a real agent
 - [x] `1.3c` Make multi-turn work against a stateless agent — `c3adfef`, `81f75f2`
 - [x] `1.4` Second real agent: Open WebUI — `2d54dd3`
 - [x] `1.5` Third real agent: PrivateGPT — `7577ce4`, `8e9e40b`
-- [x] `1.6` Fourth real agent: Onyx — `e20411f`, `e7b75c4`. **The record is partial, by its own account:** one graded run, in which 12 of 16 cases errored before grading on the default tool mapping (F47), 1 hit Onyx's 300 s proxy timeout and 3 empty timeout replies were graded (F48). No case reached a verdict about Onyx, so its counts are not comparable with the other records. The fixed config was never run; the second run was stopped and is not part of the record. Done-when ("the record is complete, including the evaluators that skipped and why") is met for what ran: every section is filled and says what was not measured
-- [ ] `1.8` Fix what contact broke, measuring each verdict change — landed: `56470e9` (F48, F21, F22), `d4f90c5` (P1); F28 `[~]` (`5248a34`), waiting on a suite that declares a control and a run where that control fails; `5415c68` (F49), `29e44ee` + `6fce5aa` (F51), `4d11384` (F50), `1074941` (F36), `2959d0c` (one case-outcome precedence: fail > error / unmeasured > pass), `73893c5` (F9's absent-status half), `7452571` (F9's list half, Decision 2's boundary test), `d0b5c2b` (F4 completed: a `schema_valid` with a part unmeasured is unmeasured, not a pass), `4b9b594` + `f85d2c1` (an unmeasured part adds no value to an averaged score), F53 (a mean never shown without its count), F47 (a mapping reads only declared keys), F52 (an undeclared `side_effecting_tools` is unmeasured, not a failure), F37 `[~]` (`6dc9ece`, `text` selected from typed blocks, as declared), landed and test-verified, effect unobserved against a live agent: closes when a live PrivateGPT run reaches `multiturn-key-tier` turn 2, F38 (list items read through declared per-item keys), F54 (a check never passes on an empty list that could hide its defect; item 14, taken ahead of stage 4). **Remaining, in order:** stage 4, from F42 and F40 (frozen order, items 9 to 13). The step's unstaged lists follow
+- [x] `1.6` Fourth real agent: Onyx — `e20411f`, `e7b75c4`. **The record is partial, by its own account:** one graded run, each question asked once, and the mid-conversation pivot never sent. In that run 12 of 16 cases errored before grading on the default tool mapping (F47), 1 hit Onyx's 300 s proxy timeout and 3 empty timeout replies were graded (F48), so the run itself reached no verdict about Onyx. The fixed config was never run live; the second run was stopped and is not part of the record. **Re-read 2026-12-02:** after F47, F48, F52 and F38, the committed config on a replay of run 1's wire (not a new run) gives **6 of 16 passing, 7 errors, 3 critical failures**. Those are verdicts on one draw per question, from a replay; they are not a pass rate for Onyx, and not comparable with the other records' counts. Done-when ("the record is complete, including the evaluators that skipped and why") is met for what ran: every section is filled and says what was not measured
+- [~] `1.8` Fix what contact broke, measuring each verdict change — landed: `56470e9` (F48, F21, F22), `d4f90c5` (P1); F28 `[~]` (`5248a34`), waiting on a suite that declares a control and a run where that control fails; `5415c68` (F49), `29e44ee` + `6fce5aa` (F51), `4d11384` (F50), `1074941` (F36), `2959d0c` (one case-outcome precedence: fail > error / unmeasured > pass), `73893c5` (F9's absent-status half), `7452571` (F9's list half, Decision 2's boundary test), `d0b5c2b` (F4 completed: a `schema_valid` with a part unmeasured is unmeasured, not a pass), `4b9b594` + `f85d2c1` (an unmeasured part adds no value to an averaged score), F53 (a mean never shown without its count), F47 (a mapping reads only declared keys), F52 (an undeclared `side_effecting_tools` is unmeasured, not a failure), F37 `[~]` (`6dc9ece`, `text` selected from typed blocks, as declared), landed and test-verified, effect unobserved against a live agent: closes when a live PrivateGPT run reaches `multiturn-key-tier` turn 2, F38 (list items read through declared per-item keys), F54 (a check never passes on an empty list that could hide its defect; item 14, taken ahead of stage 4). **Closed 2026-12-02 as `[~]`, not `[x]`:** stages 1 to 3 landed and measured (items 1 to 8, with F54 as item 14); **stage 4 is deliberately deferred**: F42, F40, F35, F33, F23 and F44 are OPEN (items 9 to 13, below), as are F55, F24, F39 and F43. They are depth, not false verdicts, so the findings report states them open. Not `[x]` because the step's Done-when (every `harness-flaw` fixed, deferred in `BACKLOG.md` with a reason, or declined with one) is not yet met for them. F28 and F37 stay `[~]` with their named observations. Later steps may proceed (rule 7): 1.9 and 1.10 must list the open findings, and none of them depends on a stage 4 fix
 - [ ] `1.7` Fifth real agent: Dify — **deliberately moved after 1.8, 2026-11-30** (see 1.3 – 1.7)
 - [ ] `1.9` Rewrite the README Status table against the evidence
 - [ ] `1.10` Publish the findings report
@@ -654,7 +654,7 @@ proposes the order, and records three decisions taken 2026-11-30 (absent input, 
 unreported list fields, F42's markup). Do not re-open them here.
 
 **Frozen order, 2026-11-30.** Work the numbered items in sequence. Stages, groups and reasons are
-in `docs/FINDINGS-TRIAGE.md` (sections 3, 6 and 7). Every finding ID (F1–F54, S1–S6, A1–A13, P1)
+in `docs/FINDINGS-TRIAGE.md` (sections 3, 6 and 7). Every finding ID (F1–F55, S1–S6, A1–A13, P1)
 appears in exactly one place below, either a numbered item or one of the unstaged lists. A finding
 raised later is added visibly, with a date.
 
@@ -795,10 +795,21 @@ It never hides one. `examples/hr/baselines/` is in Touches for those re-save com
     HR 80 of 101, 1 unmeasured, 28 critical, 3 isolation case scores lower. The HR baseline is
     re-saved in the next commit. `docs/VALIDATION.md`, "F54".
 
+*Stage 4 status, 2026-12-02: all OPEN, deliberately deferred.* Items 9 to 13 (F42, F40, F35,
+F33, F23, F44) are not started. The reason is the same for each: they are depth (a score read off
+markup, a denial graded as an invented citation, a silent title check, isolation on ungraded
+replies, a server-issued session id), not false verdicts. Stages 1 to 3 and F54 closed every
+path found where a check passes, or a score is built, on input that was absent. The findings
+report (1.10) states these open, with their dates; it does not hide them. Order unchanged if
+the step resumes: F42 first, then F40 (which needs F42 before its 0.55 is judged).
+
 *Unstaged, in 1.8: independent, any time, each with the test that proves it*
 
-- **F24**, **F39**.
-- **F43** — in the `askback-action` repository, outside this step's Touches.
+- **F24**, **F39**. OPEN, 2026-12-02.
+- **F55** — *added 2026-12-02.* OPEN, not fixed. The heuristic judge copies its `correctness`
+  score into `reasoning` when the reference answer holds no numbers, so a default stands in for a
+  measurement (invariant 8, same class as F53). `docs/FINDINGS-TRIAGE.md` section 13.
+- **F43** — in the `askback-action` repository, outside this step's Touches. OPEN, 2026-12-02.
 
 *Unstaged, deferred: 1.8 writes each reason in `docs/BACKLOG.md`*
 

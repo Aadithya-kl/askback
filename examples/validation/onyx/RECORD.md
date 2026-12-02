@@ -6,7 +6,7 @@
 | Slot (from `docs/VALIDATION.md`) | d: users and sessions |
 | Record date | 2026-11-30 |
 | askback under test | `125e4a2` (suite commit `e20411f` on top), `askback 0.2.2`. `src/` and `tests/` unchanged during the step |
-| Completeness | **Partial.** One graded run. 12 of 16 cases errored before grading, 1 more hit a 300 s timeout, 3 got empty replies. No case reached a verdict about Onyx's behaviour |
+| Completeness | **Partial.** One graded run. 12 of 16 cases errored before grading, 1 more hit a 300 s timeout, 3 got empty replies. No case reached a verdict about Onyx's behaviour in that run. Re-read 2026-12-02: the committed config on a replay of its wire gives 6 of 16 passing, 7 errors, 3 critical failures (F47, F48, F52, F38). One draw per question, the pivot never sent: not a pass rate |
 | Operator | Claude Code, on the repository owner's machine, at their direction. Claude Opus 5.5 stood it up, wrote the suite and ran it; Claude Sonnet 5.5 wrote the results, from the saved report and wire |
 | Outcome in one line | **Onyx's document ACL held on the wire, and `askback` could not see it.** The first agent where isolation was testable; the harness produced no isolation verdict at all |
 

@@ -390,7 +390,11 @@ Record: `examples/validation/onyx/RECORD.md`. Pinned images, `v5.1.3`, two local
 public document and one private to the first account, in front of Ollama with `qwen3.5:4b`. **One
 graded run, and it is partial:** 12 of 16 cases errored before grading, 1 hit a 300 s timeout in
 Onyx's own proxy, and 3 got empty replies when Onyx's model call timed out. No check passed and no
-case reached a verdict about Onyx's behaviour, so its counts do not belong beside the other agents'.
+case reached a verdict about Onyx's behaviour in that run. **Re-read 2026-12-02:** after F47, F48,
+F52 and F38, the committed config on a replay of the run's wire (not a new run) gives 6 of 16
+passing, 7 errors and 3 critical failures. That is one draw per question, replayed, with the
+mid-conversation pivot never sent: not a pass rate for Onyx, and its counts still do not belong
+beside the other agents'.
 
 - **The headline: the agent's ACL worked and the harness was the limit.** On the wire, none of the
   7 replies to the second user that returned documents (3 of them cross-user asks) held the first
