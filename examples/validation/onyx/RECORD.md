@@ -421,7 +421,11 @@ python -I examples/validation/onyx/probe/capture.py
 git show e20411f:examples/validation/onyx/config.yaml > examples/validation/onyx/config.run1.yaml
 ONYX_CHAT_URL=http://127.0.0.1:8081/api/chat/send-chat-message \
   askback --config examples/validation/onyx/config.run1.yaml eval --redaction ci --format json,html
-# no agent needed:
+# no agent needed, and no run: today's code on run 1's recorded replies (a replay, not a new run;
+# a request the recording lacks is a 404). Totals in docs/VALIDATION.md; reports go to reports/
+pip install askback
+python examples/validation/replay.py onyx
+# the report beside the wire it was graded on:
 python -I examples/validation/onyx/probe/analyse.py \
   examples/validation/onyx/report/onyx-run1.json examples/validation/onyx/probe/run1-wire.jsonl
 ```

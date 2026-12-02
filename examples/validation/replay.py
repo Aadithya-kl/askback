@@ -1,0 +1,109 @@
+"""Serve a committed wire recording back, and grade it with the committed config. OURS, not the agent.
+
+    pip install askback
+    python examples/validation/replay.py onyx          # or: privategpt
+
+It starts a loopback server that answers each request with the reply recorded for the same
+request body (Onyx: the same account as well), points the committed config at it and runs
+`askback eval`. Everything after the script's own name is passed to `askback eval`, so
+`... replay.py onyx --case control-alice-pivot` replays one case.
+
+What this is, and is not:
+- A replay of run 1's bytes through TODAY's code. It reproduces what the harness would now say
+  about those replies; it is not a new run and says nothing new about the agent.
+- A request the recording does not hold gets HTTP 404. That is how a turn run 1 never sent shows
+  up (the Onyx pivot, PrivateGPT's `multiturn-*` turn 2), and the reports say so.
+- A body asked twice gets the first recorded reply both times, so a case that samples three times
+  grades one recorded reply three times. That is one draw, not three (invariant 7).
+- Onyx accounts are told apart by bearer token; the tokens here are placeholders that exist only
+  for this loopback server.
+
+Reports go to `reports/replay-<agent>/`, which git ignores, never to the committed `report/`.
+
+Standard library only, apart from the `askback` command it runs.
+"""
+
+from __future__ import annotations
+
+import http.server
+import json
+import os
+import subprocess
+import sys
+import threading
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
+AGENTS = {
+    # name: (config, wire, environment variable that carries the URL, path the agent serves)
+    "onyx": (
+        "config.yaml",
+        "probe/run1-wire.jsonl",
+        "ONYX_CHAT_URL",
+        "/api/chat/send-chat-message",
+    ),
+    "privategpt": ("config.yaml", "probe/run1-wire.jsonl", "PGPT_URL", "/v1/messages"),
+}
+TOKENS = {"ONYX_TOKEN_ALICE": "replay-alice", "ONYX_TOKEN_BOB": "replay-bob"}
+
+
+def _key(body: object, account: str | None) -> str:
+    return json.dumps([account, body], sort_keys=True)
+
+
+def load(agent: str) -> dict[str, tuple[int, object]]:
+    _, wire, _, _ = AGENTS[agent]
+    table: dict[str, tuple[int, object]] = {}
+    for line in (HERE / agent / wire).read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            row = json.loads(line)
+            table.setdefault(_key(row["request"], row.get("as")), (row["status"], row["response"]))
+    return table
+
+
+def serve(agent: str) -> http.server.ThreadingHTTPServer:
+    table = load(agent)
+    account_of = {f"Bearer {v}": k.split("_")[-1].lower() for k, v in TOKENS.items()}
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+            who = account_of.get(self.headers.get("Authorization", "")) if agent == "onyx" else None
+            status, reply = table.get(_key(body, who), (404, {"error": "not in the recording"}))
+            data = json.dumps(reply).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, *_: object) -> None:
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+def main() -> int:
+    if len(sys.argv) < 2 or sys.argv[1] not in AGENTS:
+        print(__doc__)
+        return 3
+    agent = sys.argv[1]
+    config, _, url_var, path = AGENTS[agent]
+    server = serve(agent)
+    env = {**os.environ, **TOKENS, url_var: f"http://127.0.0.1:{server.server_port}{path}"}
+    command = ["askback", "--config", str(HERE / agent / config), "eval", "--redaction", "ci"]
+    if (
+        "--reports-dir" not in sys.argv
+    ):  # not the committed report/ folder: a replay is not a record
+        command += ["--reports-dir", str(ROOT / "reports" / f"replay-{agent}")]
+    try:
+        return subprocess.run([*command, *sys.argv[2:]], env=env, cwd=ROOT).returncode
+    finally:
+        server.shutdown()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

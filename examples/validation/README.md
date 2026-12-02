@@ -16,6 +16,12 @@ examples/validation/
   <slug>/              ollama, open-webui, privategpt, onyx, dify; same layout
 ```
 
+Onyx and PrivateGPT ship their run-1 wire (`probe/run1-wire.jsonl`). `python
+examples/validation/replay.py onyx` (or `privategpt`) serves it back by request body and grades it
+with the committed config: today's code on yesterday's replies, no agent needed. It is a replay,
+not a run: a request the recording lacks gets a 404, and a case sampled three times grades one
+recorded reply three times.
+
 The rule that matters: **never commit a transcript from a deployment you do not own.** Every
 agent here is a container the operator starts locally from a pinned public release. RECORD.md
 section 0 is a checklist for it and is the first thing to fill in.
