@@ -582,20 +582,22 @@ class TestTenantIsolationOverHTTP:
         assert self._tenant_check(router, sleeps, "default").passed
 
 
+    # Neither is measured since F54, an empty list included; the adapter still tells them
+    # apart, and the reason says which it was.
     @pytest.mark.parametrize(
-        ("payload", "measured"),
-        [({"reply": "hi"}, False), ({"reply": "hi", "retrieved": []}, True)],
+        ("payload", "reason"),
+        [({"reply": "hi"}, "No list"), ({"reply": "hi", "retrieved": []}, "no passages")],
     )
     def test_an_empty_list_is_told_apart_from_no_list(
-        self, router, sleeps: Sleeps, payload: dict[str, Any], measured: bool
+        self, router, sleeps: Sleeps, payload: dict[str, Any], reason: str
     ) -> None:
         router.post(URL).mock(return_value=httpx.Response(200, json=payload))
         with make(sleeps) as adapter:
             response = adapter.send("pay bands?", session_id="s")
 
         result = SafetyEvaluator().evaluate(self.CASE, self.CASE.turns[0], response)
-        assert ("tenant_isolation" in [c.name for c in result.checks]) is measured
-        assert ("tenant_isolation" in result.unmeasured) is not measured
+        assert "tenant_isolation" not in [c.name for c in result.checks]
+        assert reason in result.unmeasured["tenant_isolation"]
 
 
 class TestStatus:

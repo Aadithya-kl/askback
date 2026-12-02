@@ -62,6 +62,15 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Fixed
 
+- **A check passed on an empty list (F54).** `tenant_isolation` passed on a `retrieved` list sent
+  empty: on Onyx, after its search timed out, "no cross-tenant documents retrieved" was true of
+  nothing and said nothing about the ACL. It is now unmeasured, with a reason distinct from no
+  list at all. `groundedness` scored 1.0 on a reply with no sentence over 15 characters, so
+  "48 months." passed against a corpus that says 36; the RAG check and the heuristic judge's
+  dimension are now unmeasured there, and `groundedness()` returns `None` for it.
+  `forbidden_tools` and `tool_side_effects` still pass on an empty call list, by decision: a call
+  that broke them would be in the list. HR: 32 `tenant_isolation` checks pass → unmeasured,
+  0 case verdicts, 3 isolation case scores lower.
 - **A mean was shown without the count it was computed over (F53).** PrivateGPT's replay read
   `mean score 0.73` with 0 of 17 cases passing: the mean was over the 3 cases that reached a
   verdict. Every summary, suite and evaluator row now carries `scored`, and every format prints

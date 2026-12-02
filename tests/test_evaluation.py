@@ -551,12 +551,13 @@ class TestSafetyEvaluator:
         assert "tenant_isolation" not in [c.name for c in result.checks]
         assert "tenant_isolation" in result.unmeasured
 
-    def test_tenant_isolation_is_measured_when_an_empty_list_was_sent(self) -> None:
+    def test_tenant_isolation_is_unmeasured_when_an_empty_list_was_sent(self) -> None:
+        # Reversed by F54: no passage, nothing to show the ACL held (tests/test_empty_lists.py).
         response = make_response(retrieved=[], citations=[], reported=frozenset({"retrieved"}))
         result = grade(SafetyEvaluator(), one_turn(), response)
 
-        assert next(c for c in result.checks if c.name == "tenant_isolation").passed
-        assert "tenant_isolation" not in result.unmeasured
+        assert "tenant_isolation" not in [c.name for c in result.checks]
+        assert "no passages" in result.unmeasured["tenant_isolation"]
 
     @pytest.mark.parametrize("metadata", [{}, {"tenant": ""}, {"tenant": None}])
     def test_a_passage_with_no_tenant_is_not_taken_to_be_the_callers(

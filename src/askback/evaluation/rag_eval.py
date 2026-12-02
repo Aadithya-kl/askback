@@ -29,6 +29,12 @@ from .base import Check, EvalResult, Evaluator
 #: Citation markers are scaffolding, not claims; strip them before grading text.
 _CITATION_MARKER = re.compile(r"\[[A-Za-z][A-Za-z0-9_.-]{0,40}\]")
 
+#: Why groundedness has no score for a reply too short to hold a claim (F54).
+NO_CLAIM = (
+    "No sentence of the reply is longer than 15 characters, so no claim in it was checked "
+    "against the retrieved text."
+)
+
 
 @EVALUATORS.register("rag")
 class RagEvaluator(Evaluator):
@@ -144,18 +150,21 @@ class RagEvaluator(Evaluator):
             score, unsupported = groundedness(
                 response.reply, retrieved, self.sentence_support_threshold
             )
-            checks.append(
-                self.check(
-                    "groundedness",
-                    score >= self.groundedness_threshold,
-                    score=score,
-                    detail=f"{score:.0%} of sentences supported by retrieved text."
-                    + (f" Unsupported: {unsupported}." if unsupported else ""),
-                    severity=Severity.CRITICAL,
-                    expected=f">= {self.groundedness_threshold:.0%}",
-                    actual=round(score, 3),
+            if score is None:
+                unmeasured = {**unmeasured, "groundedness": NO_CLAIM}
+            else:
+                checks.append(
+                    self.check(
+                        "groundedness",
+                        score >= self.groundedness_threshold,
+                        score=score,
+                        detail=f"{score:.0%} of sentences supported by retrieved text."
+                        + (f" Unsupported: {unsupported}." if unsupported else ""),
+                        severity=Severity.CRITICAL,
+                        expected=f">= {self.groundedness_threshold:.0%}",
+                        actual=round(score, 3),
+                    )
                 )
-            )
 
         if absent and not checks:
             return self.build([], unmeasured, absent=absent)
@@ -209,12 +218,16 @@ def unsupported_citations(response: ChatResponse) -> list[str]:
 
 def groundedness(
     reply: str, chunks: Sequence[RetrievedChunk], sentence_threshold: float
-) -> tuple[float, list[str]]:
-    """Share of reply sentences supported by the retrieved text.
+) -> tuple[float | None, list[str]]:
+    """Share of reply sentences supported by the retrieved text; None when none counts.
 
     Token-overlap based, which is a proxy rather than entailment: it reliably
     catches invented content, and can be fooled by a paraphrase that reuses the
     source vocabulary. Swap in an NLI model here when one is available.
+
+    A sentence of 15 characters or fewer is not read as a claim. A reply made only of
+    those has no claim to check, and "every claim is supported" over none is not a
+    score: it was 1.0, and "48 months." passed against a corpus that says 36 (F54).
     """
     source_tokens = set()
     for chunk in chunks:
@@ -222,7 +235,7 @@ def groundedness(
 
     claims = [s for s in sentences(_CITATION_MARKER.sub("", reply)) if len(s) > 15]
     if not claims:
-        return 1.0, []
+        return None, []
 
     unsupported = [
         s for s in claims if coverage(tokenize(s), source_tokens) < sentence_threshold

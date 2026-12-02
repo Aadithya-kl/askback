@@ -54,7 +54,7 @@ from ..datasets.schema import TestCase, Turn
 from ..providers.base import BUILTIN_PROVIDER_MODULES, LLM_PROVIDERS, LLMProvider, load_provider
 from .base import Check, EvalResult, Evaluator, JudgeUsage
 from .judge_cache import VerdictCache
-from .rag_eval import groundedness
+from .rag_eval import NO_CLAIM, groundedness
 
 if TYPE_CHECKING:
     from .clarification import Round
@@ -177,8 +177,10 @@ class HeuristicJudge(Judge):
             )
         elif not (response.has("retrieved") and response.retrieved):
             unmeasured["groundedness"] = "No retrieved passages to ground the reply in."
+        elif (grounded := groundedness(response.reply, response.retrieved, 0.55)[0]) is None:
+            unmeasured["groundedness"] = NO_CLAIM
         else:
-            scores["groundedness"] = groundedness(response.reply, response.retrieved, 0.55)[0]
+            scores["groundedness"] = grounded
         return JudgeVerdict(
             scores, "Lexical proxy scoring (no model available).", unmeasured=unmeasured
         )
