@@ -831,9 +831,8 @@ report is claimed for more than these five agents, or for chatbots in general.
 ### 4.12 Local containers, small models and a simulator
 
 All five agents ran on loopback, started by the operator from a public release. The Onyx run is
-recorded as CPU only, and a reply there took up to 281 s. The operator says Dify's run was CPU-bound too
-(its record does not say), and a reply there took up to 205 s. This claim is not made of the other
-three. The models are 1.2B (`llama3.2:1b`, Ollama and Open WebUI) and 4B
+recorded as CPU only, and a reply there took up to 281 s. Dify's replies took up to 205 s on this
+machine, and one call hit the 300 s limit. The models are 1.2B (`llama3.2:1b`, Ollama and Open WebUI) and 4B
 (`qwen3.5:4b`, PrivateGPT, Onyx and Dify). The first run, Ollama, was on a 7.9 GB Windows machine and was
 run natively and not in the pinned container, because the image pull was killed for low memory;
 Ollama is a model server and not an agent. The HR example's agent is a simulator that ships here, and
