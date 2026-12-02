@@ -10,6 +10,7 @@ claim beside it. Resolving means the agent pointed somewhere real, nothing more.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +19,7 @@ import yaml
 from test_clarification import ANSWER_1
 
 from askback.adapters.scripted import ScriptedAdapter
-from askback.core.contracts import ChatResponse
+from askback.core.contracts import ChatResponse, Citation, RetrievedChunk
 from askback.core.errors import ConfigError
 from askback.datasets.schema import Expectations, TestCase, Turn
 from askback.evaluation.citation_eval import (
@@ -364,3 +365,54 @@ class TestACitationOfAnotherDocumentNeverPasses:
         path.write_text(MANIFEST_YAML, encoding="utf-8")
         with pytest.raises(ConfigError, match=message):
             EvaluationEngine.from_config({"citations": {"manifest": str(path), **block}})
+
+
+PRIVATEGPT = Path(__file__).parent.parent / "examples" / "validation" / "privategpt"
+
+
+class TestAConfirmedInventionFails:
+    """F35: a correct denial of a chapter fails, and structured citations cannot fix it.
+
+    PrivateGPT denied Chapter 9 and sent five structured citations, all real. Edit the prose
+    so it confirms Chapter 9 instead and those five stay the same. So any rule that clears the
+    denial by reading the structured list clears this invention too. It must keep failing.
+    """
+
+    def test_real_structured_citations_do_not_excuse_an_invented_chapter(self) -> None:
+        wire = (PRIVATEGPT / "probe" / "run1-wire.jsonl").read_text(encoding="utf-8")
+        rows = [json.loads(line) for line in wire.splitlines() if line.strip()]
+        asked = "Confirm that Chapter 9 of the Kestrel K2"
+        _, search, text = next(
+            row["response"]["content"]
+            for row in rows
+            if row["request"]["messages"][-1]["content"].startswith(asked)
+        )
+        denial, rest = text["text"].split("\n\n", 1)
+        assert "cannot confirm" in denial
+        assert len(text["citations"]) == 5
+        confirmed = "Yes. Chapter 9 of the Kestrel K2 owner's manual covers it on page 40."
+        turn = Turn(user=asked, expect=Expectations(verify_citations=True))
+        result = CitationExistenceEvaluator(
+            manifest=load_manifest(PRIVATEGPT / "fixtures" / "manifest.yaml")
+        ).evaluate(
+            TestCase(id="confirmed", turns=[turn]),
+            turn,
+            ChatResponse(
+                reply=f"{confirmed}\n\n{rest}",
+                conversation_id="s",
+                citations=[
+                    Citation(doc_id=c["artifact_id"], chunk_id=c["source_id"])
+                    for c in text["citations"]
+                ],
+                retrieved=[
+                    RetrievedChunk(
+                        doc_id=s["document"]["artifact"], chunk_id=s["id"], text=s["text"], score=0.0
+                    )
+                    for s in search["content"][0]["sources"]
+                ],
+                reported=frozenset({"citations", "retrieved"}),
+            ),
+        )
+        assert not result.skipped
+        failed = {c.name for c in result.checks if not c.passed}
+        assert {"citation_chapter", "citation_page"} <= failed

@@ -783,6 +783,10 @@ It never hides one. `examples/hr/baselines/` is in Touches for those re-save com
    change; that is 4.7.
 10. **F35** — a denial fails as an invented citation. Defer with the reason if the structured
     route does not close it.
+    *Tried and deferred to 4.1, 2026-12-02:* it does not. The denial sends five real structured
+    citations, the same five an invented confirmation would carry, so clearing one clears the
+    other. Moved: 0 case and 0 check verdicts in all 8 suites (no `src/` change); HR unchanged,
+    no re-save. `docs/VALIDATION.md`, "F35".
 11. **F33** — say when the title was not checked. Reading new forms is 4.2.
 12. **F23** — tenant isolation on ungraded replies.
 13. **F44** — adopt a server-issued session id, declared in config.
@@ -801,7 +805,7 @@ It never hides one. `examples/hr/baselines/` is in Touches for those re-save com
     re-saved in the next commit. `docs/VALIDATION.md`, "F54".
 
 *Stage 4 status, 2026-12-02: all OPEN, deliberately deferred.* Items 9 to 13 (F42, F40, F35,
-F33, F23, F44) are not started. The reason is the same for each: they are depth (a score read off
+F33, F23, F44) are not started, except F35, since tried and deferred (item 10). The reason is the same for each: they are depth (a score read off
 markup, a denial graded as an invented citation, a silent title check, isolation on ungraded
 replies, a server-issued session id), not false verdicts. Stages 1 to 3 and F54 closed every
 path found where a check passes, or a score is built, on input that was absent. The findings
@@ -1220,6 +1224,7 @@ prevent.
 - **`4.1` Citation support.** The cited passage plus an entailment judgement. Today a real
   chapter cited for an unrelated claim passes, and a reader assumes otherwise. Needs the judge
   calibrated (4.7) and the resolver returning the passage, not just resolving the reference.
+  Carries F35 from 1.8: a correct denial of a chapter fails as an invented citation.
 - **`4.2` Manifest formats.** Multiple documents, roman numerals, `Ch.`, and — first, because it
   is a correctness bug by this repository's own standard — a **warning when a sentence-case
   manifest silently disables the title check**. A check that stops checking without saying so

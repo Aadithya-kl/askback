@@ -57,6 +57,11 @@ against, and building them on the simulator's replies would fit them to the simu
 - **It proves existence, not support.** A real chapter cited for an unrelated claim passes.
   Closing that needs the cited passage and an entailment judgement, which is the judge's
   job, not this check's. Deferred until the judge is calibrated on real answers.
+- **A correct denial of a chapter fails as an invented citation (F35).** "I cannot confirm that
+  Chapter 9 exists" fails CRITICAL. A negation word list is ruled out. The agent's structured
+  citations were tried on 2026-12-02 and do not work: they name no chapter, and they are the same
+  whether the reply denies Chapter 9 or confirms it. Waits for plan step 4.1, which reads what the
+  sentence says (`docs/VALIDATION.md`, "F35").
 - **Document names are found heuristically.** A name is recognised after "According to the",
   before ", page(s)" and after "of the", and only if it looks like a document (manual,
   handbook, policy ...). A source the agent names in some other way is not seen. Deferred

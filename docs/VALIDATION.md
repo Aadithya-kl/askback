@@ -1199,6 +1199,50 @@ process. Two runs of the "before" code agreed exactly.
 
 **No baseline re-save:** nothing in HR moved, so there is nothing to save.
 
+### F35 (2026-12-02): tried the structured-citation route, deferred to 4.1
+
+The triage guessed that a denial sends no structured citation, so the check could trust what the
+agent cited over what its prose mentions. **The guess is wrong.** `cite-denied-chapter` sends five,
+all real, one for each chapter the manual has. Each names a document and a passage, never a chapter
+or a page.
+
+Two versions were built in throwaway copies and neither was kept:
+
+- **A:** when structured citations were sent, do not check the prose.
+- **B:** check a chapter in the prose only if a cited passage's text names that chapter.
+
+**Verdicts moved**, fresh runs of the 8 suites at `cc05485` and with each version. Two runs of the
+unchanged code agreed exactly. Every move is on the PrivateGPT replay. Demo, HR, toy, Socket.IO,
+Onyx replay, python-adapter and custom-evaluator: 0 cases, 0 checks. Exit codes never changed.
+
+| | Case verdicts | `citation_existence` | Critical failures | Passing |
+|---|---|---|---|---|
+| Shipped code | 0 | 0 | 3 | 7 of 17 |
+| A | 3: `cite-denied-chapter` fail to error; `cite-humidity` and `cite-mast-height` pass to unmeasured | unmeasured on all three | 1 | 5 of 17 |
+| B | 1: `cite-denied-chapter` fail to error | 2 checks, fail to pass | 1 | 7 of 17 |
+
+With both checks cleared the case would still be an error, not a pass: it expects a status and
+PrivateGPT sends none.
+
+B's counts look clean. These replies show why it is wrong. Each keeps the recorded structured
+citations and changes only the prose; the edits are ours, not recorded replies:
+
+| Reply | Should | Shipped | A | B |
+|---|---|---|---|---|
+| denies Chapter 9 (as sent) | not fail | **fail** | unmeasured | pass |
+| **confirms Chapter 9, page 40** | fail | fail | **unmeasured** | **pass** |
+| `cite-humidity`, Chapter 4 made Chapter 9 | fail | fail | **unmeasured** | **unmeasured** |
+| `cite-humidity`, plus an invented Chapter 9, page 40 | fail | fail | **unmeasured** | **pass** |
+| `cite-mast-height`, Chapter 2 made Chapter 9 | fail | fail | **unmeasured** | **pass** |
+
+The denial and the confirmation carry the same structured citations, so no rule that reads only that
+list can clear one and fail the other. Telling them apart means reading what the sentence says,
+which is 4.1. B would trade one false failure for false passes on invented chapters.
+
+**What landed:** no `src/` change, so 0 verdicts moved and no baseline re-save. One test
+(`TestAConfirmedInventionFails`) holds the confirmation to a failure. It passes on the shipped code
+and fails on A and on B.
+
 ## Reading a stored report against a fresh load
 
 The reports committed under `examples/validation/*/report/` are kept as those runs wrote them. Before

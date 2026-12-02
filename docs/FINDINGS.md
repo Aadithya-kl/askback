@@ -317,7 +317,7 @@ This section is longer than sections 1 to 3 together, on purpose. Each item says
 unobserved, the observation that supports saying so, and what would close it. Where the plan
 dates a status, the date is given.
 
-### 4.1 Stage 4 is open: F42, F40, F35, F33, F23, F44 (all OPEN, 2026-12-02, not started)
+### 4.1 Stage 4 is open: F42, F40, F35, F33, F23, F44 (all OPEN, 2026-12-02; F35 tried and deferred, the rest not started)
 
 `.claude/PLAN.md` defers these six as depth and not false verdicts. Two of them, re-run, are
 false verdicts today.
@@ -325,7 +325,7 @@ false verdicts today.
 | Finding | What is wrong | Observed |
 |---|---|---|
 | **F33** | A chapter title written after `, titled "X"`, or in bold followed by a clause, is not read. A wrong title passes and the check does not say it did not look | *Re-run*, `false_pass.py`: `cite-humidity` with a wrong title reports `passed=True` on `citation_chapter` and `citation_page`, with nothing listed as unmeasured. **A pass over a citation whose title is wrong, live today** |
-| **F35** | A correct denial ("cannot confirm that Chapter 9 ... exists ... on page 40") fails as an invented citation | *Re-run*, PrivateGPT replay: `cite-denied-chapter` fails `citation_chapter` and `citation_page`, **2 of the replay's 4 CRITICAL failures**, on one case of 17 |
+| **F35** | A correct denial ("cannot confirm that Chapter 9 ... exists ... on page 40") fails as an invented citation | *Re-run*, PrivateGPT replay: `cite-denied-chapter` fails `citation_chapter` and `citation_page`, **2 of the replay's 3 CRITICAL failures**, on one case of 17. The structured-citation route was tried on 2026-12-02 and fails: it clears an invented chapter as well as the denial. Deferred to plan step 4.1 (`docs/VALIDATION.md`, "F35") |
 | F42 | PrivateGPT writes `<citation id=... artifact_id=...></citation>` into the reply, and the heuristic judge scores it as reply words; `rag.groundedness` strips only `[XXXX]` markers. By decision (`docs/FINDINGS-TRIAGE.md`, Decision 3) it is to be handled by declaring the markup, never by adding a second pattern | Caused F40 (section 4.6). Not re-run |
 | F40 | The 0.55 judge threshold failed three of four correct PrivateGPT replies; with the tags removed all four clear it | Section 4.6 |
 | F23 | `tenant_isolation` runs on graded replies only, not on intermediate or setup replies | Not measured on any agent |

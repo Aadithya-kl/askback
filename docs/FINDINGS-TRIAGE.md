@@ -183,6 +183,12 @@ it again on PrivateGPT and Onyx replies. If it still misfires, that is 4.7's job
   `citation_existence` can prefer what the agent cited over what the prose mentions, and a
   denial produces no structured citation. That is a guess I have not tested. If it fails, F35
   goes to 4.1 or 4.2 with a reason. It does not get a negation word list.
+
+  **Tried 2026-12-02. The guess is wrong, so F35 is deferred to 4.1.** This denial sends five
+  structured citations, not none, and the list names a document and a passage, never a chapter or
+  a page. Change the prose to confirm Chapter 9 and the five stay the same, so the list cannot tell
+  a denial from an invention. Both versions tried stopped failing the denial, and both also stopped
+  failing the invention. No `src/` change. Counts in `docs/VALIDATION.md`, "F35".
 - Guess: F35 and group G are the same **kind** of failure, a surface pattern that cannot tell a
   refusal or denial from the act it names. They are in different code paths, so I do not count
   them as one bug.
@@ -393,7 +399,7 @@ how those runs are measured.
 | F32 | — | closed, `efbf016` |
 | F33 | F | stage 4 (silence), 4.2 (forms) |
 | F34 | — | closed, `efbf016` |
-| F35 | F | stage 4, conditional on D |
+| F35 | F | tried 2026-12-02, deferred to 4.1 |
 | F36 | B | stage 2 |
 | F37, F38 | D | stage 3 |
 | F39 | J | independent |
