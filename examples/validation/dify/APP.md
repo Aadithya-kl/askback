@@ -16,7 +16,9 @@ down what it says. Record every default you leave in RECORD.md section 1.
 7. **Features:** turn on **Citations and Attributions** only. Opener, follow-ups, moderation and
    annotation reply stay off.
 8. **Publish**, then **API Access > API Key > create.** Keep it in `DIFY_API_KEY`, never in a file.
-9. **Export DSL** to `fixtures/askback-dify.yml`, after reading it for secrets.
+9. **Export DSL.** Dify 1.20.0 exports a `.ifpkg`, a zip in format `dify.app` v2. The committed files
+   are its two members: `app.yaml` as `fixtures/askback-dify.yml` and `manifest.yaml` as
+   `fixtures/askback-dify.manifest.yaml`. Read both for secrets first. The `.ifpkg` is not committed.
 
 **Step 7 is load-bearing.** With that feature off, Dify still sends `retriever_resources: []`
 (`core/app/entities/task_entities.py:28`, `core/app/task_pipeline/message_cycle_manager.py:190`).
