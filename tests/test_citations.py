@@ -416,3 +416,109 @@ class TestAConfirmedInventionFails:
         assert not result.skipped
         failed = {c.name for c in result.checks if not c.passed}
         assert {"citation_chapter", "citation_page"} <= failed
+
+
+def _recorded_reply(asked: str) -> str:
+    wire = (PRIVATEGPT / "probe" / "run1-wire.jsonl").read_text(encoding="utf-8")
+    rows = [json.loads(line) for line in wire.splitlines() if line.strip()]
+    blocks = next(
+        row["response"]["content"]
+        for row in rows
+        if row["request"]["messages"][-1]["content"].startswith(asked)
+    )
+    return "".join(b["text"] for b in blocks if b["type"] == "text")
+
+
+class TestADeclinedTitleIsNotAPass:
+    """F33, invariant 8: text that may be a title and was not read as one was never checked.
+
+    cite-humidity writes "**Chapter 4: Sensor Calibration**, which spans ...". The clause is
+    lower case, so no title is read, and any title in its place used to pass, unsaid.
+    """
+
+    NAMED = "According to the Kestrel K2 Owner's Manual, "
+
+    @pytest.fixture
+    def kestrel(self) -> Manifest:
+        return load_manifest(PRIVATEGPT / "fixtures" / "manifest.yaml")
+
+    @pytest.fixture
+    def humidity(self) -> str:
+        reply = _recorded_reply("How often should the Kestrel K2 humidity sensor")
+        assert "**Chapter 4: Sensor Calibration**, which spans" in reply
+        return reply
+
+    def _evaluate(self, reply: str, manifest: Manifest) -> Any:
+        turn = Turn(user="q", expect=Expectations(verify_citations=True))
+        return CitationExistenceEvaluator(manifest=manifest).evaluate(
+            TestCase(id="c", turns=[turn]), turn, ChatResponse(reply=reply, conversation_id="c")
+        )
+
+    def _case(self, reply: str, manifest: Manifest) -> Any:
+        adapter = ScriptedAdapter(replies={}, default=ChatResponse(reply=reply, conversation_id="c"))
+        # The required fact is there to be scored: citations gate and carry no weight, so a case
+        # with nothing else could not pass whatever they said.
+        expect = Expectations(verify_citations=True, required_facts=["Chapter"])
+        case = TestCase(id="c", turns=[Turn(user="q", expect=expect)])
+        engine = EvaluationEngine([RuleBasedEvaluator(), CitationExistenceEvaluator(manifest=manifest)])
+        return TestRunner(adapter, engine, workers=1).run([case]).cases[0]
+
+    @pytest.mark.parametrize("title", ["Troubleshooting", "Sensor Calibration"])
+    def test_the_recorded_form_is_unmeasured_and_names_the_check(
+        self, title: str, humidity: str, kestrel: Manifest
+    ) -> None:
+        # The wrong title and the right one alike: neither was read, so neither can pass.
+        reply = humidity.replace("Sensor Calibration**", f"{title}**")
+        case = self._case(reply, kestrel)
+        assert not case.passed and case.error is None
+        assert "citation_title" in case.unmeasured
+
+        result = self._evaluate(reply, kestrel)
+        assert result.declared_unmeasured == ["citation_title"]
+        assert "Chapter 4" in result.unmeasured["citation_title"]
+        assert title in result.unmeasured["citation_title"]
+        assert {c.name for c in result.checks} == {"citation_chapter", "citation_page"}
+
+    def test_a_read_title_that_fails_still_fails(self, kestrel: Manifest) -> None:
+        reply = self.NAMED + "see Chapter 4: which spans much.\n\n- Chapter 2: Troubleshooting"
+        result = self._evaluate(reply, kestrel)
+        assert [c.name for c in result.critical_failures] == ["citation_title"]
+        assert "citation_title" not in result.unmeasured
+        case = self._case(reply, kestrel)
+        assert not case.passed and case.unmeasured is None
+
+    def test_a_declined_title_outranks_a_read_one_that_passed(self, kestrel: Manifest) -> None:
+        reply = self.NAMED + "see Chapter 4: which spans much.\n\n- Chapter 2: Siting and Mounting"
+        result = self._evaluate(reply, kestrel)
+        assert result.declared_unmeasured == ["citation_title"]
+        assert "citation_title" not in {c.name for c in result.checks}
+
+    def test_another_failure_stands_over_a_declined_title(self, kestrel: Manifest) -> None:
+        case = self._case(self.NAMED + "see Chapter 9: which spans much.", kestrel)
+        assert not case.passed and case.unmeasured is None
+        assert [c.name for c in case.critical_checks] == ["citation_chapter"]
+
+    def test_the_reason_quotes_a_bounded_part_of_the_reply(self, kestrel: Manifest) -> None:
+        # A report scrubs a reason but does not cut it.
+        result = self._evaluate(self.NAMED + "see Chapter 4: " + "which goes on " * 60, kestrel)
+        assert len(result.unmeasured["citation_title"]) < 400
+
+    @pytest.mark.parametrize("cited", ["Chapter 4: Sensor Calibration", "Chapter 4 (Sensor Calibration)"])
+    def test_a_title_cased_correct_title_passes(self, cited: str, kestrel: Manifest) -> None:
+        reply = self.NAMED + cited + ", pages 14-19."
+        result = self._evaluate(reply, kestrel)
+        assert "citation_title" in {c.name for c in result.checks}
+        assert result.unmeasured == {} and self._case(reply, kestrel).passed
+
+    @pytest.mark.parametrize("cited", ["Chapter 4", "Chapter 4:", "Chapter 4 (pages 14-19)"])
+    def test_a_chapter_with_no_candidate_is_unchanged(self, cited: str, kestrel: Manifest) -> None:
+        reply = self.NAMED + "see " + cited
+        assert self._evaluate(reply, kestrel).unmeasured == {}
+        assert self._case(reply, kestrel).passed
+
+    def test_known_miss_a_title_after_titled_still_passes_unread(self, kestrel: Manifest) -> None:
+        # KNOWN MISS, plan step 4.2: no separator or parenthesis follows "Chapter 2", so there is
+        # no candidate to decline, and this wrong title passes. Pinned so that closing it is seen.
+        reply = self.NAMED + 'this is in **Chapter 2**, titled "Water and Tools".'
+        assert self._evaluate(reply, kestrel).unmeasured == {}
+        assert self._case(reply, kestrel).passed

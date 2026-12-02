@@ -1243,6 +1243,36 @@ which is 4.1. B would trade one false failure for false passes on invented chapt
 (`TestAConfirmedInventionFails`) holds the confirmation to a failure. It passes on the shipped code
 and fails on A and on B.
 
+### F33 (2026-12-02): a declined chapter title is unmeasured (fixed in part)
+
+PrivateGPT `cite-humidity` wrote `**Chapter 4: Sensor Calibration**, which spans ...`. The clause
+is lower case, so the text was not read as a title. The check dropped it without saying so, and
+any title put in its place passed.
+
+Now the text is recorded as declined. `citation_title` is listed as unmeasured, naming the chapter
+and the text, and the turn holds at unmeasured. A title that was read and is wrong still fails.
+A declined title outranks a read one that passed. A chapter with no text in a title's place is
+unchanged. No word list: prose after "Chapter 5:" is held too.
+
+**Not fixed (plan step 4.2):** `**Chapter 2**, titled "X"` has no separator or parenthesis after
+the number, so there is nothing to decline. A wrong title written that way still passes, and the
+report does not say the title went unchecked. A test pins it as a known miss.
+
+**Verdicts moved**, `scripts/verdict_moves.py` over the 8 runs, against `7623999`:
+
+- **PrivateGPT replay: 1 case.** `cite-humidity` pass to unmeasured; 7 to 6 of 17 passing, 2 to 3
+  unmeasured. Errors (5) and critical failures (3) are unchanged. As sent, its title is correct:
+  it was never read, so the old pass did not rest on it.
+- **41 check moves, all in that case.** One is `citation_title`, not run to unmeasured. The other
+  40 are 20 checks in each of samples 2 and 3, which are no longer sent: all 3 samples must
+  pass, and the runner stops when they cannot.
+- **Demo, HR, toy, Socket.IO, Onyx replay, python-adapter, custom-evaluator: 0.** All 8 exit codes
+  unchanged. HR 80 of 101, 1 unmeasured, 28 critical, so no baseline re-save.
+
+`probe/false_pass.py`: both `cite-humidity` rows (as sent, wrong title) now list `citation_title`
+as unmeasured. They print `passed=True` because the checks that ran did pass; the turn is what is
+held.
+
 ## Reading a stored report against a fresh load
 
 The reports committed under `examples/validation/*/report/` are kept as those runs wrote them. Before

@@ -78,9 +78,11 @@ against, and building them on the simulator's replies would fit them to the simu
 - **The title check goes silent on a sentence-case manifest.** The citation title check now
   requires title-case, to avoid misreading a colon-introduced sentence as a claimed chapter
   title. A manifest whose chapter titles are sentence-case therefore gets no title
-  verification at all, and silently. A check that stops checking without saying so is worse
-  than one that fails loudly: this needs either a warning when a manifest's titles are not
-  title-case, or a better discriminator. Not a v1 blocker.
+  verification. **No longer silent where there is a candidate (F33, 2026-12-02):** text after a
+  separator or in a parenthesis that is declined makes `citation_title` unmeasured, and the turn
+  does not pass. The cost: prose after "Chapter 5:" is held the same way, because nothing
+  tells the two apart without a word list. Still silent: `**Chapter 2**, titled "X"`, which has
+  no candidate. Reading more forms is plan step 4.2.
 
 ## Socket.IO adapter
 

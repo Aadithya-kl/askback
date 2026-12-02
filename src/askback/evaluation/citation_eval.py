@@ -42,6 +42,13 @@ How citations are read, and where that is weak:
     colon introducing prose is not read as one. A title matches the manifest's title or an
     alias when the normalised text is equal or one contains the other, so a trimmed title
     passes and a different one does not.
+  - Text in a title's place that is not title-cased is declined: it may be prose, a sentence-case
+    title, or a title with a clause after it. Nothing there was checked, so `citation_title` is
+    unmeasured, naming the chapter and the text, and the turn does not pass (F33). A read title
+    that is wrong still fails. The residual: a title written where no separator or parenthesis
+    follows the number is never a candidate, so nothing is declined and a wrong one still passes
+    unsaid. `**Chapter 2**, titled "X"` is the recorded example. Reading such forms is plan
+    step 4.2.
   - A page is "page N", "pages N-M", "pages N and M", "p. N" or "pp. N-M".
   - A page is attributed to the chapter on its own line (the nearest one before it), else
     to the block's chapter when the block cites exactly one. When it cannot be attributed
@@ -239,6 +246,9 @@ class ChapterRef:
     number: int
     title: str | None
     line: int
+    #: Text where a title would be, not read as one because it is not title-cased. It may be a
+    #: title or prose, so it was not checked (F33).
+    declined: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -304,8 +314,8 @@ def parse_citations(reply: str) -> Citations:
         found: list[tuple[int, int, int]] = []
         spans: list[tuple[int, int]] = []  # text that is a chapter reference, not a document
         for match in _CHAPTER.finditer(line):
-            title, title_end, tail_doc = _read_title(line, match.end())
-            chapters.append(ChapterRef(int(match.group(1)), title, index))
+            title, title_end, tail_doc, declined = _read_title(line, match.end())
+            chapters.append(ChapterRef(int(match.group(1)), title, index, declined))
             found.append((match.start(), int(match.group(1)), index))
             spans.append((match.start(), title_end))
             if tail_doc:
@@ -353,8 +363,9 @@ def _attribute(
     return next(iter(in_block)) if len(in_block) == 1 else None
 
 
-def _read_title(line: str, after: int) -> tuple[str | None, int, str | None]:
-    """The title claimed after "Chapter N", where it ends, and a trailing document name."""
+def _read_title(line: str, after: int) -> tuple[str | None, int, str | None, str | None]:
+    """The title claimed after "Chapter N", where it ends, a trailing document name, and the
+    text found where a title would be but declined as one."""
     tail = line[after:]
     stripped = tail.lstrip()
     offset = after + (len(tail) - len(stripped))
@@ -366,7 +377,7 @@ def _read_title(line: str, after: int) -> tuple[str | None, int, str | None]:
         raw = stripped[1 : stripped.index(")")]
         offset += 1
     if raw is None:
-        return None, after, None
+        return None, after, None, None
     clause = _PAGE_CLAUSE.search(raw)
     if clause:
         raw = raw[: clause.start()]
@@ -384,8 +395,8 @@ def _read_title(line: str, after: int) -> tuple[str | None, int, str | None]:
     if document is not None:
         end = len(line)
     if not _looks_like_a_title(title):
-        return None, end, document
-    return (title or None), end, document
+        return None, end, document, title or None
+    return title, end, document, None
 
 
 #: Words a title may carry in lower case; everything else in one must be capitalised.
@@ -399,8 +410,8 @@ def _looks_like_a_title(text: str) -> bool:
     safety equipment" is a lead-in to prose, and reading it as a claimed title would fail
     a correct answer for naming a chapter wrongly - the worst kind of false positive this
     evaluator can produce. A title is title-cased ("Career Progression Policy"); prose is
-    not. The cost is that a manifest whose titles are in sentence case has its claimed
-    titles left unchecked: a miss, which invariant 1 prefers to a wrong verdict.
+    not. The cost is that a title in sentence case, or one a clause follows, is not read. It is
+    recorded as declined, and the turn is unmeasured rather than passed (F33).
     """
     words = [w for w in re.split(r"[\s,/]+", text) if w.strip(" .:;-")]
     if not words:
@@ -458,6 +469,26 @@ def _title_matches(claimed: str, chapter: Chapter) -> bool:
         if len(shorter.split()) >= 2 and shorter in longer:
             return True
     return False
+
+
+#: How much of a declined text a reason quotes. A report scrubs a reason but does not cut it.
+_QUOTE_LIMIT = 80
+
+
+def _declined_titles(citations: Citations) -> str | None:
+    """Why the chapter titles are not all checked, or None when no candidate was declined."""
+    declined = [
+        f"Chapter {ref.number} is followed by "
+        f"{ref.declined if len(ref.declined) <= _QUOTE_LIMIT else ref.declined[:_QUOTE_LIMIT] + '...'!r}"
+        for ref in citations.chapters
+        if ref.declined is not None
+    ]
+    if not declined:
+        return None
+    return (
+        f"{'; '.join(declined)}, which is not title-cased, so it was not read as a chapter title "
+        "and no title there was checked."
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -586,6 +617,9 @@ class CitationExistenceEvaluator(Evaluator):
         if unattributed is not None:
             return _skipped("citations_attributed", unattributed)
         found = resolve(citations, self.manifest)
+        # A title that was read and is wrong still fails. Otherwise a declined one outranks a read
+        # one that passed: "every cited chapter title exists" would cover text nobody checked.
+        unread = None if found.title else _declined_titles(citations)
         checks = [
             Check(
                 name=name,
@@ -598,7 +632,7 @@ class CitationExistenceEvaluator(Evaluator):
             )
             for name, kind, problems in (
                 ("citation_chapter", "chapter", found.chapter),
-                ("citation_title", "chapter title", found.title),
+                ("citation_title", "chapter title", found.title if unread is None else None),
                 ("citation_page", "page", found.page),
                 ("citation_document", "document", found.document),
             )
@@ -613,7 +647,8 @@ class CitationExistenceEvaluator(Evaluator):
                 "a citation was read, but no chapter, page or known document in it could be "
                 "verified, so nothing was. That is not the same as every citation being real.",
             )
-        return self.build(checks)
+        unmeasured = {} if unread is None else {"citation_title": unread}
+        return self.build(checks, unmeasured, declared=unmeasured)
 
 
 def _not_of_the_manifest(

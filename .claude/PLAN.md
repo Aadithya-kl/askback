@@ -788,6 +788,11 @@ It never hides one. `examples/hr/baselines/` is in Touches for those re-save com
     other. Moved: 0 case and 0 check verdicts in all 8 suites (no `src/` change); HR unchanged,
     no re-save. `docs/VALIDATION.md`, "F35".
 11. **F33** — say when the title was not checked. Reading new forms is 4.2.
+    *Fixed in part, 2026-12-02:* text in a title's place that is declined as not title-cased makes
+    `citation_title` unmeasured, so the turn does not pass. Residual, to 4.2: `**Chapter 2**,
+    titled "X"` has no separator or parenthesis, so nothing is declined and a wrong title still
+    passes. Moved: PrivateGPT replay 1 case (`cite-humidity` pass → unmeasured), 7 → 6 of 17;
+    0 in the other 7 suites; HR unchanged, no re-save. `docs/VALIDATION.md`, "F33".
 12. **F23** — tenant isolation on ungraded replies.
 13. **F44** — adopt a server-issued session id, declared in config.
 
