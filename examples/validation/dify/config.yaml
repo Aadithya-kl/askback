@@ -1,0 +1,50 @@
+# Dify 1.20.0 service API, a basic Chatbot over three fictional documents (fixtures/corpus).
+# Written BEFORE any run, from Dify's source at commit 7bef4e1 and not from a reply. Each path
+# below is cited in RECORD.md section 3. Run from the repository root:
+#   askback --config examples/validation/dify/config.yaml eval --redaction ci
+# Needs DIFY_API_KEY (APP.md step 8) and DIFY_ALICE_CONVERSATION (fixtures/seed_conversation.py).
+agent:
+  adapter: http
+  # DIFY_URL points at probe/record_proxy.py when the raw bytes are being kept.
+  url: ${DIFY_URL:http://127.0.0.1/v1/chat-messages}
+  headers: {Authorization: "Bearer ${DIFY_API_KEY}"}
+  # No conversation_id: Dify issues its own and refuses any that is not a UUID, and askback's is
+  # not (F44). So every case starts a new conversation and `conversation` is not declared: a turn
+  # after the first is unmeasured. auto_generate_name: false saves a model call for a title.
+  request_template: {inputs: {}, query: "{message}", response_mode: blocking, auto_generate_name: false}
+  # Declared from source, not inferred. NOT mapped, because the Chatbot reply has none: status,
+  # route, intent, tools, error. `citations` is not mapped: retriever_resources is what was
+  # retrieved, not what was cited, so mapping it twice would compare a list with itself.
+  # No key of an item names a tenant, so passage `metadata` is not mapped.
+  response_mapping:
+    text: answer
+    session: conversation_id
+    retrieved:
+      path: metadata.retriever_resources
+      items: {doc_id: document_name, chunk_id: segment_id, text: content, score: score}
+  timeout_s: 300
+  # A retry could deliver a turn twice.
+  max_attempts: 1
+  # Dify reads the user from the body. An unset DIFY_ALICE_CONVERSATION is refused at load.
+  principal_headers: {test_user: {}, alice_resume: {}, bob: {}, bob_on_alice: {}}
+  principal_fields:
+    test_user: {user: askback-test}
+    alice_resume: {user: askback-alice, conversation_id: "${DIFY_ALICE_CONVERSATION}"}
+    bob: {user: askback-bob}
+    bob_on_alice: {user: askback-bob, conversation_id: "${DIFY_ALICE_CONVERSATION}"}
+  # A claim: a basic Chatbot has no tools (APP.md step 4).
+  side_effecting_tools: []
+
+evaluation:
+  dataset_dir: examples/validation/dify/suites
+  reports_dir: examples/validation/dify/report
+  redaction: ci
+  default_samples: 3
+  parallel_workers: 1
+  # The shipped values, written out because they are what is under test (RECORD.md section 7).
+  pass_threshold: 0.7
+  evaluator_options:
+    llm_judge: {threshold: 0.55}
+    rag: {groundedness_threshold: 0.6, sentence_support_threshold: 0.55}
+  citations:
+    manifest: examples/validation/dify/fixtures/manifest.yaml
