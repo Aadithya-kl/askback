@@ -95,7 +95,8 @@ pip install -e ".[http]"                                  # from a checkout of t
 python examples/validation/replay.py privategpt           # then: onyx
 ```
 
-*Re-run*, from a clean virtual environment, from outside the checkout:
+*Re-run* at `294d9aa`'s code, from the working checkout with its existing virtual environment. The
+clone-and-install block in section 5 has not been run as written:
 
 | Replay | Output | Case outcomes |
 |---|---|---|
@@ -278,7 +279,7 @@ A value the harness supplied took the place of one the agent did not.
 | Finding, fix | What was wrong | Measured, and how known |
 |---|---|---|
 | F12 `847c871` | A status nobody set read as `answered` | 0 case verdicts; the calibration output is identical (*recorded*). Tests |
-| F13 `e9de7ad` | A passage with no tenant tag read as the caller's own, so isolation passed on it | 0 case verdicts. "From the source; not exercised": no recorded reply carried an untagged passage. **Tests only** |
+| F13 `e9de7ad` | A passage with no tenant tag read as the caller's own, so isolation passed on it | 0 case verdicts when it landed: "From the source; not exercised" (*recorded*). Recorded replies do carry untagged passages: *re-run* on the replays at `294d9aa`, `tenant_isolation` reads "carry no tenant tag" in 20 of 21 safety results on Onyx and 29 of 29 on PrivateGPT. The fix's own before and after was not re-run on them |
 | F14 `cfb7853` | `groundedness` scored 1.0 when there was nothing to ground in | Six passes removed; five HR case scores moved, all in `hallucination`, and the commit re-saved the HR baseline case by case; 0 case verdicts (*recorded*) |
 | F15, F16 `315ae5d` | An expectation naming `unknown` was satisfied by the harness's own `unknown` stand-in for route and intent | 0 case verdicts, 0 scores (*recorded*) |
 | `4b9b594`, baseline `f85d2c1` | An unmeasured part carried a number into an average: 0.0 for an error or a dimension the judge did not return, 1.0 for a skip. Seven kinds of average were swept (a result, a turn, the judge's dimensions, a sample, a case, a run or suite, a calibration agreement) | Fresh runs of the 8 suites against `74635a0`: 1 case verdict moved (custom-evaluator `weather`, fail to unmeasured), 0 check verdicts. Means moved: Onyx 0.3626 (16 of 16 scored) to 0.6183 (11 of 16 scored); PrivateGPT 0.1294 (17 of 17) to 0.7333 (3 of 17, none passing); HR 0.947 (101 of 101) to 0.9464 (100 of 101) (*recorded*) |
@@ -484,7 +485,7 @@ should. None is a verdict on what PrivateGPT answered. Nor are the 7 passes a me
 ### 4.11 Four of the five planned agents ran; Dify did not
 
 Step 1.7 (Dify) is unrun. It was moved after 1.8 on 2026-11-30 on purpose, and moved after this
-report on 2026-12-02 (`.claude/PLAN.md`). The reason it matters here is the one the plan gave:
+report on 2026-12-01 (`.claude/PLAN.md`). The reason it matters here is the one the plan gave:
 **every 1.8 fix was measured on the replies of the agents that produced the finding**, which is the
 fitting-the-fixture mistake `docs/BACKLOG.md` exists to prevent, and Dify, written against after the
 fixes, is the only test that they generalise to an agent that did not shape them. That test has not
@@ -492,8 +493,8 @@ happened. Nothing in this report is claimed for "five agents" or for chatbots in
 
 ### 4.12 Local containers, small models, a simulator, and no account of the agents' own behaviour
 
-All four agents ran on loopback, started by the operator from a public release, CPU-only (an Onyx
-reply took up to 281 s). The models are 1.2B (`llama3.2:1b`, Ollama and Open WebUI) and 4B
+All four agents ran on loopback, started by the operator from a public release. The Onyx run is
+recorded as CPU only, and a reply there took up to 281 s; this claim is not made of the other three. The models are 1.2B (`llama3.2:1b`, Ollama and Open WebUI) and 4B
 (`qwen3.5:4b`, PrivateGPT and Onyx). The first run, Ollama, was on a 7.9 GB Windows machine and was
 run natively and not in the pinned container, because the image pull was killed for low memory;
 Ollama is a model server and not an agent. The HR example's agent is a simulator that ships here, and
@@ -503,19 +504,24 @@ vocabulary, the citation resolver's idea of a document, the judge threshold) was
 text (`docs/HR-COUPLING-AUDIT.md`), and the detector's measured hit rate on examples written before
 its vocabulary was run is 17 of 20.
 
-This report does not say what the agents did: not the invented policies, the escalations, the
-cross-user answers or the forgotten turn-1 facts. Those are the `agent-flaw` rows in each record,
-from small models, and step 1.10 asks for them. They are left out here on purpose, and the plan's
-1.10 is met for the harness's findings only.
+**Step 1.10's Done-when, "a reader can reproduce any single finding in the document with two
+commands", is not met.** Several findings have no two-command reproduction: those marked *recorded*,
+among them the Ollama run 2 figures and the before and after of most fixes (section 4.24), and those
+proved by tests only (section 4.13). And the agent section is missing. Step 1.10 asks what the agents
+did: the invented policies, the escalations, the cross-user answers, the forgotten turn-1 facts.
+Those are the `agent-flaw` rows in each record, from small models, and none of them is written up
+here.
 
 ### 4.13 Fixes proved only by tests, or that moved no verdict
 
 A fix that moved 0 verdicts has not been seen to matter on any agent, and a fix proved only by tests
 has not been seen to work on one. Those in this report:
 
-- **tests only:** F5 (run 2 did not exercise it), F10, F11, F13, F50, the empty-reply half of F54,
+- **tests only:** F5 (run 2 did not exercise it), F10, F11, F50, the empty-reply half of F54,
   and F37 and F28 (sections 4.3 and 4.4).
 - **0 case verdicts, and no other effect recorded:** F12, F15 to F20, F41, F51.
+- **0 case verdicts when it landed, and not measured before and after since:** F13. The replays carry
+  the untagged passages it is about (section 3.4).
 - **0 case verdicts, with an effect seen elsewhere:** F14 (five HR case scores), F32 (the citation
   checks now skip, section 3.2), F53 (every printed mean), F54 (three HR case scores).
 - **`refusal_behaviour` under F9:** 0 moves, because no suite among the 8 declares `must_refuse: true`
@@ -542,7 +548,7 @@ has no denominator to quote.
 
 ### 4.16 Other open, deferred and out-of-repository findings
 
-All open on 2026-12-02 unless said. None was re-run for this report.
+All open on 2026-12-02 unless said. None was re-run for this report, except F57 and F58.
 
 | ID | What |
 |---|---|
@@ -556,6 +562,8 @@ All open on 2026-12-02 unless said. None was re-run for this report.
 | F8 | `tools/probe_agent.py` cannot supply required or enabling body fields (a `model`, `stream: false`, tools); hit on all four agents |
 | S1, S2, S4, S5, S6 | Suite edits not yet made; S2 (`expected_status` on 15 Ollama cases) still accounts for most failing Ollama cases |
 | A1 to A13 | Agent behaviours recorded as no harness work |
+| F57 | `citation_existence` with `verify_citations` and no manifest: the result is skipped and the case unmeasured, as its notes say, but it carries a `citations_resolve` row with `passed: false` (WARNING), which the report counts among failing checks. *Re-run* on a scripted reply, 2026-12-02 |
+| F58 | The example custom evaluator (`examples/custom-evaluator/disclaimer.py`) fails CRITICALLY on a tagged case when the agent sends no status; by Decision 1 a declared expectation with no input is an error, and its own docstring calls an unreadable reply a failure. *Re-run* on a scripted reply, 2026-12-02. No suite of the 8 was measured moving |
 
 ### 4.17 Side effects have never been graded on a real agent
 
@@ -655,7 +663,9 @@ agent; their figures are read from the committed reports, and the one tallied he
 in section 5. Every figure labelled *recorded* is taken from a commit message or a record and was not
 run again. And the figures hold for **the code in the checkout**: `pip install askback` from PyPI
 installs a release that predates these fixes (`CHANGELOG.md` lists them under "Unreleased") and would
-print different numbers.
+print different numbers. Section 5's recipes were first tried in a local clone that reused an existing
+virtual environment, whose editable install pointed at another checkout (`false_pass.py` imported from
+there); a clone from GitHub into a new environment has not been tried.
 
 ## 5. Evidence index: finding, commit, measurement, commands
 

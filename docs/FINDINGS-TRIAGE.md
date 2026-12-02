@@ -948,3 +948,25 @@ denominator is not what it appears to be.
 when the reference has no figures (the judge already has `unmeasured` for a dimension with no
 score). It will move scores, and verdicts on any case whose turn passes or fails on the judge's
 mean; that is to be measured across the 8 suites when it is taken. No count is claimed here.
+
+---
+
+## 14. F57 and F58: found beside F56, 2026-12-02. OPEN
+
+Both came out of F56's verdict test (`tests/test_list_reads.py`), which excludes them by name. Both
+reproduced on a scripted reply. **Not fixed; no `src/` change.** Neither was measured moving a
+verdict in any of the 8 suites.
+
+**F57. `citations_resolve` reads as a failing check with no manifest.** The module notes say a turn
+with `verify_citations` and no manifest is skipped and never passed. The result is: skipped, no
+score, and the case unmeasured, with no critical failure. But `_skipped` (`citation_eval.py`) puts a
+WARNING check row with `passed: false` inside that skipped result, and `CaseResult.failed_checks`
+and `RunReport.failing_checks()` return it, so the run lists `citations_resolve` among its top
+failing checks for a manifest nobody configured. The verdict follows the notes; the check row and
+the counts do not. The same `_skipped` helper serves the other cases in which nothing was verified.
+
+**F58. The example custom evaluator fails on an absent status.** `disclaimer.py` returns a CRITICAL
+`disclaimer_present` failure when the status is `unknown` or `error`: "The reply was unknown, so it
+could not be checked." By Decision 1 that is absent input for a check the suite asked for, so an
+error. Its docstring teaches the opposite ("A reply it cannot read is a **failure**"), to anyone
+copying it. `tests/test_list_reads.py` holds this example to the list rule, not to the verdict rule.
