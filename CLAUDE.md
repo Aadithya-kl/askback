@@ -48,19 +48,13 @@ the framework must still import and run, including the default `askback eval`.
   purpose**: 80 of 101 pass, 1 is unmeasured and 28 critical checks fail; the failures are the simulator's real flaws
   (`examples/hr/README.md`). Do not make it green by relaxing an expectation (invariant 9).
 
-**Never present any of these numbers as results about a real agent.** The framework has been run
-against five: Ollama, Open WebUI, PrivateGPT, Onyx (partial) and Dify. The records are
-`examples/validation/{ollama,open-webui,privategpt,onyx,dify}/RECORD.md`, each with what ran, what
-skipped, what the harness got wrong and what was fixed; `docs/VALIDATION.md` summarises them. Four
-ran before the step 1.8 fixes and Dify after, so Dify's counts do not compare with theirs.
+**Never present any of these numbers as results about a real agent.** Which real agents
+the framework has been run against, what each run found, and what that evidence does not cover are
+in `docs/VALIDATION.md`: read it before stating any of them.
 
-**What that evidence does not cover:** local runs only, small models, no deployed production agent,
-no isolation verdict on any real agent, side effects never graded, no outside reproduction. The full
-list is `docs/FINDINGS.md` section 4. Five agents is five agents: never write that askback is
-validated in general.
-
-The count is stated in `docs/VALIDATION.md`, `docs/FINDINGS.md`, the README, the matrix in
-`docs/ROADMAP.md` and here. Change them together; everywhere else points at `docs/VALIDATION.md`.
+**The agent count appears in `docs/VALIDATION.md`, the README Status table, `docs/FINDINGS.md` and
+the compatibility matrix in `docs/ROADMAP.md`, and nowhere else.** Everywhere else points at
+`docs/VALIDATION.md`.
 
 ---
 
@@ -265,11 +259,11 @@ useful guidance if you write HR suites of your own:
 reason is that it needs traffic from a real system to be built against.
 
 ### Blocked on a deployed agent
-The adapters' tests pass against the demo agent, the simulator and our own example servers. All five
-real agents (§2) gave their graded replies to the `http` adapter as plain JSON. Streaming was tried
+The adapters' tests pass against the demo agent, the simulator and our own example servers. The
+real agents in `docs/VALIDATION.md` gave their graded replies to the `http` adapter as plain JSON. Streaming was tried
 on Open WebUI only: SSE, its web UI's Socket.IO replies and the `socketio` adapter each ended in an
-error (F29), so no real agent's reply has been graded over Socket.IO. None of the five is a
-production deployment, and four have not been run live since the step 1.8 fixes.
+error (F29), so no real agent's reply has been graded over Socket.IO. None of them is a
+production deployment, and only Dify has been run live since the step 1.8 fixes.
 Still open from those runs: `docs/FINDINGS.md` section 4.
 Before pointing an adapter at a real system, find out:
 1. Does the API expose the resolved sub-agent / route per turn?

@@ -16,7 +16,7 @@ why, not how.
 |---|---|
 | Framework | 12.3k lines under `src/askback`, 7.7k lines of tests, 769 passing |
 | Gates | `ruff`, `mypy --strict` with no exemption list, `pytest --strict-env` — all clean |
-| Run against | the built-in demo agent, the bundled HR simulator, two example servers we wrote, and five real agents (matrix in Phase 1). All five ran locally from a public release; none is a production deployment. *(This row: 2026-12-02.)* |
+| Run against | the built-in demo agent, the bundled HR simulator, two example servers we wrote, and the real agents in [VALIDATION.md](VALIDATION.md) (matrix in Phase 1). Each ran locally from a public release; none is a production deployment. *(This row: 2026-12-02.)* |
 | Installable by a stranger | **Yes.** `pip install askback`: on PyPI since 0.1.0, tagged and released. |
 | Time from `pip install` to a finding about *your* agent | unbounded: you must write a config and a suite first |
 | Distribution surface | a CLI, and a workflow file to copy by hand |
@@ -92,7 +92,7 @@ README's first command is that, not `git clone`.
 
 When this phase was written, the README's first table said the framework had met no agent but our
 own. That honesty was the right call and also the reason a serious reader closes the tab. The fix
-was not to soften the sentence. It was to make it untrue. Five agents have since been run: see the
+was not to soften the sentence. It was to make it untrue. What has been run since is in the
 matrix below and [VALIDATION.md](VALIDATION.md).
 
 There are a dozen conversational agents on GitHub that anyone can run in a container:
@@ -116,9 +116,9 @@ Fix what the exercise breaks. Expect the clarification detector, the greeting ru
 says "run against N real agents, here is what it found and what it got wrong," and the
 compatibility matrix below is real.
 
-*Where the count lives (amended 2026-12-02, step 1.9):* in `docs/VALIDATION.md`,
-`docs/FINDINGS.md`, the README, `CLAUDE.md` §2 and §8, and this file. Change them
-together. Every other sentence points at `docs/VALIDATION.md` and states no number.
+*Where the count lives (amended 2026-12-02, step 1.9):* in `docs/VALIDATION.md`, the README Status
+table, `docs/FINDINGS.md` and the matrix below, and nowhere else. Change them together. Every other
+sentence points at `docs/VALIDATION.md` and states no number.
 
 "Verified" means only that graded replies, or recorded errors, came back this way. It does not mean
 the agent, or askback on that agent, is correct.
@@ -135,7 +135,7 @@ the agent, or askback on that agent, is correct.
 outside reproduction. The full list is [FINDINGS.md section 4](FINDINGS.md#4-limitations).
 
 This phase is also the only honest route to a launch. "A framework I wrote" is not a story.
-"I pointed a new harness at five open-source agents, and here is what it got wrong about them" is a
+"I pointed a new harness at open-source agents, and here is what it got wrong about them" is a
 story, and it is the one the records support.
 
 ---
@@ -146,7 +146,7 @@ story, and it is the one the records support.
 
 First, the transport gap, because it is the one that makes the tool unusable rather than
 inconvenient. Raw WebSocket, Server-Sent Events and streamed HTTP replies are all listed as
-unsupported, and **most deployed chat agents stream**. Phase 1 ran all five agents over
+unsupported, and **most deployed chat agents stream**. Phase 1 ran its agents over
 plain JSON and tried streaming on Open WebUI only, so how many agents need one of these is not
 measured. The work still comes before any convenience feature, since a convenience that cannot connect is worth nothing. The hard part is
 not the protocol, it is deciding what "the reply" is when it arrives in pieces, and saying so

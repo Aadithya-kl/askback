@@ -191,8 +191,8 @@ and `pip install askback==` has nothing to resolve.
 **Touches.** `CHANGELOG.md`, a git tag, the GitHub release.
 
 **Do.** Tag `v0.1.0` at the commit that passed 0.1's check. Release notes are the CHANGELOG
-section verbatim, plus the two sentences the README's Status table led with then: no real agent
-met yet, the first run is green and means little. Leading with the caveat in a release note
+section verbatim, plus the two sentences the README's Status table leads with: never run against
+a real agent, the first run is green and means little. Leading with the caveat in a release note
 is unusual and it is the correct call here; it is also the thing that makes the Phase 1
 announcement land.
 
@@ -908,7 +908,7 @@ the checks inside skipped results as run.
 
 ## 1.9 Rewrite the README Status table against the evidence
 
-**Why.** The old claim, that no real agent had been met, becomes false here, and the replacement must be as
+**Why.** "Never run against a real agent" becomes false here, and the replacement must be as
 precise as the original was.
 
 **Touches.** `README.md`, `CLAUDE.md` §2 and §8, `docs/ROADMAP.md`.
@@ -921,6 +921,18 @@ precision of these tables, and five agents is five agents, not validation in gen
 
 **Done when.** No sentence in the repository claims the framework has never met a real agent,
 and none claims more than five agents' worth of evidence.
+
+*Scope note, 2026-12-02:* `9715edd` changed five files that Touches does not name. Each was
+changed because the Done-when grep hit it, or to record the step:
+- `docs/VALIDATION.md`: its opening said no real agent had been run yet.
+- `docs/HR-COUPLING-AUDIT.md`: row 5's "not validated on any other domain" was reworded to what was
+  measured.
+- `.github/ISSUE_TEMPLATE/wire-format-mismatch.yml`: it said only stand-ins had been run.
+- `CHANGELOG.md`: the 0.1.0 limitation was reworded. Reverted in the follow-up commit.
+- `.claude/PLAN.md` (this file): the 1.9 line was marked done, and two quotations were reworded.
+  The quotations are restored in the follow-up commit.
+
+History and quotations stay as written at their date, and the Done-when does not reach them.
 
 ## 1.10 Publish the findings report
 
@@ -953,6 +965,11 @@ forgotten by turn 3. Reproduce every claim with the config, the suite and the re
 committed in `examples/validation/`. Name the harness's own misses in the same document. A
 findings report that reports only the other side's failures is read as marketing; one that
 reports its own is read as evidence.
+
+*Note, 2026-12-02:* the "Do" examples above were written before the runs, and the records do not
+bear them out. No run measured an escalation that reached nobody: no validation suite tests
+escalation, and every escalation result was skipped. The records do not show all five agents inventing a
+policy. The report states what the records did find (`docs/FINDINGS.md`, "What the agents did").
 
 **Done when.** A reader can reproduce any single finding in the document with two commands.
 
