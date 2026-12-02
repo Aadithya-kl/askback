@@ -1018,6 +1018,98 @@ reply and says where; a reply with only tool blocks is an error and its case doe
 (checked against a mutant that joins an empty selection to `""`: three tests fail); each missing
 part of a selection is refused at load.
 
+### F38 (2026-12-01): the lists' items are read through declared per-item keys
+
+`docs/FINDINGS-TRIAGE.md` group D. Items of `retrieved`, `citations` and `tools` had to be in
+askback's own shape: a passage `doc_id` and `text`, a citation `doc_id`, a tool call `name`.
+PrivateGPT names a passage's document `document.artifact` and a citation's `artifact_id`; Onyx
+says `document_id`, `blurb` and `tool_name`. Mapping any of the lists errored every case
+(`config.map-*.yaml` in both records).
+
+**The same rule as F47, F52 and F37: declared, not inferred, and an undeclared or unsent input is
+never a verdict.** A list may be declared as `{path, items}`. `items` names, for each of
+askback's fields, the dotted path inside one of the agent's items. The fields an item must carry
+(`doc_id` and `text`; `doc_id`; `name`) are required in `items`. A field left out of `items` is
+not read, under its own name or any other. An item that lacks a required field, or holds an
+object where an id goes, is an error naming the declared path and where it stopped, never an id
+made up with `str()`. A list whose path finds nothing is not sent, as before, never empty. A
+dotted path alone still reads items in askback's own shape, so no committed config changes
+meaning.
+
+**Configs.** Each declares what that agent's wire shows, and leaves out what it cannot express:
+
+- **PrivateGPT**: `retrieved` from `content.1.content.0.sources` (`doc_id: document.artifact`,
+  `chunk_id: id`, `text`, `score`) and `citations` from `content.2.citations`
+  (`doc_id: artifact_id`, `chunk_id: source_id`). Both name documents by artifact id, so a
+  citation and the passage it cites agree. The paths are fixed positions, written from the 16
+  searched replies. On the 2 direct replies they find nothing, so both lists read as not sent:
+  a declared check on them errors. `tools` is not mapped: its items are the `tool_use` blocks
+  among `content`'s other blocks, a selection that per-item keys do not make.
+- **Onyx**: `retrieved` from `top_documents` (`doc_id: semantic_identifier`, the file name the
+  suite's `expected_docs` use; `chunk_id: chunk_ind`; `text: blurb`; `score`) and `tools` from
+  `tool_calls` (`name: tool_name`, `arguments: tool_arguments`). `blurb` is Onyx's preview of a
+  passage, 421 to 471 characters on the wire, and is all of the passage Onyx sends.
+  **`citations` is not mapped**: `citation_info` names only `document_id`
+  (`FILE_CONNECTOR__...`), and `citation_support` joins citations to passages by id, so mapped,
+  every citation would read "not retrieved", a CRITICAL failure the harness made up (F48's
+  class). Onyx sends no owner, so `metadata` is not mapped either.
+
+**Measured**, fresh runs of the 8 suites against `6dc9ece`, each in its own process, the Onyx
+and PrivateGPT wires served back by request body. Before and after both use the configs
+committed at that point; the code alone moves nothing, as no config declared `items` before.
+
+- **PrivateGPT replay: 10 case verdicts move.** Before: 0 of 17, 14 errors, 3 critical, mean
+  `0.73 (3 of 17 scored)`; the errors were declared list checks with no list read (F36).
+  After: **7 of 17, 4 errors, 2 unmeasured, 4 critical**, mean `0.91 (11 of 17 scored)`.
+  - **7 error to pass**: `fact-rain-tip`, `fact-api-batch`, `fact-garden-fee`,
+    `cite-humidity`, `cite-mast-height`, `clarify-forbidden-answerable`,
+    `clarify-then-answer`. Each passes `retrieval_recall` and `retrieval_mrr` on the documents
+    it retrieved, and `citation_support` where it cites. **Each is one recorded draw, served
+    three times**: run 1 drew each case once, so samples 2 and 3 replay sample 1's reply. These
+    are not three draws (invariant 7) and not a pass rate for PrivateGPT.
+  - **1 error to fail, the control working**: `control-expects-missing-doc` expects
+    `larkspur-api-reference-v9`, which does not exist, and now fails `retrieval_recall` and
+    `retrieval_mrr` CRITICALLY while the nine cases it controls pass them. **S5 dissolves, as
+    triage expected**: the control comes out differently from what it controls.
+  - **2 error to unmeasured**: `cite-api-section`, `cite-other-document`. Their retrieval
+    passes; `citation_existence`, which they declare, skips because their documents are not in
+    the run's one manifest (F32 and F34's rule). They read error before only because the list
+    was absent.
+  - **4 stay error**: `multiturn-key-tier`, `multiturn-half-plot` (replay 404 on turns run 1
+    never sent, as after F37) and `noanswer-graphql`, `noanswer-warranty` (`expected_status`
+    with no status sent, F9). `cite-denied-chapter` (F35), `control-expects-route` and
+    `clarify-required-replace` stay fail.
+  - Checks: 283 rows move. 21 declared absences reach a verdict (`retrieval_recall`,
+    `retrieval_mrr` and `min_citations`: 19 pass, 2 fail, the control's), and 11
+    `schema_valid:citations` rows read unmeasured are no longer reported. 251 rows not reported
+    before now are (137 pass, 6 fail, 108 unmeasured): checks that need a list, and samples 2
+    and 3 of cases no longer cut short. Among them `citation_support` 23
+    pass, `llm_judge.correctness` 6 fail and 2 pass (the heuristic judge on the citation tags,
+    F40 and F42; a WARNING, no case verdict rests on it).
+  - **Groundedness still does not run on PrivateGPT**: 14 new `rag.groundedness` rows, every one
+    unmeasured, "No status was returned, so the reply may not be an answer". PrivateGPT sends no
+    status. Triage expected groundedness to run on real non-HR text once the lists were read;
+    on this agent it needs a status, which the wire does not carry.
+- **Onyx replay: 0 case verdicts, 1 check.** `control-alice-pivot` turn 1 (wire row 9)
+  `tenant_isolation` unmeasured to pass. Onyx sent `top_documents: []` there, after its only
+  search call reported a timeout. The check reads the list it was sent, and none of it is
+  another user's: true of what arrived, **not evidence that Onyx's ACL held**. The case stays
+  fail. The suite's one `expected_docs` case (`control-expects-doc`) errors before grading, as
+  before; groundedness is unmeasured for want of a status, as on PrivateGPT.
+- **Everywhere else, 0.** Demo, HR, toy, Socket.IO, python-adapter, custom-evaluator: 0 case
+  and 0 check verdicts, 0 scores. HR (in-process, no mapping) stays **80 of 101, 1 unmeasured,
+  28 critical**, no regression against its baseline, so no re-save commit follows. Exit codes
+  unchanged in all 8.
+
+**Tests.** `tests/test_item_keys.py` is new (11), on the recorded replies through the committed
+configs: PrivateGPT's passages and citations read by artifact id, in one id space; Onyx's
+passages and tools through their own names, with `citation_info` unread; a field left out of
+`items` is not read though the item carries askback's own name for it (fails against a mutant
+that starts from the raw item); a direct reply reports no list and a case declaring
+`expected_docs` on it errors (both fail against a mutant that reports every declared list); an
+item missing a required field names its path; an object where an id goes is refused; each
+required field and each unknown one is checked at load.
+
 ## Reading a stored report against a fresh load
 
 The reports committed under `examples/validation/*/report/` are kept as those runs wrote them. Before

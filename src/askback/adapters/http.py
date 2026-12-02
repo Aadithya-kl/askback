@@ -76,6 +76,7 @@ from .payload import conversation_history as _conversation_history
 from .payload import declared_error as _declared_error
 from .payload import declares_server_state as _server_state
 from .payload import fill as _fill
+from .payload import item_maps as _item_maps
 from .payload import read as _read
 from .payload import reported_fields as _reported
 from .payload import status_from as _status
@@ -157,6 +158,7 @@ class HTTPAdapter(AdapterLifecycle):
             _check_history_path(self._history, self._template)
         self._mapping = _validated_mapping(response_mapping)
         self._text = _text_source((response_mapping or {})["text"])
+        self._items = _item_maps(response_mapping)
         #: Keys the config left out, so never read. The runner names them when a declared
         #: check finds its input absent: the gap is the config's, not the reply's (F47).
         self.unmapped = _unmapped(self._mapping)
@@ -405,9 +407,18 @@ class HTTPAdapter(AdapterLifecycle):
             route=route if isinstance(route, str) and route else "unknown",
             status=_status(_read(payload, m, "status")),
             intent=Intent(name=intent if isinstance(intent, str) and intent else "unknown"),
-            citations=[_citation(i, c) for i, c in enumerate(self._list(payload, "citations"))],
-            retrieved=[_chunk(i, c) for i, c in enumerate(self._list(payload, "retrieved"))],
-            tool_calls=[_tool(i, t) for i, t in enumerate(self._list(payload, "tools"))],
+            citations=[
+                _citation(i, c, self._items.get("citations"))
+                for i, c in enumerate(self._list(payload, "citations"))
+            ],
+            retrieved=[
+                _chunk(i, c, self._items.get("retrieved"))
+                for i, c in enumerate(self._list(payload, "retrieved"))
+            ],
+            tool_calls=[
+                _tool(i, t, self._items.get("tools"))
+                for i, t in enumerate(self._list(payload, "tools"))
+            ],
             latency_ms=round(latency_ms, 3),
             reported=_reported(payload, m),
         )

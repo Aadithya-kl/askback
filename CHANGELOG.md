@@ -9,6 +9,14 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Added
 
+- **`retrieved`, `citations` and `tools` can name the agent's own item keys (F38).** Declared as
+  `{path, items}`, `items` mapping each field read to its dotted path inside one item
+  (`{doc_id: document.artifact, text: text}`). The fields an item must carry (`doc_id` and
+  `text`; `doc_id`; `name`) are required; a field left out is not read under any name. An item
+  missing a required field, or holding an object where an id goes, is an error naming the
+  path. A dotted path alone still reads items in askback's own shape. For agents that name
+  documents their own way (PrivateGPT `document.artifact`, Onyx `document_id`), whose lists
+  could not be mapped at all.
 - **`response_mapping.text` can select typed blocks and join them (F37).** Declared as
   `{path, select, field, join}`, every part required: the items of the list at `path` whose
   keys equal `select` are read at `field` and joined with `join`. For agents whose text block

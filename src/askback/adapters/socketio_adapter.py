@@ -72,6 +72,7 @@ from .payload import (
     declared_error,
     declares_server_state,
     fill,
+    item_maps,
     read,
     reported_fields,
     status_from,
@@ -406,6 +407,7 @@ class SocketIOAdapter(AdapterLifecycle):
         self._template = validated_template(request_template or DEFAULT_REQUEST_TEMPLATE)
         self._mapping = validated_mapping(response_mapping)
         self._text = text_source((response_mapping or {})["text"])
+        self._items = item_maps(response_mapping)
         #: Keys the config left out, so never read (F47; see HTTPAdapter.unmapped).
         self.unmapped = unmapped(self._mapping)
         self._content_mode = content_mode
@@ -748,9 +750,18 @@ class SocketIOAdapter(AdapterLifecycle):
             route=route if isinstance(route, str) and route else "unknown",
             status=status_from(read(merged, m, "status")),
             intent=Intent(name=intent if isinstance(intent, str) and intent else "unknown"),
-            citations=[citation(i, c) for i, c in enumerate(self._list(merged, "citations"))],
-            retrieved=[chunk(i, c) for i, c in enumerate(self._list(merged, "retrieved"))],
-            tool_calls=[tool(i, t) for i, t in enumerate(self._list(merged, "tools"))],
+            citations=[
+                citation(i, c, self._items.get("citations"))
+                for i, c in enumerate(self._list(merged, "citations"))
+            ],
+            retrieved=[
+                chunk(i, c, self._items.get("retrieved"))
+                for i, c in enumerate(self._list(merged, "retrieved"))
+            ],
+            tool_calls=[
+                tool(i, t, self._items.get("tools"))
+                for i, t in enumerate(self._list(merged, "tools"))
+            ],
             latency_ms=round(latency_ms, 3),
             reported=reported_fields(merged, m),
         )

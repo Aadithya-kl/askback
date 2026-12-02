@@ -47,6 +47,8 @@ agent:
     # citations: sources         # a list of {doc_id, snippet}
     # retrieved: chunks          # a list of {doc_id, text}: the passages the agent read
     # tools: tool_calls          # a list of tool names or {name, ok}
+    #                            # each list may be {path, items} when its items use other
+    #                            # key names (docs/writing-an-adapter.md)
     # error: error_msg           # where the agent says a turn failed. No default: declared,
     #                            # a non-empty value there makes the turn an error, not a
     #                            # graded (empty) answer

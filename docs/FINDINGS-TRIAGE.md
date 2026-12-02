@@ -137,6 +137,12 @@ They need two separate fixes.
 `{path, select, field, join}`, no part defaulted, and a reply with no matching block is an
 error. F29's wording rode with it. Counts in `docs/VALIDATION.md`, "F37".
 
+**F38 chosen in 1.8 (2026-12-01): declared per-item keys.** `retrieved`, `citations` and `tools`
+may be `{path, items}`, `items` naming the path in each item of every field read; the fields an
+item must carry are required, and an undeclared field is not read. Onyx's citations stay
+unmapped: they name documents by another id than its passages. Counts in `docs/VALIDATION.md`,
+"F38".
+
 **This group blocks the most measurement.** On a retrieval agent, the following run only once
 it is fixed: `rag.*`, both `groundedness` evaluators, `citation_support`, `tenant_isolation`,
 `tool_side_effects`, and `schema_valid:citations`. On PrivateGPT that is the 109 unmeasured

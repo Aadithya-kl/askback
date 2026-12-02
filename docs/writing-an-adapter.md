@@ -90,6 +90,25 @@ What to know before you point it at something real:
   the path stopped (`content is a list of 1 item(s), so it has no item 2`), and that the HTTP
   adapter reads only the body of the response to its request: an agent that answers over a
   socket or a stream is not read (F29).
+- **List items in the agent's own names.** The items of `retrieved`, `citations` and `tools`
+  are read in askback's shape by default (`doc_id`, `text`, `name`, ...). When the agent names
+  them otherwise, declare the list as `{path, items}`, with the dotted path inside one item of
+  each field to read (finding F38):
+
+  ```yaml
+  retrieved:
+    path: top_documents
+    items: {doc_id: semantic_identifier, text: blurb, score: score}
+  ```
+
+  `items` must name the fields every item carries (`retrieved`: `doc_id` and `text`;
+  `citations`: `doc_id`; `tools`: `name`) and may name the rest (`chunk_id`, `score`, `title`,
+  `source`, `metadata`; `snippet`; `arguments`, `output`, `ok`, `error`). A field you leave out
+  is not read, even if the item carries askback's own name for it. An item missing a required
+  field is an error naming the path. Name documents the same way in `retrieved`, `citations`
+  and your suite's `expected_docs`: `citation_support` joins citations to passages by id, so
+  two id spaces make every citation read "not retrieved". If the agent's citations use another
+  id than its passages, leave `citations` unmapped.
 
 - **Secrets come from the environment.** `${AGENT_TOKEN_EMPLOYEE}` is expanded when the
   config loads. A header whose whole value expands to nothing (`X-Api-Key: ${KEY}` with

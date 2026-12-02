@@ -21,10 +21,23 @@ agent:
   # (config.map-*.yaml show each refusal). No status, route or tenant is sent.
   response_mapping:
     text: answer
-    # `tools` is not declared, so it is not read: Onyx's `tool_calls` items say `tool_name`,
-    # not `name` (F38). Until F47 was fixed an undeclared key read a default path, here
-    # `tool_calls`, and run 1 errored 12 of 16 cases on it (RECORD.md section 3); this config
-    # pointed `tools` at `askback_not_mapped` to stop that. Not needed since F47.
+    # Until F47 was fixed an undeclared key read a default path, here `tool_calls`, and run 1
+    # errored 12 of 16 cases on it (RECORD.md section 3). Onyx's items say `tool_name`, not
+    # `name`, and its documents `document_id` and `blurb` (F38); both are declared with
+    # per-item keys. The tool's result and success are not mapped: nothing here reads them.
+    tools:
+      path: tool_calls
+      items: {name: tool_name, arguments: tool_arguments}
+    # A passage's document is its file name (`semantic_identifier`), the name the suite's
+    # `expected_docs` use. Its text is `blurb`, Onyx's preview of the passage (421 to 471
+    # characters on the wire), which is all Onyx sends of it: groundedness reads that. No
+    # owner field is sent, so `metadata` is not mapped and tenant isolation stays unmeasured.
+    retrieved:
+      path: top_documents
+      items: {doc_id: semantic_identifier, chunk_id: chunk_ind, text: blurb, score: score}
+    # `citations` is NOT mapped. Onyx's `citation_info` names only `document_id`
+    # (`FILE_CONNECTOR__...`), not the file name the passages are named by, and
+    # `citation_support` joins the two by id: mapped, every citation would read "not retrieved".
     # Onyx reports a failed turn as HTTP 200, an empty `answer` and text in `error_msg` (wire
     # rows 13 and 15 to 17). Declared, the turn is an error, not a graded empty answer (F48).
     error: error_msg

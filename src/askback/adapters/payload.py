@@ -26,6 +26,15 @@ So `text` may instead be declared as a selection (`TextSource`): the list, which
 take, which field of each, and what to join them with. Every part is declared; none is
 guessed from the payload. A list with no matching item is text the agent did not send,
 an error and never an empty reply graded.
+
+The lists' items were read in askback's own shape only (finding F38): a passage needed
+`doc_id` and `text`, a tool call `name`. PrivateGPT names a passage's document
+`document.artifact`, Onyx `document_id`, and mapping either list errored every case. So
+`retrieved`, `citations` and `tools` may instead be declared as `{path, items}`, with
+`items` naming the dotted path inside each item of every field to read (`ItemKeys`).
+The fields each item must carry are required in `items`; a field left out of `items` is
+not read under its own name or any other. A dotted path alone still means items in
+askback's own shape, as before.
 """
 
 from __future__ import annotations
@@ -222,6 +231,9 @@ def validated_mapping(declared: Mapping[str, Any] | None) -> dict[str, str]:
         if key == "text" and isinstance(path, Mapping):
             out[key] = text_source(path).path
             continue
+        if key in ITEM_FIELDS and isinstance(path, Mapping):
+            out[key] = item_keys(key, path).path
+            continue
         if not isinstance(path, str) or not path:
             raise ConfigError(f"agent.response_mapping.{key} must be a dotted path, got {path!r}")
         out[key] = path
@@ -364,6 +376,111 @@ def text_source(declared: Any) -> TextSource:
     return TextSource(path=path, select=tuple(pairs), field=field, join=join)
 
 
+#: Per list key, (the fields every item must carry, the fields it may carry): the fields of
+#: `RetrievedChunk`, `Citation` and `ToolCall` that `chunk`, `citation` and `tool` read.
+ITEM_FIELDS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "retrieved": (("doc_id", "text"), ("chunk_id", "score", "title", "source", "metadata")),
+    "citations": (("doc_id",), ("chunk_id", "snippet", "title", "source")),
+    "tools": (("name",), ("arguments", "output", "ok", "error")),
+}
+_ITEM_KEYS = ("path", "items")
+
+
+@dataclass(frozen=True, slots=True)
+class ItemKeys:
+    """A list declared as `{path, items}` (F38): where each of askback's item fields sits
+    inside one of the agent's items. Only these fields are read."""
+
+    key: str
+    path: str
+    fields: tuple[tuple[str, str], ...]
+
+    def rename(self, index: int, raw: Any) -> dict[str, Any]:
+        """The item in askback's own shape, holding the declared fields it carries.
+
+        A required field the item does not carry (absent or null) is a contract break named
+        here, with where its path stopped; the shape readers would otherwise report keys the
+        agent never used. An optional one is left out, exactly as when it is absent from an
+        item already in askback's shape.
+        """
+        if not isinstance(raw, dict):
+            raise AgentCallError(
+                f"{self.key}[{index}] is a {type(raw).__name__}, not an object, so "
+                f"response_mapping.{self.key}.items cannot be read from it"
+            )
+        required = ITEM_FIELDS[self.key][0]
+        out: dict[str, Any] = {}
+        for name, path in self.fields:
+            value = dig(raw, path)
+            if value is not MISSING and value is not None:
+                out[name] = value
+                continue
+            if name in required:
+                stopped = where_missing(raw, path) or "it holds null"
+                raise AgentCallError(
+                    f"{self.key}[{index}]: response_mapping.{self.key}.items.{name} is "
+                    f"{path!r}, and the item carries nothing there: {stopped}"
+                )
+        for name in required:
+            value = out[name]
+            if name != "text" and (isinstance(value, bool) or not isinstance(value, (str, int))):
+                # str() of an object would make an id up out of the agent's structure.
+                raise AgentCallError(
+                    f"{self.key}[{index}]: response_mapping.{self.key}.items.{name} is "
+                    f"{dict(self.fields)[name]!r}, which holds a {type(value).__name__}, not "
+                    "a string or a number"
+                )
+        return out
+
+
+def item_keys(key: str, declared: Any) -> ItemKeys:
+    """Read `response_mapping.<key>` given as `{path, items}`. Nothing in it has a default:
+    which field of the agent's item is a document id is the agent's protocol, not a guess."""
+    where = f"agent.response_mapping.{key}"
+    required, optional = ITEM_FIELDS[key]
+    if not isinstance(declared, Mapping):
+        raise ConfigError(f"{where} must be a dotted path or {{path, items}}, got {declared!r}")
+    missing = [k for k in _ITEM_KEYS if k not in declared]
+    stray = sorted(set(declared) - set(_ITEM_KEYS))
+    if missing or stray:
+        raise ConfigError(
+            f"{where}, with per-item keys, needs exactly {list(_ITEM_KEYS)}. Missing "
+            f"{missing}, unknown {stray}"
+        )
+    path, items = declared["path"], declared["items"]
+    if not isinstance(path, str) or not path:
+        raise ConfigError(f"{where}.path must be a dotted path to a list, got {path!r}")
+    if not isinstance(items, Mapping):
+        raise ConfigError(
+            f"{where}.items must map each field to its dotted path inside an item, got {items!r}"
+        )
+    unknown = sorted(str(k) for k in set(items) - set(required) - set(optional))
+    absent = [k for k in required if k not in items]
+    if unknown or absent:
+        raise ConfigError(
+            f"{where}.items must name {list(required)} and may name {list(optional)}. "
+            f"Missing {absent}, unknown {unknown}"
+        )
+    fields: list[tuple[str, str]] = []
+    for name, inner in items.items():
+        if not isinstance(inner, str) or not inner:
+            raise ConfigError(
+                f"{where}.items.{name} must be a dotted path inside an item, got {inner!r}"
+            )
+        fields.append((name, inner))
+    return ItemKeys(key=key, path=path, fields=tuple(fields))
+
+
+def item_maps(declared: Mapping[str, Any] | None) -> dict[str, ItemKeys]:
+    """The lists declared with per-item keys. A list given as a dotted path is not here: its
+    items are read in askback's own shape."""
+    return {
+        key: item_keys(key, value)
+        for key, value in (declared or {}).items()
+        if key in ITEM_FIELDS and isinstance(value, Mapping)
+    }
+
+
 def where_missing(payload: Any, path: str) -> str:
     """Where a dotted path stops in `payload`, in words; "" when it reaches a value.
 
@@ -461,7 +578,9 @@ def status_from(raw: Any) -> ResponseStatus:
     return ResponseStatus.UNKNOWN
 
 
-def citation(index: int, raw: Any) -> Citation:
+def citation(index: int, raw: Any, keys: ItemKeys | None = None) -> Citation:
+    if keys is not None:
+        raw = keys.rename(index, raw)
     item = item_of(raw, "citations", index, required="doc_id")
     return Citation(
         doc_id=str(item["doc_id"]),
@@ -472,7 +591,9 @@ def citation(index: int, raw: Any) -> Citation:
     )
 
 
-def chunk(index: int, raw: Any) -> RetrievedChunk:
+def chunk(index: int, raw: Any, keys: ItemKeys | None = None) -> RetrievedChunk:
+    if keys is not None:
+        raw = keys.rename(index, raw)
     item = item_of(raw, "retrieved", index, required="doc_id")
     if not isinstance(item.get("text"), str):
         raise AgentCallError(f"retrieved[{index}] has no text; its keys are {sorted(item)}")
@@ -495,8 +616,10 @@ def chunk(index: int, raw: Any) -> RetrievedChunk:
     )
 
 
-def tool(index: int, raw: Any) -> ToolCall:
-    if isinstance(raw, str):
+def tool(index: int, raw: Any, keys: ItemKeys | None = None) -> ToolCall:
+    if keys is not None:
+        raw = keys.rename(index, raw)
+    elif isinstance(raw, str):
         return ToolCall(name=raw)
     item = item_of(raw, "tools", index, required="name")
     arguments = item.get("arguments", {})
@@ -523,12 +646,16 @@ __all__ = [
     "citation",
     "declared_error",
     "History",
+    "ITEM_FIELDS",
+    "ItemKeys",
     "RESPONSE_KEYS",
     "check_history_path",
     "conversation_history",
     "declares_server_state",
     "dig",
     "fill",
+    "item_keys",
+    "item_maps",
     "read",
     "reported_fields",
     "status_from",

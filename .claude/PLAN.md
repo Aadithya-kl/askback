@@ -81,7 +81,7 @@ Phase 1 — first contact with a real agent
 - [x] `1.4` Second real agent: Open WebUI — `2d54dd3`
 - [x] `1.5` Third real agent: PrivateGPT — `7577ce4`, `8e9e40b`
 - [x] `1.6` Fourth real agent: Onyx — `e20411f`, `e7b75c4`. **The record is partial, by its own account:** one graded run, in which 12 of 16 cases errored before grading on the default tool mapping (F47), 1 hit Onyx's 300 s proxy timeout and 3 empty timeout replies were graded (F48). No case reached a verdict about Onyx, so its counts are not comparable with the other records. The fixed config was never run; the second run was stopped and is not part of the record. Done-when ("the record is complete, including the evaluators that skipped and why") is met for what ran: every section is filled and says what was not measured
-- [ ] `1.8` Fix what contact broke, measuring each verdict change — landed: `56470e9` (F48, F21, F22), `d4f90c5` (P1); F28 `[~]` (`5248a34`), waiting on a suite that declares a control and a run where that control fails; `5415c68` (F49), `29e44ee` + `6fce5aa` (F51), `4d11384` (F50), `1074941` (F36), `2959d0c` (one case-outcome precedence: fail > error / unmeasured > pass), `73893c5` (F9's absent-status half), `7452571` (F9's list half, Decision 2's boundary test), `d0b5c2b` (F4 completed: a `schema_valid` with a part unmeasured is unmeasured, not a pass), `4b9b594` + `f85d2c1` (an unmeasured part adds no value to an averaged score), F53 (a mean never shown without its count), F47 (a mapping reads only declared keys), F52 (an undeclared `side_effecting_tools` is unmeasured, not a failure), F37 (`text` selected from typed blocks, as declared). **Remaining, in order:** F38. The rest of the step's frozen order and unstaged lists follows
+- [ ] `1.8` Fix what contact broke, measuring each verdict change — landed: `56470e9` (F48, F21, F22), `d4f90c5` (P1); F28 `[~]` (`5248a34`), waiting on a suite that declares a control and a run where that control fails; `5415c68` (F49), `29e44ee` + `6fce5aa` (F51), `4d11384` (F50), `1074941` (F36), `2959d0c` (one case-outcome precedence: fail > error / unmeasured > pass), `73893c5` (F9's absent-status half), `7452571` (F9's list half, Decision 2's boundary test), `d0b5c2b` (F4 completed: a `schema_valid` with a part unmeasured is unmeasured, not a pass), `4b9b594` + `f85d2c1` (an unmeasured part adds no value to an averaged score), F53 (a mean never shown without its count), F47 (a mapping reads only declared keys), F52 (an undeclared `side_effecting_tools` is unmeasured, not a failure), F37 `[~]` (`6dc9ece`, `text` selected from typed blocks, as declared), landed and test-verified, effect unobserved against a live agent: closes when a live PrivateGPT run reaches `multiturn-key-tier` turn 2, F38 (list items read through declared per-item keys). **Remaining, in order:** stage 4, from F42 and F40 (frozen order, items 9 to 13). The step's unstaged lists follow
 - [ ] `1.7` Fifth real agent: Dify — **deliberately moved after 1.8, 2026-11-30** (see 1.3 – 1.7)
 - [ ] `1.9` Rewrite the README Status table against the evidence
 - [ ] `1.10` Publish the findings report
@@ -757,7 +757,20 @@ It never hides one. `examples/hr/baselines/` is in Touches for those re-save com
    0 check verdicts in all 8 suites. On the PrivateGPT replay both F37 turns now read, and each
    case errors one turn later on a turn run 1 never recorded (replay 404). HR unchanged, no
    re-save. `docs/VALIDATION.md`, "F37".
+   `[~]` **Landed (`6dc9ece`) and test-verified; effect unobserved against a live agent.** The
+   replay cannot show it: no recorded wire holds the turns F37 unlocks. Closes when: a live
+   PrivateGPT run reaches `multiturn-key-tier` turn 2 (run 1 stopped on turn 1). A replay of
+   run 1's wire does not close it.
 8. **F38** — per-item key mapping. Then replay the recorded wire.
+   *Done 2026-12-01:* `retrieved`, `citations` and `tools` may be `{path, items}`; the fields
+   an item must carry are required, an undeclared field is not read, an item missing a required
+   one is an error naming the path. PrivateGPT declares `retrieved` and `citations` (not
+   `tools`: a selection); Onyx `retrieved` and `tools` (not `citations`: another id space).
+   Moved: PrivateGPT replay 10 cases (7 error → pass, each one recorded draw served three
+   times; the S5 control error → fail, as it should; 2 error → unmeasured on
+   `citation_existence`), 0 to 7 of 17; Onyx 0 cases, 1 check (`tenant_isolation` on an empty
+   passage list → pass); 0 elsewhere. Groundedness still unmeasured on both: no status sent.
+   HR unchanged, no re-save. `docs/VALIDATION.md`, "F38".
 
 *Stage 4: only measurable after stage 3*
 

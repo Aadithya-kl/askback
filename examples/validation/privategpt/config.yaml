@@ -34,14 +34,26 @@ agent:
   # both multi-turn cases (F37). Declared as a selection instead: every block of type `text`,
   # in order. The wire has no reply with two text blocks, so `join` is a choice, not something
   # observed: a blank line, so two passages never run their words together.
-  # `retrieved`, `citations` and `tools` are on the wire and are NOT mapped, because no
-  # dotted path yields the shape the adapter reads (config.map-*.yaml show each refusal).
+  # `retrieved` and `citations` are declared with per-item keys (F38): no dotted path alone
+  # yields the shape the adapter reads (config.map-*.yaml show each refusal). Both name a
+  # document by its artifact id, the names the suite's `expected_docs` use, so a citation and
+  # the passage it cites agree. Their paths are fixed positions, written from the 16 searched
+  # replies (tool_use, tool_result, text). On a reply with no search the paths find nothing,
+  # so both lists read as not sent, never as empty: a declared check on them is an error.
+  # `tools` is NOT mapped: its items are the `tool_use` blocks among `content`'s text and
+  # result blocks, a selection, which per-item keys do not make.
   response_mapping:
     text:
       path: content
       select: {type: text}
       field: text
       join: "\n\n"
+    retrieved:
+      path: content.1.content.0.sources
+      items: {doc_id: document.artifact, chunk_id: id, text: text, score: score}
+    citations:
+      path: content.2.citations
+      items: {doc_id: artifact_id, chunk_id: source_id}
   timeout_s: 300
   # No authentication and no users.
   principal_headers:
