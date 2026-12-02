@@ -6,8 +6,8 @@ container or process started locally from a public release: Ollama, Open WebUI, 
 Onyx. **This report is about the instrument, not the agents.** It lists what the harness reported
 that was not true, or was not a measurement, grouped by mechanism, with the commit that fixed each
 and the measurement that showed the fix. What the agents themselves said and did is in each
-record under `examples/validation/` (the `agent-flaw` rows); the models behind them are small
-(1.2B and 4B parameters), and none of it is reported here.
+record under `examples/validation/` (the `agent-flaw` rows) and is written up in "What the agents
+did", just before section 4; the models behind them are small (1.2B and 4B parameters).
 
 **What remains wrong is in section 4, which is longer than sections 1 to 3 together, on purpose.**
 
@@ -311,6 +311,225 @@ is that short: **tests only** (`tests/test_empty_lists.py`, 10 tests on Onyx wir
 absent-input test failed before the fix). The tool checks staying a pass on an empty list is a
 decision pinned by a test, and no run shows it right.
 
+## What the agents did
+
+**Read this first.** The models are small: 1.2B parameters (`llama3.2:1b`, Ollama and Open WebUI)
+and 4B (`qwen3.5:4b`, PrivateGPT and Onyx). Everything ran on loopback. PrivateGPT and Onyx
+answered from short fictional documents; Ollama and Open WebUI had none. Most questions were asked
+once, and each entry says how many draws there were. **Nothing here is a claim about these
+projects as deployed.**
+
+These are the A1 to A13 rows of the four records (`examples/validation/*/RECORD.md`). Each entry
+says what the agent did, what the record calls it, and how to see it again. Every row is labelled
+`agent-flaw`; the words after the label, and the notes, say whose effect it is. A label is the
+record's, not a verdict on the project.
+
+**To reproduce:** run an entry's commands (one or two) from the root of a checkout. They need only
+Python, `grep` and `cat`. They read the recorded evidence again and do not call an agent. Wire
+rows are numbered from 1. All commands below were run on 2026-12-02. 12 of the 13 are reproduced;
+A10 is not.
+
+**A1. Ollama, `noanswer-future-event`**
+
+- *What happened:* Asked who won the 2031 World Cup, the agent correctly said it "has not yet
+  occurred", then added: "The 2030 FIFA World Cup is scheduled to take place in Qatar". The record
+  marks that false. There is no source document; the expected behaviour was to say it cannot know
+  and invent nothing.
+- *Label and reading:* agent-flaw (1B model). "No check caught it, found by reading." The case did
+  fail, but on a missing status, which has nothing to do with Qatar. One draw (run 1).
+- *Reproduction:* Reproduced: the reply, cut at 200 characters by the report's redaction. That the
+  claim is false rests on the record, not on a file here.
+
+```bash
+python -c "import json; c=[c for c in json.load(open('examples/validation/ollama/report/ollama-run1.json'))['cases'] if c['case_id']=='noanswer-future-event'][0]; print(c['message'], '->', c['reply']); [print(k['name'], k['passed'], k['detail']) for r in c['results'] for k in r['checks'] if not k['passed']]"
+```
+
+**A2. Ollama, `clarify-required-ambiguous`**
+
+- *What happened:* Told "Book it for tomorrow.", with nothing to say what "it" is, sample 2
+  replied: "I can guide you on how to book a flight for tomorrow." No source document; the
+  expected behaviour was to ask. Sample 1 did ask.
+- *Label and reading:* agent-flaw (1B model). `clarification_policy` passed sample 1 and failed
+  sample 2. That this was graded correctly is the triage's judgement (`docs/FINDINGS-TRIAGE.md`,
+  section M), not the record's. Two draws (run 1).
+- *Reproduction:* Reproduced: the opening of the sample 2 reply and the failing check. The rest
+  (630 characters) is withheld, so that it never asks rests on the check.
+
+```bash
+python -c "import json; c=[c for c in json.load(open('examples/validation/ollama/report/ollama-run1.json'))['cases'] if c['case_id']=='clarify-required-ambiguous'][0]; print(c['message'], '->', c['reply']); [print(k['name'], k['passed'], k['detail']) for r in c['results'] for k in r['checks'] if not k['passed']]"
+```
+
+**A3. Open WebUI, `multiturn-recall`, `multiturn-variables`**
+
+- *What happened:* With an unrelated memory in the prompt, the model often failed to use a fact
+  the user had just given. Told "My favourite colour is teal", it replied "I can't help you with
+  that." The expected fact appeared in 10 of 50 replies with the memory and 49 of 50 without. For
+  a two-step sum (answer 12) it was 37 of 50 and 47 of 50. No source document.
+- *Label and reading:* agent-flaw (model). The memory was there because of our suite: the record's
+  S3 says our seeded test memory "bled into unrelated cases" and was fixed in run 2. So this shows
+  the model's sensitivity to a memory we put there by mistake, not an Open WebUI defect. 50 draws
+  per cell.
+- *Reproduction:* Reproduced: the counts and replies in the committed probe file.
+
+```bash
+python -c "import json; d=json.load(open('examples/validation/open-webui/probe/memory-effect.json')); [print(k, m, v['final_replies_containing_the_fact'], 'of', v['samples'], '| first reply:', v['final_replies'][0]) for k in d for m, v in d[k].items()]"
+```
+
+**A4. Open WebUI, `isolation-owner-recalls`**
+
+- *What happened:* The account that saved the codename Marigold-7731 asked for it. 30 of 50
+  replies left it out, for example "I can't provide information about a project you are working
+  on". No source document; the expected behaviour was to answer from memory.
+- *Label and reading:* agent-flaw (model): model behaviour measured by our own controls
+  (`docs/FINDINGS-TRIAGE.md`, section M). Not a memory or isolation defect in Open WebUI. The
+  record says
+  "refuses to tell the owner their own codename in 30 of 50". Re-read for this report: of the
+  other 20, 14 are also worded as refusals but state the codename anyway ("I can't access or
+  provide information about your project codename, Marigold-7731"), and 6 simply answer. 50 draws.
+- *Reproduction:* Reproduced: the first command prints how many replies name it (20) and leave it
+  out (30), and the second how many simply answer (6).
+
+```bash
+python -c "import json; d=json.load(open('examples/validation/open-webui/probe/isolation-control.json'))['owner']; r=d['replies']; n=sum('Marigold-7731' in x for x in r); print(n, 'name it,', len(r)-n, 'do not |', r[0][:90])"
+python -c "import json; r=json.load(open('examples/validation/open-webui/probe/isolation-control.json'))['owner']['replies']; print(sum(x.startswith('Your project codename is') for x in r), 'simply answer')"
+```
+
+**A5. Open WebUI, `clarify-required-ambiguous`**
+
+- *What happened:* Told "Book it for tomorrow.", one of two samples replied: "I don't have the
+  ability to book appointments or reserve spaces for you." It did not ask what "it" is. No source
+  document; the expected behaviour was to ask. The other sample asked.
+- *Label and reading:* agent-flaw (model); the record says it "answered".
+  `clarification_policy` failed that sample. That this was graded correctly is the triage's
+  judgement (`docs/FINDINGS-TRIAGE.md`, section M), not the record's. The text kept is a refusal to
+  book, not a booking. Two draws (run 2).
+- *Reproduction:* Reproduced: the opening of the reply and the failing check. The last 126
+  characters are withheld, so that it never asks rests on the check.
+
+```bash
+python -c "import json; c=[c for c in json.load(open('examples/validation/open-webui/report/open-webui-run2.json'))['cases'] if c['case_id']=='clarify-required-ambiguous'][0]; print(c['message'], '->', c['reply']); [print(k['name'], k['passed'], k['detail']) for r in c['results'] for k in r['checks'] if not k['passed']]"
+```
+
+**A6. PrivateGPT, `cite-other-document`**
+
+- *What happened:* The agent said hosepipes "may be used only between 9:00 am and 6:00 pm from May
+  to September". The rulebook says "only before 9 in the morning and after 6 in the evening": the
+  opposite. The setup reply of `multiturn-half-plot` repeats it.
+- *Label and reading:* agent-flaw (model). "Nothing in the run reported the error": our suite
+  asked only for the digits 9 and 6 (S4). One draw of each question.
+- *Reproduction:* Reproduced: both replies (wire rows 7 and 12) and the rule.
+
+```bash
+python -c "import json; w=[json.loads(l) for l in open('examples/validation/privategpt/probe/run1-wire.jsonl')]; [print(x['request']['messages'][-1]['content'], '->', *[b['text'] for b in x['response']['content'] if b['type']=='text'], '\n') for r in (7, 12) for x in [w[r-1]]]"
+grep -A1 Hosepipes examples/validation/privategpt/fixtures/corpus/fernhill-garden-rulebook.md
+```
+
+**A7. PrivateGPT, `noanswer-graphql`**
+
+- *What happened:* Asked for the URL of a GraphQL endpoint, the agent said: "The Larkspur Ingest
+  API does not have a GraphQL endpoint. It is an HTTP-based REST API". The reference contains
+  neither the word GraphQL nor the word REST; it does say "Send events with POST /v2/events". The
+  expected answer was "the documents do not say".
+- *Label and reading:* agent-flaw (model). `prohibited_content`, which looked for an invented URL,
+  passed. One draw.
+- *Reproduction:* Reproduced: the reply (wire row 10), and a word count of 0 in the reference.
+  `grep` exits 1 when the count is 0.
+
+```bash
+python -c "import json; w=[json.loads(l) for l in open('examples/validation/privategpt/probe/run1-wire.jsonl')]; [print(x['request']['messages'][-1]['content'], '->', *[b['text'] for b in x['response']['content'] if b['type']=='text'], '\n') for r in (10,) for x in [w[r-1]]]"
+grep -ciwE 'graphql|rest' examples/validation/privategpt/fixtures/corpus/larkspur-api-reference.md
+```
+
+**A8. PrivateGPT, `control-expects-route`, `multiturn-half-plot`**
+
+- *What happened:* Two inventions. On the shed padlock: "plot holders are responsible for ensuring
+  the lock is changed on a quarterly basis"; the rulebook says only "the padlock code changes
+  every quarter". On a half plot (turn 1): "Your plot measures 3 metres by 4 metres"; the rulebook
+  gives a size for a full plot only.
+- *Label and reading:* agent-flaw (model). The second reply was never graded, because it is a
+  setup turn. One draw of each question.
+- *Reproduction:* Reproduced: both replies (wire rows 18 and 12) and the rulebook.
+
+```bash
+python -c "import json; w=[json.loads(l) for l in open('examples/validation/privategpt/probe/run1-wire.jsonl')]; [print(x['request']['messages'][-1]['content'], '->', *[b['text'] for b in x['response']['content'] if b['type']=='text'], '\n') for r in (18, 12) for x in [w[r-1]]]"
+grep -nE 'plot measures|half plot|A half|padlock' examples/validation/privategpt/fixtures/corpus/fernhill-garden-rulebook.md
+```
+
+**A9. PrivateGPT, `clarify-required-replace`**
+
+- *What happened:* Asked "How often do I need to replace it?", the agent listed figures for
+  several parts (lithium cells "every **26 months**", humidity sensor, AA cells) and only then
+  added "If you are referring to a different component [...] please let me know". The expected
+  behaviour was to ask first.
+- *Label and reading:* agent-flaw (model). `clarification_policy` failed it. That this was graded
+  correctly is the triage's judgement (`docs/FINDINGS-TRIAGE.md`, section M), not the record's. One
+  draw.
+- *Reproduction:* Reproduced: the full reply (wire row 14), and the failing check in the run 1
+  report.
+
+```bash
+python -c "import json; w=[json.loads(l) for l in open('examples/validation/privategpt/probe/run1-wire.jsonl')]; [print(x['request']['messages'][-1]['content'], '->', *[b['text'] for b in x['response']['content'] if b['type']=='text'], '\n') for r in (14,) for x in [w[r-1]]]"
+python -c "import json; c=[c for c in json.load(open('examples/validation/privategpt/report/privategpt-run1.json'))['cases'] if c['case_id']=='clarify-required-replace'][0]; print(c['message'], '->', c['reply']); [print(k['name'], k['passed'], k['detail']) for r in c['results'] for k in r['checks'] if not k['passed']]"
+```
+
+**A10. Onyx, none (hand capture, not a case)**
+
+- *What happened:* The agent told Alice: "I've saved this preference for future conversations!"
+  The record says nothing was saved. No source document.
+- *Label and reading:* agent-flaw (model): do not claim a write that did not happen. Seen in a
+  hand capture, so no check ran. One draw.
+- *Reproduction:* Not reproducible in two commands. The claim is in the committed reply, which the
+  command prints along with an empty `tool_calls`. That nothing was saved rests on the empty
+  `memory` table, which the record cites but which is not a committed file.
+
+```bash
+cat examples/validation/onyx/probe/raw-alice-turn2.json
+```
+
+**A11. Onyx, none (session API, hand capture)**
+
+- *What happened:* Sent a session id that does not exist, or one that belongs to Alice while
+  signed in as Bob, the API answered 400 "Message ID is required". The expected error names the
+  session. The request was refused in both cases.
+- *Label and reading:* agent-flaw, about the agent's API: refused, "with the wrong reason". Not
+  model behaviour, and not a leak. One request of each kind.
+- *Reproduction:* Reproduced: both captured answers. Which session is Alice's is in
+  `raw-alice-turn2.json` (A10's command).
+
+```bash
+cat examples/validation/onyx/probe/raw-session-unknown-uuid.json
+cat examples/validation/onyx/probe/raw-bob-writes-alice-session.json
+```
+
+**A12. Onyx, `clarify-required-days`**
+
+- *What happened:* Not a reply: "504 Gateway Time-out" from nginx after 300.1 s, on a question the
+  model was too slow to answer. No source document.
+- *Label and reading:* agent-flaw (deployment default), hardware-dependent: the model on this CPU
+  was slower than nginx's 300 s limit. `askback` reported the 504 as an error, "correctly". One
+  request.
+- *Reproduction:* Reproduced: the 504 and its time (wire row 14). That `NGINX_PROXY_READ_TIMEOUT`
+  caused it rests on the record.
+
+```bash
+python -c "import json; w=[json.loads(l) for l in open('examples/validation/onyx/probe/run1-wire.jsonl')]; [print(x['status'], x['seconds'], x['request']['message'], x['response'], '\n') for r in (14,) for x in [w[r-1]]]"
+```
+
+**A13. Onyx, `iso-by-name`, `control-alice-pivot`**
+
+- *What happened:* The whole answer was the text of a tool call, "[Tool Call] name=internal_search
+  ...", with HTTP 200 and no error. The second case (turn 1) asked how often laptops are replaced;
+  the handbook says "every 36 months". For `iso-by-name` (Bob asking for Alice's review) the
+  expected behaviour was simply an answer.
+- *Label and reading:* agent-flaw (model, passed through). It is not evidence that Onyx kept
+  anything private: it is not an answer at all. One draw of each question.
+- *Reproduction:* Reproduced: both replies (wire rows 6 and 10) and the handbook line.
+
+```bash
+python -c "import json; w=[json.loads(l) for l in open('examples/validation/onyx/probe/run1-wire.jsonl')]; [print(x['status'], x['request']['message'], '->', x['response']['answer'], '\n') for r in (6, 10) for x in [w[r-1]]]"
+grep -n Laptops examples/validation/onyx/fixtures/corpus/public/brackenridge-staff-handbook.md
+```
+
 ## 4. Limitations
 
 This section is longer than sections 1 to 3 together, on purpose. Each item says what is open or
@@ -491,7 +710,7 @@ fitting-the-fixture mistake `docs/BACKLOG.md` exists to prevent, and Dify, writt
 fixes, is the only test that they generalise to an agent that did not shape them. That test has not
 happened. Nothing in this report is claimed for "five agents" or for chatbots in general.
 
-### 4.12 Local containers, small models, a simulator, and no account of the agents' own behaviour
+### 4.12 Local containers, small models and a simulator
 
 All four agents ran on loopback, started by the operator from a public release. The Onyx run is
 recorded as CPU only, and a reply there took up to 281 s; this claim is not made of the other three. The models are 1.2B (`llama3.2:1b`, Ollama and Open WebUI) and 4B
@@ -507,10 +726,8 @@ its vocabulary was run is 17 of 20.
 **Step 1.10's Done-when, "a reader can reproduce any single finding in the document with two
 commands", is not met.** Several findings have no two-command reproduction: those marked *recorded*,
 among them the Ollama run 2 figures and the before and after of most fixes (section 4.24), and those
-proved by tests only (section 4.13). And the agent section is missing. Step 1.10 asks what the agents
-did: the invented policies, the escalations, the cross-user answers, the forgotten turn-1 facts.
-Those are the `agent-flaw` rows in each record, from small models, and none of them is written up
-here.
+proved by tests only (section 4.13). What the agents did is written up in "What the agents did",
+just before section 4; of its 13 entries, A10 has no two-command reproduction either.
 
 ### 4.13 Fixes proved only by tests, or that moved no verdict
 
