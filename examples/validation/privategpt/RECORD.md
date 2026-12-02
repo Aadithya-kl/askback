@@ -400,7 +400,7 @@ for m in citations retrieved tools; do
 done
 # no agent needed, and no run: today's code on run 1's recorded replies (a replay, not a new run;
 # a request the recording lacks is a 404). Totals in docs/VALIDATION.md; reports go to reports/
-pip install askback
+pip install -e ".[http]"   # from a checkout: the PyPI release predates the fixes
 python examples/validation/replay.py privategpt
 # the citation check on run 1's replies, as sent and edited:
 python examples/validation/privategpt/probe/false_pass.py

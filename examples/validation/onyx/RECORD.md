@@ -423,7 +423,7 @@ ONYX_CHAT_URL=http://127.0.0.1:8081/api/chat/send-chat-message \
   askback --config examples/validation/onyx/config.run1.yaml eval --redaction ci --format json,html
 # no agent needed, and no run: today's code on run 1's recorded replies (a replay, not a new run;
 # a request the recording lacks is a 404). Totals in docs/VALIDATION.md; reports go to reports/
-pip install askback
+pip install -e ".[http]"   # from a checkout: the PyPI release predates the fixes
 python examples/validation/replay.py onyx
 # the report beside the wire it was graded on:
 python -I examples/validation/onyx/probe/analyse.py \

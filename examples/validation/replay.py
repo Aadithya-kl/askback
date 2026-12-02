@@ -1,6 +1,6 @@
 """Serve a committed wire recording back, and grade it with the committed config. OURS, not the agent.
 
-    pip install askback
+    pip install -e ".[http]"                           # from a checkout of this repository
     python examples/validation/replay.py onyx          # or: privategpt
 
 It starts a loopback server that answers each request with the reply recorded for the same
@@ -20,7 +20,8 @@ What this is, and is not:
 
 Reports go to `reports/replay-<agent>/`, which git ignores, never to the committed `report/`.
 
-Standard library only, apart from the `askback` command it runs.
+Standard library only, apart from `askback` and its `http` extra (`httpx`). It grades with the
+code in this checkout, not an installed `askback`: the PyPI release predates the fixes.
 """
 
 from __future__ import annotations
@@ -94,7 +95,21 @@ def main() -> int:
     config, _, url_var, path = AGENTS[agent]
     server = serve(agent)
     env = {**os.environ, **TOKENS, url_var: f"http://127.0.0.1:{server.server_port}{path}"}
-    command = ["askback", "--config", str(HERE / agent / config), "eval", "--redaction", "ci"]
+    # This checkout's code, whatever else is installed: the numbers in docs/FINDINGS.md are
+    # measured on the repository, and the PyPI release does not contain the 1.8 fixes.
+    env["PYTHONPATH"] = os.pathsep.join([str(ROOT / "src"), env.get("PYTHONPATH", "")]).rstrip(
+        os.pathsep
+    )
+    command = [
+        sys.executable,
+        "-c",
+        "import sys; from askback.cli import main; sys.exit(main())",
+        "--config",
+        str(HERE / agent / config),
+        "eval",
+        "--redaction",
+        "ci",
+    ]
     if (
         "--reports-dir" not in sys.argv
     ):  # not the committed report/ folder: a replay is not a record
