@@ -23,6 +23,8 @@ gate on.
 
 ## Status: read this first
 
+See [docs/FINDINGS.md](docs/FINDINGS.md): what the harness got wrong against four real agents, and what is still open.
+
 | | |
 |---|---|
 | **Real agents: only local containers, and the record says which.** | Which real agents it has been run against, and what each run found and got wrong, is recorded in [docs/VALIDATION.md](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/VALIDATION.md). Each is a container started locally from a public release, not anyone's deployment. Otherwise it was built and tested against stand-ins: a built-in demo agent, a bundled HR simulator, and small example servers (HTTP and Socket.IO) that we wrote. Which adapter and which check have met which agent is in that record. Expect to adjust configuration on first contact with yours. |

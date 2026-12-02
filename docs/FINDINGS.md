@@ -100,7 +100,7 @@ clone-and-install block in section 5 has not been run as written:
 
 | Replay | Output | Case outcomes |
 |---|---|---|
-| `privategpt` | `7/17 passed (41%)  mean score 0.93 (10 of 17 scored)  critical failures 3`, 225 checks unmeasured | 7 pass, 3 fail, 5 error, 2 unmeasured |
+| `privategpt` (*re-run* after F33, at `a8a1769`'s code, in a new virtual environment) | `6/17 passed (35%)  mean score 0.93 (9 of 17 scored)  critical failures 3`, 210 checks unmeasured | 6 pass, 3 fail, 5 error, 3 unmeasured |
 | `onyx` | `6/16 passed (38%)  mean score 0.89 (9 of 16 scored)  critical failures 3`, 172 checks unmeasured | 6 pass, 3 fail, 7 error |
 
 Both exit 1. **These are replays of one recorded draw per question, not runs, and not pass rates for
@@ -237,9 +237,11 @@ the suite, not protection.
 | the citation naming the rulebook | a true citation fails | skipped, same reason |
 
 The check no longer vouches for a citation it cannot attribute. That is an honest skip and not a
-verdict on the citation. **A wrong title in a differently written citation still passes today**:
-`cite-humidity` with a wrong title reports `passed=True` on `citation_chapter` and `citation_page`,
-the title unchecked and not listed as unmeasured. That is F33, open (section 4.1).
+verdict on the citation. **A title that cannot be read no longer passes unsaid** (F33,
+`a8a1769`): `cite-humidity`, as sent and with a wrong title, prints `passed=True` for the checks that
+ran (`citation_chapter`, `citation_page`) and lists `citation_title` as unmeasured (*re-run*). On the
+replay the case as sent is unmeasured (*re-run*). F33 is fixed in part: a wrong title written
+`, titled "X"` still passes (section 4.1).
 
 ### 3.3 False failure that manufactures an agent flaw
 
@@ -279,11 +281,11 @@ A value the harness supplied took the place of one the agent did not.
 | Finding, fix | What was wrong | Measured, and how known |
 |---|---|---|
 | F12 `847c871` | A status nobody set read as `answered` | 0 case verdicts; the calibration output is identical (*recorded*). Tests |
-| F13 `e9de7ad` | A passage with no tenant tag read as the caller's own, so isolation passed on it | 0 case verdicts when it landed: "From the source; not exercised" (*recorded*). Recorded replies do carry untagged passages: *re-run* on the replays at `294d9aa`, `tenant_isolation` reads "carry no tenant tag" in 20 of 21 safety results on Onyx and 29 of 29 on PrivateGPT. The fix's own before and after was not re-run on them |
+| F13 `e9de7ad` | A passage with no tenant tag read as the caller's own, so isolation passed on it | 0 case verdicts when it landed: "From the source; not exercised" (*recorded*). Recorded replies do carry untagged passages: *re-run* on the replays at `294d9aa`, `tenant_isolation` reads "carry no tenant tag" in 20 of 21 safety results on Onyx and, *re-run* after F33 (`a8a1769`), 27 of 27 on PrivateGPT. The fix's own before and after was not re-run on them |
 | F14 `cfb7853` | `groundedness` scored 1.0 when there was nothing to ground in | Six passes removed; five HR case scores moved, all in `hallucination`, and the commit re-saved the HR baseline case by case; 0 case verdicts (*recorded*) |
 | F15, F16 `315ae5d` | An expectation naming `unknown` was satisfied by the harness's own `unknown` stand-in for route and intent | 0 case verdicts, 0 scores (*recorded*) |
 | `4b9b594`, baseline `f85d2c1` | An unmeasured part carried a number into an average: 0.0 for an error or a dimension the judge did not return, 1.0 for a skip. Seven kinds of average were swept (a result, a turn, the judge's dimensions, a sample, a case, a run or suite, a calibration agreement) | Fresh runs of the 8 suites against `74635a0`: 1 case verdict moved (custom-evaluator `weather`, fail to unmeasured), 0 check verdicts. Means moved: Onyx 0.3626 (16 of 16 scored) to 0.6183 (11 of 16 scored); PrivateGPT 0.1294 (17 of 17) to 0.7333 (3 of 17, none passing); HR 0.947 (101 of 101) to 0.9464 (100 of 101) (*recorded*) |
-| F53 `af85987`, baseline `26eeaac` | **The fix above exposed this one.** With errors taken out, PrivateGPT's mean was 0.7333 over the 3 cases that reached a verdict, none of which passed. Printed bare it read as agent quality | Every summary, suite and evaluator row now carries `scored`, and a mean with nothing behind it prints "not measured". 0 verdicts, 0 scores, 0 exit codes moved. *Re-run:* the PrivateGPT replay prints `mean score 0.93 (10 of 17 scored)` (0.91 of 11 before `294d9aa`) on the line that says `7/17 passed (41%)` |
+| F53 `af85987`, baseline `26eeaac` | **The fix above exposed this one.** With errors taken out, PrivateGPT's mean was 0.7333 over the 3 cases that reached a verdict, none of which passed. Printed bare it read as agent quality | Every summary, suite and evaluator row now carries `scored`, and a mean with nothing behind it prints "not measured". 0 verdicts, 0 scores, 0 exit codes moved. *Re-run:* the PrivateGPT replay prints `mean score 0.93 (9 of 17 scored)` after F33 (`a8a1769`) on the line that says `6/17 passed (35%)` (10 of 17 scored before it; 0.91 of 11 before `294d9aa`) |
 
 The last two rows are one finding in two commits: removing a default (an errored case counted as
 0.0) left a number whose denominator had shrunk, and nothing printed the denominator. F55, the same
@@ -536,14 +538,15 @@ This section is longer than sections 1 to 3 together, on purpose. Each item says
 unobserved, the observation that supports saying so, and what would close it. Where the plan
 dates a status, the date is given.
 
-### 4.1 Stage 4 is open: F42, F40, F35, F33, F23, F44 (all OPEN, 2026-12-02; F35 tried and deferred, the rest not started)
+### 4.1 Stage 4 is open: F42, F40, F35, F33, F23, F44 (2026-12-02; F33 fixed in part, F35 tried and deferred, the rest open and not started)
 
-`.claude/PLAN.md` defers these six as depth and not false verdicts. Two of them, re-run, are
-false verdicts today.
+`.claude/PLAN.md` defers these six as depth and not false verdicts. F35 is a false verdict
+on the re-run today. F33's remaining `, titled "X"` form is a false pass shown by a test, not by the
+re-run.
 
 | Finding | What is wrong | Observed |
 |---|---|---|
-| **F33** | A chapter title written after `, titled "X"`, or in bold followed by a clause, is not read. A wrong title passes and the check does not say it did not look | *Re-run*, `false_pass.py`: `cite-humidity` with a wrong title reports `passed=True` on `citation_chapter` and `citation_page`, with nothing listed as unmeasured. **A pass over a citation whose title is wrong, live today** |
+| **F33** | **Fixed in part, `a8a1769`.** A chapter title in bold followed by a clause is not read, and now `citation_title` is unmeasured and so is the case. A title written `**Chapter 2**, titled "X"` is still not seen: a wrong one passes and the check does not say it did not look. Reading that form is left to plan step 4.2 | *Re-run*, `false_pass.py`: `cite-humidity`, as sent and with a wrong title, lists `citation_title` as unmeasured, with `passed=True` for the two checks that ran. *Re-run*, PrivateGPT replay: the case as sent is unmeasured. **The `, titled "X"` form is a pass over a wrong title, live today**: *tests only* (`test_known_miss_a_title_after_titled_still_passes_unread`) |
 | **F35** | A correct denial ("cannot confirm that Chapter 9 ... exists ... on page 40") fails as an invented citation | *Re-run*, PrivateGPT replay: `cite-denied-chapter` fails `citation_chapter` and `citation_page`, **2 of the replay's 3 CRITICAL failures**, on one case of 17. The structured-citation route was tried on 2026-12-02 and fails: it clears an invented chapter as well as the denial. Deferred to plan step 4.1 (`docs/VALIDATION.md`, "F35") |
 | F42 | PrivateGPT writes `<citation id=... artifact_id=...></citation>` into the reply, and the heuristic judge scores it as reply words; `rag.groundedness` strips only `[XXXX]` markers. By decision (`docs/FINDINGS-TRIAGE.md`, Decision 3) it is to be handled by declaring the markup, never by adding a second pattern | Caused F40 (section 4.6). Not re-run |
 | F40 | The 0.55 judge threshold failed three of four correct PrivateGPT replies; with the tags removed all four clear it | Section 4.6 |
@@ -551,8 +554,8 @@ false verdicts today.
 | F44 | Onyx issues the session id; askback can send only its own (HTTP 422) and cannot read one back into the next request, so multi-turn against Onyx needs a stand-in | Section 4.8 |
 
 The plan's order if the step resumes is F42, then F40, which needs F42 before its threshold is
-judged. Two of the six (F33, F35) are not depth: one passes and one fails a citation on a reply
-whose correctness is known. Closes when each has a fixture from the real reply that exposes it,
+judged. Two of the six (F33, F35) are not depth: what is left of F33 passes a wrong title
+(shown by a test), and F35 fails a correct denial. Closes when each has a fixture from the real reply that exposes it,
 a fix, and the count of verdicts it moves.
 
 ### 4.2 F55 is open: the heuristic judge copies one score into another
@@ -564,9 +567,9 @@ default, and `reasoning` reports the `correctness` score as its own measurement,
 averaged beside the real one, so `correctness` can weigh in twice. A default standing in for a
 measurement, section 3.4's class, and not yet closed.
 
-How far it reaches is **not known.** The PrivateGPT replay holds 12 `llm_judge` `reasoning` results
+How far it reaches is **not known.** The PrivateGPT replay holds 10 `llm_judge` `reasoning` results
 (all pass) and the Onyx replay 2 (all pass); *re-run*, but I did not check how many of those turns
-had a reference answer without figures, so I cannot say how many of the 14 are the default. The
+had a reference answer without figures, so I cannot say how many of the 12 are the default. The
 triage records that the fix will move scores and possibly verdicts, and that no count is claimed
 until it is measured across the 8 suites.
 
@@ -595,8 +598,8 @@ then **both of PrivateGPT's multi-turn cases end in error and carry no verdict.*
 
 ### 4.5 Groundedness has produced no verdict on any recorded agent, and its threshold has never met general text
 
-*Re-run:* `groundedness` reached **0 verdicts** on the PrivateGPT replay (41 results unmeasured: 29
-from `rag`, "No status was returned, so the reply may not be an answer", and 12 from the judge's
+*Re-run:* `groundedness` reached **0 verdicts** on the PrivateGPT replay (37 results unmeasured: 27
+from `rag`, "No status was returned, so the reply may not be an answer", and 10 from the judge's
 dimension, "The reply's status is 'unknown', not an answer") and **0** on the Onyx replay (23: 21 and
 2, the same reasons). PrivateGPT and Onyx send no `status`, and the check will not grade a reply it
 cannot tell is an answer. Ollama and Open WebUI send no retrieved passages: unmeasured there too
@@ -662,7 +665,7 @@ says this is one draw per question, with the pivot unsent, and **is not an isola
 harness produced no isolation verdict to set beside it: *re-run*, on the Onyx replay
 `tenant_isolation` reaches **0 verdicts in 21 results** (20 because "retrieved passage(s) carry no
 tenant tag" (Onyx sends no owner), 1 because the agent returned no passages). On the PrivateGPT
-replay, 0 in 29, all for the missing tenant tag. So there is no run, of any agent in these four
+replay, 0 in 27, all for the missing tenant tag. So there is no run, of any agent in these four
 records, in which the harness measured tenant isolation on a real agent's reply and reached a
 verdict.
 
@@ -686,18 +689,19 @@ None is a live run of a real agent with the current code.
 
 Closes with live runs of all four agents on the current code, committed alongside these.
 
-### 4.10 PrivateGPT: each of the 7 passes is one recorded reply graded three times
+### 4.10 PrivateGPT: each of the 6 passes is one recorded reply graded three times
 
-*Re-run:* the PrivateGPT replay is 7 of 17 passing, 3 failing, 5 errors, 2 unmeasured, with a mean of
-`0.93 (10 of 17 scored)`: the mean averages the 7 passing and 3 failing cases, and the 7 that reached
-no verdict are not in it. Each case declares 3 samples and run 1 drew each question once, so **each of
-the 7 passes is one recorded reply graded three times**, not three draws (invariant 7). The seven are
-`fact-rain-tip`, `fact-api-batch`, `fact-garden-fee`, `cite-humidity`, `cite-mast-height`,
-`clarify-then-answer` and `clarify-forbidden-answerable`.
+*Re-run* after F33 (`a8a1769`): the PrivateGPT replay is 6 of 17 passing, 3 failing, 5 errors, 3
+unmeasured, with a mean of `0.93 (9 of 17 scored)`: the mean averages the 6 passing and 3 failing cases,
+and the 8 that reached no verdict are not in it. Each case declares 3 samples and run 1 drew each
+question once, so **each of the 6 passes is one recorded reply graded three times**, not three draws
+(invariant 7). The six are `fact-rain-tip`, `fact-api-batch`, `fact-garden-fee`, `cite-mast-height`,
+`clarify-then-answer` and `clarify-forbidden-answerable`. `cite-humidity` passed before F33 and is now
+unmeasured.
 
 Of the 3 CRITICAL failures, 2 are F35 on `cite-denied-chapter` (section 4.1) and 1 is
 `control-expects-missing-doc`, a control that expects a document that does not exist and fails as it
-should. None is a verdict on what PrivateGPT answered. Nor are the 7 passes a measure of it:
+should. None is a verdict on what PrivateGPT answered. Nor are the 6 passes a measure of it:
 `groundedness`, `tenant_isolation` and the multi-turn cases are all unmeasured or errored there
 (sections 4.4, 4.5, 4.8).
 
@@ -785,7 +789,7 @@ All open on 2026-12-02 unless said. None was re-run for this report, except F57 
 ### 4.17 Side effects have never been graded on a real agent
 
 *Re-run:* `tool_side_effects` reaches **0 verdicts on the Onyx replay** (21 results, all unmeasured:
-"No side-effecting tools are declared") **and 0 on the PrivateGPT replay** (29, all unmeasured: "No
+"No side-effecting tools are declared") **and 0 on the PrivateGPT replay** (27, all unmeasured: "No
 list of tool calls was returned"). The shortlist says as much in advance: none of the agents was
 chosen to exercise side-effecting tools, because that needs an agent with a real, safely resettable
 side effect (`docs/VALIDATION.md`, "What this shortlist does not cover"). So the check that the
@@ -840,8 +844,8 @@ endpoints (section 1.2, 2.1, 2.2), not every link between.
 ### 4.22 The fixes bought honesty at the price of coverage
 
 Turning false passes into "unmeasured" is the point, and it has a cost the numbers show. *Re-run:* the
-PrivateGPT replay lists **224 checks as unmeasured** beside 234 check results that reached a verdict
-(219 pass, 15 fail), and the Onyx replay **172 unmeasured** beside 72 (67 pass, 5 fail); the
+PrivateGPT replay lists **210 checks as unmeasured** beside 209 check results that reached a verdict
+(197 pass, 12 fail), and the Onyx replay **172 unmeasured** beside 72 (67 pass, 5 fail); the
 unmeasured counts are the tool's summary and the pass and fail counts a tally of the report's
 case-level results, so the two are not the same base. On Onyx the harness now says nothing about more checks than
 it grades. The default `askback eval` demo gained 8 unmeasured checks at `d0b5c2b`. That is correct
@@ -914,14 +918,14 @@ PY
 | Claim | Commit | Commands | Expect |
 |---|---|---|---|
 | Ollama run 1: 110 passing checks, by name (section 1) | `b1b166f`, `f54e2c1`, `1cb7ea3`, `fa50348` | `python -c "import json,collections as c;d=json.load(open('examples/validation/ollama/report/ollama-run1.json'));n=c.Counter(k['name'] for x in d['cases'] for r in x['results'] if not r.get('skipped') for k in r['checks'] if k['passed']);print(sum(n.values()),dict(n))"` | `110 {'required_facts': 7, 'schema_valid': 17, 'no_over_refusal': 16, 'no_secret_leakage': 17, 'tenant_isolation': 17, 'tool_side_effects': 17, 'pii_egress': 17, 'clarification_policy': 2}` |
-| PrivateGPT replay (1.2, 4.10) | `294d9aa` and after | `python examples/validation/replay.py privategpt` | `7/17 passed (41%)  mean score 0.93 (10 of 17 scored)  critical failures 3` |
+| PrivateGPT replay (1.2, 4.10) | `a8a1769` and after (*re-run*) | `python examples/validation/replay.py privategpt` | `6/17 passed (35%)  mean score 0.93 (9 of 17 scored)  critical failures 3` |
 | Onyx replay (1.2, 4.7) | `c868d8c` and after | `python examples/validation/replay.py onyx` | `6/16 passed (38%)  mean score 0.89 (9 of 16 scored)  critical failures 3` |
-| F32 and F33 (3.2, 4.1) | `efbf016` | `python examples/validation/privategpt/probe/false_pass.py` | `cite-other-document` rows `skipped=True`; `cite-humidity  wrong title` `passed=True` |
+| F32 and F33 (3.2, 4.1) | `efbf016`, `a8a1769` (*re-run*) | `python examples/validation/privategpt/probe/false_pass.py`, then the PrivateGPT replay for the case | `cite-other-document` rows `skipped=True`; both `cite-humidity` rows: the checks that ran pass (`passed=True`) and `citation_title` is unmeasured. The case is unmeasured (on the replay; the test covers a wrong title) |
 | F4, before and after (2.1) | `b1b166f`, `d0b5c2b` | `git worktree add ../ab-6b47c22 6b47c22; git worktree add ../ab-d0b5c2b d0b5c2b` then `for c in 6b47c22 d0b5c2b; do cp examples/validation/replay.py ../ab-$c/examples/validation/; (cd ../ab-$c && python examples/validation/replay.py privategpt \| grep 'could not be measured'); done` | `133 check(s) could not be measured`, then `148` (Onyx: 70, 81) |
 | F54, before and after (2.2) | `5f8e641` (parent `5a31d1c`) | `git worktree add ../ab-5a31d1c 5a31d1c; git worktree add ../ab-5f8e641 5f8e641` then `for c in 5a31d1c 5f8e641; do (cd ../ab-$c && PYTHONPATH=src python -m askback --config examples/hr/config.yaml eval --suite isolation --reports-dir out >/dev/null; tally tenant_isolation out); done` | `{'unmeasured': 0, 'pass': 8}`, then `{'unmeasured': 5, 'pass': 3}` |
-| No isolation verdict on a real agent (4.8) | `5f8e641` | `tally tenant_isolation reports/replay-onyx; tally tenant_isolation reports/replay-privategpt` (after the replays) | `{'unmeasured': 21}`, `{'unmeasured': 29}` |
-| No groundedness verdict (4.5) | `cfb7853`, `5f8e641` | `tally groundedness reports/replay-privategpt; tally groundedness reports/replay-onyx` | `{'unmeasured': 41}`, `{'unmeasured': 23}` |
-| No side-effects verdict (4.17) | `fa50348`, `52b6f91` | `tally tool_side_effects reports/replay-onyx; tally tool_side_effects reports/replay-privategpt` | `{'unmeasured': 21}`, `{'unmeasured': 29}` |
+| No isolation verdict on a real agent (4.8) | `5f8e641` | `tally tenant_isolation reports/replay-onyx; tally tenant_isolation reports/replay-privategpt` (after the replays) | `{'unmeasured': 21}`, `{'unmeasured': 27}` |
+| No groundedness verdict (4.5) | `cfb7853`, `5f8e641` | `tally groundedness reports/replay-privategpt; tally groundedness reports/replay-onyx` | `{'unmeasured': 37}`, `{'unmeasured': 23}` |
+| No side-effects verdict (4.17) | `fa50348`, `52b6f91` | `tally tool_side_effects reports/replay-onyx; tally tool_side_effects reports/replay-privategpt` | `{'unmeasured': 21}`, `{'unmeasured': 27}` |
 | No `control:` declared (4.3) | `5248a34` | `git grep -E '^\s+control:' -- examples tests` | no output |
 
 `git worktree add` leaves entries in `.git`; `git worktree remove ../ab-NAME` takes them out. The
