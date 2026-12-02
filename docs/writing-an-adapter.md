@@ -60,6 +60,11 @@ agent:
 
 What to know before you point it at something real:
 
+- **Only what you declare is read.** No `response_mapping` key has a default, and `text` is
+  required. A key you leave out is not looked up under any name, so a field your agent sends
+  under a name that happens to match some other agent's is never misread (finding F47). A case
+  that declares a check whose input sits behind a key you left out (`expected_tools` with no
+  `tools`) is an error that names the key and says the mapping is unconfigured.
 - **An agent that reports its own failures.** Some agents answer a failed turn with HTTP 200,
   an empty reply and the reason in a field of their own (Onyx: `error_msg`). Declare that
   path as `response_mapping.error`. A non-empty value there makes the turn an error, as an

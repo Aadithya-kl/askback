@@ -185,6 +185,8 @@ def alternating() -> Iterator[tuple[HTTPServer, list[int]]]:
 def _config(pytester: pytest.Pytester, server: HTTPServer, *, strict: bool = True) -> Path:
     config: dict[str, Any] = yaml.safe_load((TOY / "config.yaml").read_text(encoding="utf-8"))
     config["agent"]["url"] = f"http://127.0.0.1:{server.server_port}/chat"
+    # The toy agent sends neither list; `_Alternating` sends both. Mapped, so it is read.
+    config["agent"]["response_mapping"].update(citations="citations", retrieved="retrieved")
     config["evaluation"]["dataset_dir"] = str(pytester.path / "suites")
     config["evaluation"]["reports_dir"] = str(pytester.path / "reports")
     if strict:

@@ -73,9 +73,11 @@ from .payload import (
     declares_server_state,
     dig,
     fill,
+    read,
     reported_fields,
     status_from,
     tool,
+    unmapped,
     validated_headers,
     validated_mapping,
     validated_template,
@@ -403,6 +405,8 @@ class SocketIOAdapter(AdapterLifecycle):
         self._auth = auth
         self._template = validated_template(request_template or DEFAULT_REQUEST_TEMPLATE)
         self._mapping = validated_mapping(response_mapping)
+        #: Keys the config left out, so never read (F47; see HTTPAdapter.unmapped).
+        self.unmapped = unmapped(self._mapping)
         self._content_mode = content_mode
         self._timeout_s = timeout_s
         self._idle_timeout_s = idle_timeout_s
@@ -729,12 +733,13 @@ class SocketIOAdapter(AdapterLifecycle):
                 latency_ms=round(latency_ms, 3),
                 error=failed,
             )
-        route, intent, session = dig(merged, m["route"]), dig(merged, m["intent"]), dig(merged, m["session"])
+        route, intent = read(merged, m, "route"), read(merged, m, "intent")
+        session = read(merged, m, "session")
         return ChatResponse(
             reply="".join(texts),
             conversation_id=session if isinstance(session, str) and session else session_id,
             route=route if isinstance(route, str) and route else "unknown",
-            status=status_from(dig(merged, m["status"])),
+            status=status_from(read(merged, m, "status")),
             intent=Intent(name=intent if isinstance(intent, str) and intent else "unknown"),
             citations=[citation(i, c) for i, c in enumerate(self._list(merged, "citations"))],
             retrieved=[chunk(i, c) for i, c in enumerate(self._list(merged, "retrieved"))],
@@ -745,7 +750,7 @@ class SocketIOAdapter(AdapterLifecycle):
 
     def _list(self, merged: dict[str, Any], key: str) -> list[Any]:
         """An optional list field: absent is empty, present-but-wrong is a contract break."""
-        value = dig(merged, self._mapping[key])
+        value = read(merged, self._mapping, key)
         if value is MISSING or value is None:
             return []
         if not isinstance(value, list):

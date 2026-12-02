@@ -9,6 +9,14 @@ one over Socket.IO read an agent's reply the same way.
 Honest reporting lives here too. A field the agent does not return stays empty, so
 the evaluators that need it call the case unmeasurable, and a status that is absent
 or not one we know becomes `ResponseStatus.UNKNOWN`, never `ANSWERED`.
+
+The mapping is declared, never inferred (finding F47). Only the keys a config names are
+read. There used to be a default for every key, the names of this repo's own
+`ChatResponse.to_dict()`, and so a config that never mentioned tools still read a top-level
+`tool_calls`. Onyx sends a field of exactly that name in another shape, and 12 of 16 cases
+errored in words that blamed the agent's reply. A key left out is now not read: the field
+is absent, and a check the case declared on it is an error that names the unconfigured key
+(`unmapped`, read by the runner), not the reply.
 """
 
 from __future__ import annotations
@@ -21,27 +29,14 @@ from typing import Any
 from ..core.contracts import Citation, ResponseStatus, RetrievedChunk, ToolCall
 from ..core.errors import AgentCallError, ConfigError
 
-#: Dotted paths into the response. The defaults are the key names of this repo's
-#: own `ChatResponse.to_dict()`; `text` is the only mandatory one. Nothing here
-#: works against a particular agent unconfigured - the simulator's own API takes
-#: `message` and `conversation_id`, not the request template above, and its
-#: identity in the body. tests/test_acceptance.py carries the config that does.
-DEFAULT_RESPONSE_MAPPING: Mapping[str, str] = {
-    "text": "reply",
-    "route": "route",
-    "status": "status",
-    "intent": "intent.name",
-    "citations": "citations",
-    "retrieved": "retrieved",
-    "tools": "tool_calls",
-    "session": "conversation_id",
-}
-
-#: Keys a config may declare that have no default, because no default would be true of
-#: every agent. `error` is where the agent says a turn failed (Onyx: `error_msg`, beside an
-#: empty answer and HTTP 200). Inferred from a field name it would read some agent's
-#: harmless field as a failure, so it is read only when declared (finding F48).
-OPTIONAL_RESPONSE_KEYS = frozenset({"error"})
+#: The `response_mapping` keys, each a dotted path into the reply. None has a default: a
+#: default names some agent's field, and every other agent that uses the name for something
+#: else has it read without anyone asking (finding F47). `text` is required; the rest are read
+#: only when declared, and switch on the checks that need them. `error` is where the agent
+#: says a turn failed (Onyx: `error_msg`, beside an empty answer and HTTP 200; F48).
+RESPONSE_KEYS = (
+    "text", "route", "status", "intent", "citations", "retrieved", "tools", "session", "error",
+)
 
 PLACEHOLDER = re.compile(r"\{(\w+)\}")
 PLACEHOLDERS = frozenset({"message", "session_id"})
@@ -202,18 +197,35 @@ def validated_headers(headers: Mapping[str, Any], where: str) -> dict[str, str]:
     return out
 
 
-def validated_mapping(overrides: Mapping[str, str] | None) -> dict[str, str]:
-    mapping = dict(DEFAULT_RESPONSE_MAPPING)
-    for key, path in (overrides or {}).items():
-        if key not in DEFAULT_RESPONSE_MAPPING and key not in OPTIONAL_RESPONSE_KEYS:
+def validated_mapping(declared: Mapping[str, str] | None) -> dict[str, str]:
+    """The declared keys and their paths, and nothing else: an undeclared key is not read."""
+    declared = declared or {}
+    for key, path in declared.items():
+        if key not in RESPONSE_KEYS:
             raise ConfigError(
-                f"unknown agent.response_mapping key {key!r}; "
-                f"valid keys: {', '.join([*DEFAULT_RESPONSE_MAPPING, *sorted(OPTIONAL_RESPONSE_KEYS)])}"
+                f"unknown agent.response_mapping key {key!r}; valid keys: {', '.join(RESPONSE_KEYS)}"
             )
         if not isinstance(path, str) or not path:
             raise ConfigError(f"agent.response_mapping.{key} must be a dotted path, got {path!r}")
-        mapping[key] = path
-    return mapping
+    if "text" not in declared:
+        raise ConfigError(
+            "agent.response_mapping.text is required: the dotted path to the reply text "
+            "(e.g. `text: answer`). There is no default, as for every other key"
+        )
+    return dict(declared)
+
+
+def unmapped(mapping: Mapping[str, str]) -> frozenset[str]:
+    """The keys this mapping does not read. A field behind one is absent because the config
+    never said where it is, not because the agent failed to send it."""
+    return frozenset(RESPONSE_KEYS) - set(mapping) - {"error"}
+
+
+def read(payload: Any, mapping: Mapping[str, str], key: str) -> Any:
+    """The value at `key`'s declared path; `MISSING` when the path holds nothing or the key
+    was never declared. An undeclared key is never looked up under some default name."""
+    path = mapping.get(key)
+    return MISSING if path is None else dig(payload, path)
 
 
 def dig(payload: Any, path: str) -> Any:
@@ -238,11 +250,11 @@ def reported_fields(payload: Any, mapping: Mapping[str, str]) -> frozenset[str]:
     lists = (("retrieved", "retrieved"), ("tool_calls", "tools"), ("citations", "citations"))
     strings = (("route", "route"), ("intent", "intent"), ("conversation_id", "session"))
     return frozenset(
-        [name for name, key in lists if isinstance(dig(payload, mapping[key]), list)]
+        [name for name, key in lists if isinstance(read(payload, mapping, key), list)]
         + [
             name
             for name, key in strings
-            if isinstance(value := dig(payload, mapping[key]), str) and value
+            if isinstance(value := read(payload, mapping, key), str) and value
         ]
     )
 
@@ -258,14 +270,11 @@ def declared_error(payload: Any, mapping: Mapping[str, str]) -> str | None:
     The value is described, never quoted: an agent's error text can echo the user's message,
     and the message is logged, which has no redaction mode (finding F26).
     """
-    path = mapping.get("error")
-    if path is None:
-        return None
-    value = dig(payload, path)
+    value = read(payload, mapping, "error")
     if value is MISSING or not value:
         return None
     size = f", {len(value)} characters" if isinstance(value, (str, list, dict)) else ""
-    return f"the agent reported an error at {path!r} ({type(value).__name__}{size}; not shown)"
+    return f"the agent reported an error at {mapping['error']!r} ({type(value).__name__}{size}; not shown)"
 
 
 def status_from(raw: Any) -> ResponseStatus:
@@ -334,22 +343,23 @@ def item_of(raw: Any, field: str, index: int, *, required: str) -> dict[str, Any
 
 
 __all__ = [
-    "DEFAULT_RESPONSE_MAPPING",
     "MISSING",
     "PLACEHOLDERS",
     "chunk",
     "citation",
     "declared_error",
     "History",
-    "OPTIONAL_RESPONSE_KEYS",
+    "RESPONSE_KEYS",
     "check_history_path",
     "conversation_history",
     "declares_server_state",
     "dig",
     "fill",
+    "read",
     "reported_fields",
     "status_from",
     "tool",
+    "unmapped",
     "validated_headers",
     "validated_mapping",
     "validated_template",

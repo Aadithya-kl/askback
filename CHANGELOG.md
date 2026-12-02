@@ -22,6 +22,20 @@ config key, an endpoint or a report field, and when it does the entry says so.
   makes this one's pass evidence. A case that passes while its control did not, or was not run,
   is reported unmeasured. A failure stands. Controls run before the cases that name them (F28).
 
+### Changed
+
+- **Breaking: `response_mapping` reads only the keys a config declares (F47).** Every key used
+  to default to a name from askback's own reply (`reply`, `status`, `route`, `intent.name`,
+  `citations`, `retrieved`, `tool_calls`, `conversation_id`). A config that never mentioned tools
+  still read a top-level `tool_calls`, and on Onyx, which sends one in another shape, 12 of 16
+  cases errored in words that blamed the agent. Now an undeclared key is not read, and
+  `response_mapping.text` is required for the `http` and `socketio` adapters (exit 3 without it).
+  A case that declares a check whose input sits behind an undeclared key is an error that names
+  the key ("the mapping is unconfigured"), not one that says the agent sent nothing. **To keep an
+  existing config reading what it read**, write out the keys your agent sends; the old defaults
+  in full are `{text: reply, route: route, status: status, intent: intent.name, citations:
+  citations, retrieved: retrieved, tools: tool_calls, session: conversation_id}`.
+
 ### Fixed
 
 - **A mean was shown without the count it was computed over (F53).** PrivateGPT's replay read

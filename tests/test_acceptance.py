@@ -26,6 +26,7 @@ from typing import Any
 import pytest
 
 from optional_deps import requires
+from wire_shapes import OWN_SHAPE
 
 requires("httpx", extra="http", test_module="tests/test_acceptance.py")
 requires("fastapi", extra="server", test_module="tests/test_acceptance.py")
@@ -106,6 +107,8 @@ def reports() -> tuple[RunReport, RunReport]:
         },
         max_attempts=1,
         conversation={"state": "server"},
+        # The simulator's API answers in ChatResponse.to_dict()'s shape: every key declared.
+        response_mapping=OWN_SHAPE,
         transport=SyncASGITransport(create_app(config)),
     )
     over_http = TestRunner(http_adapter, grader(), workers=1).run(cases)

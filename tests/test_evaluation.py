@@ -118,7 +118,7 @@ class TestRuleBased:
 
         assert "expected_status" not in [c.name for c in result.checks]
         assert result.declared_absent == ["expected_status"]
-        assert "reported no status" in result.unmeasured["expected_status"]
+        assert "No status was returned" in result.unmeasured["expected_status"]
 
     def test_a_status_that_was_sent_is_still_graded(self) -> None:
         case = one_turn(expected_status="no_answer")

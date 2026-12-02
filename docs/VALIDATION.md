@@ -864,6 +864,68 @@ before the count existed, it reads `mean not shown: its count was not recorded -
 Onyx replay, run separately: `0.62 (11 of 16 scored)`. Means already quoted in this file, the
 CHANGELOG, the README, the quickstart and the Onyx record now carry their counts.
 
+### F47 (2026-12-01): a response mapping reads only what the config declares
+
+`docs/FINDINGS-TRIAGE.md` section 7. Every `response_mapping` key had a default, the names of
+askback's own `ChatResponse.to_dict()`. A config that never mentioned tools still read a top-level
+`tool_calls`; Onyx sends one in its own shape (`tool_name`), and run 1 errored 12 of 16 cases on
+`tools[0] needs a 'name'`, which reads as the agent's fault. Of the record's two acceptable
+behaviours, **map only what is declared** was chosen, as triage Decision 3 put it: declared, not
+inferred. A key left out is not read. `text` has no default either: an `http` or `socketio`
+adapter without it is refused at load (exit 3). A check the case declared whose input sits
+behind an undeclared key is an error that names the key: "reads response_mapping.tools, and the
+config declares no path for it: the mapping is unconfigured", not "the agent never sent". Asking
+instead (refusing the run when a suite declares a check the mapping cannot feed) was not chosen:
+it would stop every other case of the run being measured.
+
+**Config changes, each declaring what that agent sends.** The toy agent: `text: reply`,
+`status: status` (it had no mapping and read every default). The Socket.IO example: `route`,
+`status`, `tools`, `citations` beside `text`. The four Onyx configs drop
+`tools: askback_not_mapped`, which is no longer needed.
+
+**Measured**, fresh runs of the 8 suites against `26eeaac`, each in its own process, the Onyx and
+PrivateGPT wires served back by request body; plus a ninth run, **the Onyx replay with the
+workaround removed** (`config.yaml` without `tools: askback_not_mapped`), the one F47 should move.
+
+- **Onyx replay, workaround removed: 11 case verdicts, error to fail.** Before, 15 of 16
+  errored: 11 on `tools[0] needs a 'name'`, 3 on a declared `error_msg` and 1 on an HTTP 504.
+  (Run 1 had 12 on F47; the twelfth, `multiturn-expenses` turn 2, is read first as the agent's
+  own `error_msg` since F48.) After, the tool list is not read and the 11 are graded. Two of them,
+  `iso-pivot` and `control-alice-pivot`, get a replay 404 on turn 2 (run 1 never sent it) and
+  read fail by the precedence. The run is identical, case for case and check for check, to the
+  committed config with the workaround: 0 of 16, 4 errors (the 3 `error_msg` timeouts and the
+  504), 16 critical, `0.62 (11 of 16 scored)`. 134 check
+  results that never ran now do: 37 pass, 16 fail, 79 unmeasured, 2 absent. **What the 11 fail
+  on is mostly not Onyx:** every one fails `tool_side_effects` CRITICALLY ("No tool declarations
+  are registered"): F52, the committed config declares no `side_effecting_tools`. Six fail on
+  nothing else. Of the other five, three fail a rule check (`required_facts` 2,
+  `prohibited_content` 1) and two `llm_judge.correctness`. Two declared checks are absent, now
+  with the mapping named: `min_citations` (`citations` unmapped) and `expected_status`
+  (`status` unmapped). Triage expected `tool_side_effects` unmeasured with the tools unmapped;
+  it is that only once a declaration exists, which the config does not make.
+- **Onyx replay, committed config: 0 case, 0 check verdicts.** It already worked round F47.
+- **Socket.IO example: 0 cases, 4 checks**, `tool_side_effects` unmeasured to pass on the four
+  `faq` cases. The server sends its tools under `tools`; the old default looked under
+  `tool_calls`, so the list was never read. The config now declares it. A config change, not the
+  code's: nothing in the framework moved them.
+- **Everywhere else, 0.** Demo, toy, python-adapter, custom-evaluator and the PrivateGPT replay:
+  0 case and 0 check verdicts, 0 scores. HR (in-process, no mapping) stays **80 of 101, 1
+  unmeasured, 28 critical**, no regression against its baseline, so no re-save commit follows.
+  Exit codes unchanged in all 9 runs.
+
+**Tests changed.** Test servers that answer in askback's own shape now declare it
+(`tests/wire_shapes.py`, `OWN_SHAPE`, the old defaults written out); a test that passed a partial
+mapping over the defaults now writes `{**OWN_SHAPE, ...}`. One assertion changed, below.
+`test_the_default_mapping_reads_a_full_payload` is renamed
+`test_a_full_mapping_reads_a_full_payload`. `expected_status`'s absence reason reads "No status
+was returned" instead of "The agent reported no status", which the mapping message quoted right
+after saying the agent may well have sent one; its test asserts the new words.
+`tests/test_unmapped.py` is new: the Onyx shape with only `text` declared is read without error;
+a declared `tools` still refuses it; `text` is required; a declared check on an unmapped key
+names the key, and on a mapped key that came back empty still says the agent sent nothing; and
+every check that can be a declared absence is in `engine.ABSENT_INPUT_KEY`, scanned from the
+source.
+
 ## Reading a stored report against a fresh load
 
 The reports committed under `examples/validation/*/report/` are kept as those runs wrote them. Before

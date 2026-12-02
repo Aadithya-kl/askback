@@ -3,6 +3,11 @@
 agent:
   adapter: http
   url: http://127.0.0.1:8123/chat
+  # The agent replies {"reply": ..., "status": ...} (agent.py). Only what is declared here is
+  # read; it sends no route, citations, passages or tool calls, so none is mapped.
+  response_mapping:
+    text: reply
+    status: status
   # Who each turn is sent as. A label with no entry here fails the case; it never
   # falls back to anonymous. This agent has no authentication, so each is empty.
   principal_headers:

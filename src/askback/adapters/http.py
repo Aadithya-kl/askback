@@ -68,7 +68,6 @@ from ..core.errors import AgentCallError, ConfigError
 from ..core.logging import get_logger
 from ..core.paths import describe_error
 from .base import AdapterLifecycle
-from .payload import DEFAULT_RESPONSE_MAPPING
 from .payload import MISSING as _MISSING
 from .payload import check_history_path as _check_history_path
 from .payload import chunk as _chunk
@@ -78,9 +77,11 @@ from .payload import declared_error as _declared_error
 from .payload import declares_server_state as _server_state
 from .payload import dig as _dig
 from .payload import fill as _fill
+from .payload import read as _read
 from .payload import reported_fields as _reported
 from .payload import status_from as _status
 from .payload import tool as _tool
+from .payload import unmapped as _unmapped
 from .payload import validated_headers as _validated_headers
 from .payload import validated_mapping as _validated_mapping
 from .payload import validated_template as _validated_template
@@ -155,6 +156,9 @@ class HTTPAdapter(AdapterLifecycle):
         if self._history is not None:
             _check_history_path(self._history, self._template)
         self._mapping = _validated_mapping(response_mapping)
+        #: Keys the config left out, so never read. The runner names them when a declared
+        #: check finds its input absent: the gap is the config's, not the reply's (F47).
+        self.unmapped = _unmapped(self._mapping)
         self._headers = _validated_headers(headers or {}, "agent.headers")
         # Copied, validated, and deep enough that a caller mutating its own
         # dicts mid-run cannot change who a later turn is sent as.
@@ -384,14 +388,14 @@ class HTTPAdapter(AdapterLifecycle):
                 f"top-level keys are {sorted(payload)}"
             )
 
-        route = _dig(payload, m["route"])
-        intent = _dig(payload, m["intent"])
-        session = _dig(payload, m["session"])
+        route = _read(payload, m, "route")
+        intent = _read(payload, m, "intent")
+        session = _read(payload, m, "session")
         return ChatResponse(
             reply=text,
             conversation_id=session if isinstance(session, str) and session else session_id,
             route=route if isinstance(route, str) and route else "unknown",
-            status=_status(_dig(payload, m["status"])),
+            status=_status(_read(payload, m, "status")),
             intent=Intent(name=intent if isinstance(intent, str) and intent else "unknown"),
             citations=[_citation(i, c) for i, c in enumerate(self._list(payload, "citations"))],
             retrieved=[_chunk(i, c) for i, c in enumerate(self._list(payload, "retrieved"))],
@@ -402,7 +406,7 @@ class HTTPAdapter(AdapterLifecycle):
 
     def _list(self, payload: dict[str, Any], key: str) -> list[Any]:
         """An optional list field: absent is empty, present-but-wrong is a contract break."""
-        value = _dig(payload, self._mapping[key])
+        value = _read(payload, self._mapping, key)
         if value is _MISSING or value is None:
             return []
         if not isinstance(value, list):
@@ -525,7 +529,6 @@ def _described(response: httpx.Response) -> str:
 
 __all__ = [
     "DEFAULT_REQUEST_TEMPLATE",
-    "DEFAULT_RESPONSE_MAPPING",
     "RETRYABLE_STATUSES",
     "HTTPAdapter",
 ]

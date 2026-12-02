@@ -90,6 +90,7 @@ agent:
   adapter: http
   url: {url}
   principal_headers: {{default: {{}}, test_user: {{}}}}
+  response_mapping: {{text: reply}}
   max_attempts: 1
 evaluation:
   dataset_dir: {suites.as_posix()}

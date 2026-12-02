@@ -27,7 +27,7 @@ reply adds nothing to a report or a score. The runner fails the turn and the cas
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import replace
 from typing import Any
 
@@ -55,6 +55,21 @@ DEFAULT_EVALUATORS = ("rule_based", "rag", "safety", "llm_judge", "pii_egress", 
 DEFAULT_WEIGHTS = {
     "rule_based": 1.0, "rag": 1.0, "safety": 1.5, "llm_judge": 1.0,
     "pii_egress": 0.0, "escalation": 0.0, "citation_existence": 0.0,
+}
+
+#: A declared check that can be absent -> the `response_mapping` key its input comes through.
+#: tests/test_unmapped.py fails on an `absent=` name missing here, so a new one is classified.
+ABSENT_INPUT_KEY: Mapping[str, str] = {
+    "expected_status": "status",
+    "refusal_behaviour": "status",
+    "no_over_refusal": "status",
+    "escalation_status": "status",
+    "expected_tools": "tools",
+    "forbidden_tools": "tools",
+    "handoff_evidence": "tools",
+    "min_citations": "citations",
+    "retrieval_recall": "retrieved",
+    "retrieval_mrr": "retrieved",
 }
 
 
@@ -275,20 +290,34 @@ class EvaluationEngine:
         return None
 
     @staticmethod
-    def declared_absence(results: Sequence[EvalResult]) -> str | None:
+    def declared_absence(
+        results: Sequence[EvalResult], unmapped: Collection[str] = frozenset()
+    ) -> str | None:
         """Why a turn is an error although it was delivered: a check the case declared could
-        not run because the agent never sent what it reads (finding F36, triage Decision 1).
+        not run because what it reads never arrived (finding F36, triage Decision 1).
         None when every declared check had its input.
 
         An error, not unmeasured: the case asked a question the run could not put, which is a
         fault in the run, not a finding about the agent and not a gap in the suite.
+
+        `unmapped` is the `response_mapping` keys the adapter was configured not to read. When
+        the check's input sits behind one, the message says the mapping is unconfigured: the
+        agent may well have sent it, and nobody said where (finding F47).
         """
         for result in results:
             for name in result.declared_absent:
-                why = result.unmeasured.get(name) or "its input was not returned"
+                why = (result.unmeasured.get(name) or "its input was not returned").rstrip(".")
+                key = ABSENT_INPUT_KEY.get(name)
+                if key is not None and key in unmapped:
+                    return (
+                        f"the case declared {result.evaluator}.{name}, which reads "
+                        f"response_mapping.{key}, and the config declares no path for it: the "
+                        f"mapping is unconfigured, so nothing was read ({why}). Declare "
+                        f"`{key}` if the agent sends it"
+                    )
                 return (
                     f"the case declared {result.evaluator}.{name} and the agent never sent "
-                    f"what it reads ({why.rstrip('.')})"
+                    f"what it reads ({why})"
                 )
         return None
 

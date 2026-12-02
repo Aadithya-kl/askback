@@ -89,7 +89,7 @@ from datetime import UTC
 from typing import Any
 
 from ..adapters import AgentAdapter
-from ..adapters.base import keeps_conversation
+from ..adapters.base import keeps_conversation, unmapped_keys
 from ..core.contracts import ChatResponse, ResponseStatus
 from ..core.errors import AgentCallError
 from ..core.logging import get_logger
@@ -410,7 +410,9 @@ class TestRunner:
                 if failed:
                     sample.failed = True
                     decided.add(index)
-                absent = self.eval_engine.declared_absence(outcome.results)
+                absent = self.eval_engine.declared_absence(
+                    outcome.results, unmapped_keys(self.adapter)
+                )
                 gap = self.eval_engine.declared_gap(outcome.results)
                 if absent is not None:
                     # The turn was delivered and graded, so it keeps its reply and results.

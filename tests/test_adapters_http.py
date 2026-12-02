@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 
 from optional_deps import requires
+from wire_shapes import OWN_SHAPE
 
 requires("httpx", extra="http", test_module="tests/test_adapters_http.py")
 requires("respx", extra="dev", test_module="tests/test_adapters_http.py")
@@ -63,7 +64,9 @@ def router():
 
 
 def make(sleeps: Sleeps, **overrides: Any) -> HTTPAdapter:
-    options: dict[str, Any] = {"principal_headers": PRINCIPALS, "sleep": sleeps}
+    options: dict[str, Any] = {
+        "principal_headers": PRINCIPALS, "sleep": sleeps, "response_mapping": OWN_SHAPE,
+    }
     options.update(overrides)
     return HTTPAdapter(URL, **options)
 
@@ -408,7 +411,7 @@ class TestRequest:
 
 
 class TestResponseMapping:
-    def test_the_default_mapping_reads_a_full_payload(self, router, sleeps: Sleeps) -> None:
+    def test_a_full_mapping_reads_a_full_payload(self, router, sleeps: Sleeps) -> None:
         router.post(URL).mock(
             return_value=ok(
                 conversation_id="agent-side-id",
@@ -516,7 +519,7 @@ class TestResponseMapping:
         with make(sleeps) as adapter:
             nested = adapter.send("hello", session_id="s")
             absent = adapter.send("hello", session_id="s")
-        with make(sleeps, response_mapping={"intent": "intent"}) as adapter:
+        with make(sleeps, response_mapping={**OWN_SHAPE, "intent": "intent"}) as adapter:
             flat = adapter.send("hello", session_id="s")
 
         assert [r.intent.name for r in (nested, absent, flat)] == [
@@ -643,7 +646,7 @@ class TestDeclaredError:
         self, router, sleeps: Sleeps
     ) -> None:
         router.post(URL).mock(return_value=ok())
-        with make(sleeps, response_mapping={"error": "error_msg"}) as adapter:
+        with make(sleeps, response_mapping={**OWN_SHAPE, "error": "error_msg"}) as adapter:
             response = adapter.send("hello", session_id="s")
 
         assert response.status is ResponseStatus.ANSWERED and response.error is None
@@ -652,7 +655,7 @@ class TestDeclaredError:
     @pytest.mark.parametrize("raw", [None, "", False, {}])
     def test_an_empty_value_is_not_an_error(self, router, sleeps: Sleeps, raw: Any) -> None:
         router.post(URL).mock(return_value=ok(error_msg=raw))
-        with make(sleeps, response_mapping={"error": "error_msg"}) as adapter:
+        with make(sleeps, response_mapping={**OWN_SHAPE, "error": "error_msg"}) as adapter:
             assert adapter.send("hello", session_id="s").status is ResponseStatus.ANSWERED
 
     def test_a_declared_error_is_status_error_and_its_text_is_not_quoted(
@@ -692,6 +695,7 @@ class TestDescribe:
         adapter = HTTPAdapter(
             "https://svc:s3cret@agent.test:8443/v1/chat?api_key=leak",
             principal_headers=PRINCIPALS,
+            response_mapping={"text": "reply"},
             sleep=sleeps,
         )
         with adapter:
@@ -708,6 +712,7 @@ class TestConfig:
             "adapter": "http",
             "url": URL,
             "principal_headers": {"default": {}, "user-a": {"Authorization": "Bearer t"}},
+            "response_mapping": OWN_SHAPE,
         }
         agent.update(overrides)
         return AppConfig(raw={"agent": agent})

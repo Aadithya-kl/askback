@@ -142,6 +142,17 @@ def keeps_conversation(adapter: object) -> bool:
     return getattr(adapter, "keeps_conversation", False) is True
 
 
+def unmapped_keys(adapter: object) -> frozenset[str]:
+    """The `response_mapping` keys `adapter` was configured not to read (finding F47).
+
+    Optional, like `keeps_conversation`. An adapter that maps nothing from config (in-process,
+    scripted, a Python adapter) has no such keys, and a field missing from its replies is the
+    system's to explain.
+    """
+    keys: object = getattr(adapter, "unmapped", None)
+    return keys if isinstance(keys, frozenset) else frozenset()
+
+
 class AdapterLifecycle:
     """Reentrant `with` support shared by adapters, so each does not re-derive it.
 
@@ -200,4 +211,4 @@ class AdapterLifecycle:
             )
 
 
-__all__ = ["AdapterLifecycle", "AgentAdapter", "keeps_conversation"]
+__all__ = ["AdapterLifecycle", "AgentAdapter", "keeps_conversation", "unmapped_keys"]

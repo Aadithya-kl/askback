@@ -21,10 +21,10 @@ agent:
   # (config.map-*.yaml show each refusal). No status, route or tenant is sent.
   response_mapping:
     text: answer
-    # Pointed at a path Onyx never sends. Left out, the adapter's DEFAULT mapping reads
-    # `tool_calls`, which Onyx sends under exactly that name in a shape it cannot read: run 1
-    # errored 12 of 16 cases on it (RECORD.md section 3, F47). There is no way to say "not mapped".
-    tools: askback_not_mapped
+    # `tools` is not declared, so it is not read: Onyx's `tool_calls` items say `tool_name`,
+    # not `name` (F38). Until F47 was fixed an undeclared key read a default path, here
+    # `tool_calls`, and run 1 errored 12 of 16 cases on it (RECORD.md section 3); this config
+    # pointed `tools` at `askback_not_mapped` to stop that. Not needed since F47.
     # Onyx reports a failed turn as HTTP 200, an empty `answer` and text in `error_msg` (wire
     # rows 13 and 15 to 17). Declared, the turn is an error, not a graded empty answer (F48).
     error: error_msg

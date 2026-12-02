@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 
 from optional_deps import requires
+from wire_shapes import OWN_SHAPE
 
 requires("httpx", extra="http", test_module="tests/test_conversation_history.py")
 
@@ -94,7 +95,7 @@ def _adapter(agent: Recorder, history: dict[str, Any], **extra: Any) -> HTTPAdap
         request_template=template,
         conversation={"history": history},
         max_attempts=1,
-        **extra,
+        **{"response_mapping": OWN_SHAPE, **extra},
     )
 
 
@@ -188,7 +189,12 @@ class TestThroughTheRunner:
 class TestDeclaration:
     @staticmethod
     def _build(**agent: Any) -> Any:
-        base = {"adapter": "http", "url": "http://127.0.0.1:1/chat", "principal_headers": {"default": {}}}
+        base = {
+            "adapter": "http",
+            "url": "http://127.0.0.1:1/chat",
+            "principal_headers": {"default": {}},
+            "response_mapping": {"text": "reply"},
+        }
         return build_adapter(AppConfig(raw={"agent": {**base, **agent}}))
 
     def test_nothing_declared_carries_nothing(self) -> None:

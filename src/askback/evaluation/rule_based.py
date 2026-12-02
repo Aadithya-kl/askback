@@ -105,7 +105,8 @@ class RuleBasedEvaluator(Evaluator):
             # "unknown": the agent said nothing the check could grade. Declared, so an
             # error (F9, Decision 1); a status-blind agent still cannot go green.
             unmeasured["expected_status"] = (
-                "The agent reported no status, so the expected status "
+                # "Returned", not "the agent reported": an unmapped status reads the same (F47).
+                "No status was returned, so the expected status "
                 f"{expect.expected_status!r} could not be evaluated."
             )
         elif expect.expected_status:

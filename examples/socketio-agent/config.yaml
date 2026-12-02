@@ -16,9 +16,15 @@ agent:
     # Anything else (this server also sends `typing`) is ignorable, and logged once by name.
 
   # Where each piece lives in the merged payload of those events. `text` is where a
-  # content event keeps its text; the rest are read from every classified event.
+  # content event keeps its text; the rest are read from every classified event. Only what
+  # is declared is read: this server sends route and status on `routing`, tools and
+  # citations on `tool_status`.
   response_mapping:
     text: text
+    route: route
+    status: status
+    tools: tools
+    citations: citations
 
   request_template:
     message: "{message}"

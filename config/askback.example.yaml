@@ -19,6 +19,7 @@ agent:
   url: ${AGENT_URL:}            # required. An empty value is refused by name.
   # Where the message and session id go in the request, and where each field of the reply lives.
   # Only `text` is required in response_mapping; the rest switch on the checks that need them.
+  # No key has a default: one left out is not read (finding F47).
   request_template: {message: "{message}", session_id: "{session_id}"}
   # Does the agent keep each session itself? Uncomment ONLY if it remembers earlier turns
   # under the session id (or connection) you send. Without a declaration, only the first

@@ -73,7 +73,11 @@ def _config(port: int, **override: Any) -> dict[str, Any]:
             "terminator": "done",
             "errors": ["oops"],
         },
-        "response_mapping": {"text": "text", "tools": "tools"},
+        # What the server sends on its metadata events; nothing undeclared is read.
+        "response_mapping": {
+            "text": "text", "route": "route", "status": "status",
+            "tools": "tools", "citations": "citations",
+        },
         "principal_headers": {"default": {}},
         "max_attempts": 1,
     }

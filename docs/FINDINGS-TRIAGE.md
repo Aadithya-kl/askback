@@ -651,6 +651,11 @@ behaviours: map only what is declared, or name the default that was read and say
 tool lists, on which `tool_side_effects` failed 4 times CRITICAL (record section 7). The record
 expects unmeasured with the tools unmapped, and says that was not run.
 
+**Chosen in 1.8 (2026-12-01): map only what is declared.** No key has a default, `text` included,
+and a declared check whose input sits behind an undeclared key is an error naming the key. On the
+replay without the workaround the tools are unmapped and `tool_side_effects` fails CRITICALLY,
+not unmeasured: no `side_effecting_tools` is declared (F52). Counts in `docs/VALIDATION.md`, "F47".
+
 ### F44: group N, a server-issued session id
 
 Onyx creates the session id. `askback` can send only its own (HTTP 422) and cannot read one from

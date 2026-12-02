@@ -156,8 +156,8 @@ ignore = [
 "tools/probe_agent.py" = ["UP041"]
 
 [tool.ruff.lint.isort]
-# `optional_deps` is the tests' own module, not a third-party package; without
-# this it gets grouped with pytest.
-known-first-party = ["askback", "askback_sim", "optional_deps"]
+# `optional_deps` and `wire_shapes` are the tests' own modules, not third-party packages;
+# without this they get grouped with pytest.
+known-first-party = ["askback", "askback_sim", "optional_deps", "wire_shapes"]
 
 
