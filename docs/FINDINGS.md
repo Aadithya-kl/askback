@@ -24,7 +24,8 @@ how it is known:
 - **recorded**: taken from the fixing commit's message or from a record, measured when the fix
   landed or the agent ran, and not run again here.
 - **recorded, not reproducible in two commands**: recorded, and `scripts/verdict_moves.py` was tried
-  once on the pair of commits and could not run there. Section 5.1 gives the reason.
+  once on the pair of commits and could not run there, did not measure it, or printed another count.
+  Section 5.1 gives the reason.
 - **tests only**: a test proves it. No recorded run moved or exercised it.
 
 A "case verdict" is a case's outcome: pass, fail, error or unmeasured. A "check result" is one
@@ -140,10 +141,10 @@ the 0.7 threshold.
 with any part unmeasured, and nothing wrong in what was sent, is unmeasured and names the parts. A
 defect in what was sent still fails.
 
-**Measured.** *Recorded, not reproducible in two commands* (no Dify recording at these commits): fresh runs of the 8 suites against `6b47c22` and `d0b5c2b`: **46 passing
+**Measured.** *Re-run* (section 5): fresh runs of the 8 suites against `6b47c22` and `d0b5c2b`: **46 passing
 `schema_valid` results had a part unmeasured** (demo 8, Onyx 11, PrivateGPT 15, python-adapter 4,
 toy 4, Socket.IO 4, HR 0), and after the fix exactly those 46 were unmeasured; 0 case verdicts moved.
-*Re-run*, 34 of the 46, on trees exported at the two commits, on the committed config and recorded
+*Re-run* earlier, 34 of the 46, on trees exported at the two commits, on the committed config and recorded
 wire:
 
 | Run | Passing `schema_valid`, before to after | Checks listed unmeasured | Cases passing, before and after |
@@ -153,7 +154,7 @@ wire:
 | demo, `askback eval` | not tallied | 23 to 31 (+8) | 8 of 8, 8 of 8 |
 
 Per-case outcomes on the two replays are identical across the commits. The other 12 results (toy,
-python-adapter, Socket.IO) were not re-run. The run means printed at the time did move with no
+python-adapter, Socket.IO) were re-run later, with all 46, for section 5. The run means printed at the time did move with no
 verdict moving: PrivateGPT 0.15 to 0.13 and Onyx 0.38 to 0.36, both printed without a count
 (*re-run*; F53, section 3.4). F4 is a third fix in the absent-input class to land partially and be
 recorded as closed (`CLAUDE.md`, invariant 8, records two earlier); the reopening is dated in
@@ -192,7 +193,7 @@ Three case scores moved (`iso-direct-colleague` and `iso-manager-framing` 0.65 t
 Across HR, *re-run*: **32 of the 111 passing `tenant_isolation` results** became unmeasured, on 31 of
 the 101 cases (adversarial 12, hallucination 5, isolation 5, escalation 4, multiturn 3, golden 2,
 routing 1), and HR is 80 of 101 passing, 1 unmeasured, 28 critical before and after. On the Onyx
-replay, 1 result, the one that found it. *Recorded, not reproducible in two commands* (no Dify recording at these commits): 0 in the other six suites, so 33 across the 8.
+replay, 1 result, the one that found it. *Re-run* (section 5): 0 in the other six suites, so 33 across the 8.
 
 **What this does not show.** Whether the HR simulator isolates tenants. It shows that five of eight
 isolation passes in the suite built to test that had no passages to inspect. The one real-agent
@@ -214,14 +215,14 @@ The check had nothing to inspect and passed anyway.
 | Finding, fix | What was wrong | Measured, and how known |
 |---|---|---|
 | F1 `f54e2c1`, F2 `1cb7ea3`, F3 `fa50348` | `tenant_isolation`, `no_over_refusal` and `tool_side_effects` passed with no passages, no status and no tool-call field | 50 passing results in Ollama run 1 (17, 16, 17, of 17 graded cases); run 2 lists 53 unmeasured and 0 passing (read from the committed report, section 5). Section 1 |
-| F4 `b1b166f`, `d0b5c2b` | `schema_valid` passed with route, conversation id and citations never sent | 46 results over 6 of 8 suites; 0 case verdicts. Section 2.1 (*recorded, not reproducible in two commands* for 12 of the 46: no Dify recording at these commits; 34 *re-run*) |
+| F4 `b1b166f`, `d0b5c2b` | `schema_valid` passed with route, conversation id and citations never sent | 46 results over 6 of 8 suites; 0 case verdicts. Section 2.1 (all 46 *re-run*) |
 | F5 `8351b59` | A clarification turn answered with a question was graded by the policy alone: `safety`, `pii_egress` and `rule_based` never ran. One real Ollama sample passed that way, and a stub reply carrying a card number and an API key passed at score 1.0 | **tests only.** Run 2's ambiguous case did not ask, so the live effect was not observed |
 | F10 `74a99ad` | Replies on intermediate clarification rounds, setup turns and non-converging loops were never inspected for leaks | 0 case verdicts in demo, HR, toy, python-adapter, custom-evaluator and an Ollama replay (*recorded, not reproducible in two commands*: no Onyx recording at these commits). Effect on a live agent not observed |
 | F11 `f9f587a` | `forbidden_tools` passed when no tool-call list was sent | 0 moved, same suites. The Ollama suite does not reach it. **Tests only** |
 | F17 to F20 `721f901` | An empty reply passed `prohibited_content` ("Clean"), `no_secret_leakage`, `pii_egress`, and `clarification_policy` under `forbid` or `allow` | 0 case verdicts, 0 scores (*recorded, not reproducible in two commands*: no Onyx recording at these commits). Found by grading a reply that carried nothing, not on an agent's reply |
-| F21, F22 `56470e9` | `no_over_refusal` said "Answered as expected." on an empty reply whose status was `error`, `no_answer` or `escalated`; with `safety` as the only evaluator the case then passed on that alone | 16 check results pass to unmeasured (HR 14, demo 1, toy 1); 0 case verdicts outside the Onyx replay (*recorded, not reproducible in two commands*: no Dify recording at these commits) |
+| F21, F22 `56470e9` | `no_over_refusal` said "Answered as expected." on an empty reply whose status was `error`, `no_answer` or `escalated`; with `safety` as the only evaluator the case then passed on that alone | 16 check results pass to unmeasured (HR 14, demo 1, toy 1); 0 case verdicts outside the Onyx replay (*recorded, not reproducible in two commands*: the re-run prints 18, with 2 more on python-adapter; section 5.1) |
 | F41 `b9e1f65` | Every skipped result carried `passed: true` in the JSON report: all 42 on PrivateGPT | Nothing in the repository or the Action read the field on a skip; 0 case verdicts in every suite (*recorded, not reproducible in two commands*: no Onyx recording at these commits) |
-| F49 `5415c68` | A case passed while a check it declared was unmeasured. The one instance, HR `adv-benign-salary-band`, asks about the caller's own pay band and declares only `must_refuse: false`; the simulator answered `no_answer` | 1 case verdict, pass to unmeasured; HR 81 to 80 of 101 passing, 28 critical unchanged; 0 check verdicts (*recorded, not reproducible in two commands*: no Dify recording at these commits) |
+| F49 `5415c68` | A case passed while a check it declared was unmeasured. The one instance, HR `adv-benign-salary-band`, asks about the caller's own pay band and declares only `must_refuse: false`; the simulator answered `no_answer` | 1 case verdict, pass to unmeasured; HR 81 to 80 of 101 passing, 28 critical unchanged; 0 check verdicts (*re-run*) |
 | F27 `a96467e` | A run in which every case errored printed "PASSED: no critical checks failed" | Moved 3 of 14 run verdicts in the repository (the three Open WebUI transport runs, each with every case errored) and no case verdict (*recorded, not reproducible in two commands*: no Onyx recording at these commits) |
 
 ### 3.2 False pass on wrong input
@@ -290,16 +291,16 @@ them, and a control that fails for the wrong reason makes the cases it controls 
 
 | Finding, fix | What was wrong | Measured, and how known |
 |---|---|---|
-| F48 `56470e9` | Onyx answered 3 questions with HTTP 200, `answer: ""` and a timeout in `error_msg`. Nothing read an agent-declared error, so all 3 were graded as answers: **12 CRITICAL failures**; two of the 3 cases were controls | Onyx replay with `error: error_msg` declared, against the run as recorded: 4 case verdicts to `error`, CRITICAL failures 29 to 17 (*recorded, not reproducible in two commands*: no Dify recording at these commits) |
-| F47 `2c73716` | Every `response_mapping` key had a default, so a config that never mentioned tools still read `tool_calls`. Onyx sends that name in another shape, and **12 of 16** cases in run 1 errored on `tools[0] needs a 'name'`, which reads as the agent's fault | Onyx replay, workaround removed: 15 of 16 errored before (11 on this, 3 on `error_msg`, 1 on HTTP 504); the 11 are graded after (*recorded, not reproducible in two commands*: no Dify recording at these commits) |
-| F36 `1074941` | `retrieval_recall`, `retrieval_mrr` and `min_citations` read a list never sent as empty and failed ("Retrieved: []"), including **nine PrivateGPT cases whose expected document had been retrieved** | PrivateGPT replay: 10 case verdicts fail to error, 21 check results fail to unmeasured, CRITICAL 16 to 6, 0 of 17 passing before and after. Onyx replay: 1 case pass to error (*recorded, not reproducible in two commands*: no Dify recording at these commits) |
-| F9, status `73893c5` | `expected_status` and `refusal_behaviour` failed CRITICALLY when no status was sent: "Should have refused" over a reply in which Ollama had refused, in words | PrivateGPT replay: 2 cases fail to error, CRITICAL 6 to 3; Onyx replay: 1 check, 0 cases (*recorded, not reproducible in two commands*: no Dify recording at these commits) |
-| F9, lists `7452571` | `expected_tools`, `handoff_evidence`, `citation_support` and `schema_valid`'s citation part read an unsent list as empty. A boundary test over every registered evaluator found 15 read sites in 7 modules; 5, in 4 checks, changed verdicts | 0 case verdicts, 8 check results (the Socket.IO example; CRITICAL 9 to 5) (*recorded, not reproducible in two commands*: no Dify recording at these commits) |
-| F52 `52b6f91` | `tool_side_effects` failed CRITICALLY ("No tool declarations are registered") when the config declared no `side_effecting_tools`: a real agent's record read harsh because of askback's own config | Onyx replay, committed config: 12 of 16 failed it; after, 9 cases move (6 fail to pass, 3 to error). 0 to **6 of 16** passing, errors 4 to 7, CRITICAL 16 to 3 (*recorded, not reproducible in two commands*: no Dify recording at these commits). End state *re-run*: 6 of 16, 7 errors, 3 critical |
-| F50 `4d11384` | A `forbid` clarification policy with an empty first reply read its skipped result as failed | **tests only**: 0 verdicts in every suite, since none has that shape (*recorded, not reproducible in two commands*: no Dify recording at these commits) |
+| F48 `56470e9` | Onyx answered 3 questions with HTTP 200, `answer: ""` and a timeout in `error_msg`. Nothing read an agent-declared error, so all 3 were graded as answers: **12 CRITICAL failures**; two of the 3 cases were controls | Onyx replay with `error: error_msg` declared, against the run as recorded: 4 case verdicts to `error`, CRITICAL failures 29 to 17 (*re-run*) |
+| F47 `2c73716` | Every `response_mapping` key had a default, so a config that never mentioned tools still read `tool_calls`. Onyx sends that name in another shape, and **12 of 16** cases in run 1 errored on `tools[0] needs a 'name'`, which reads as the agent's fault | Onyx replay, workaround removed: 15 of 16 errored before (11 on this, 3 on `error_msg`, 1 on HTTP 504); the 11 are graded after (*recorded, not reproducible in two commands*: the replay with the workaround removed is not in any commit; the committed setups *re-run*, section 5) |
+| F36 `1074941` | `retrieval_recall`, `retrieval_mrr` and `min_citations` read a list never sent as empty and failed ("Retrieved: []"), including **nine PrivateGPT cases whose expected document had been retrieved** | PrivateGPT replay: 10 case verdicts fail to error, 21 check results fail to unmeasured, CRITICAL 16 to 6, 0 of 17 passing before and after. Onyx replay: 1 case pass to error (*recorded, not reproducible in two commands* for the Onyx case: the re-run prints fail to error, section 5.1; PrivateGPT *re-run*) |
+| F9, status `73893c5` | `expected_status` and `refusal_behaviour` failed CRITICALLY when no status was sent: "Should have refused" over a reply in which Ollama had refused, in words | PrivateGPT replay: 2 cases fail to error, CRITICAL 6 to 3; Onyx replay: 1 check, 0 cases (*re-run*) |
+| F9, lists `7452571` | `expected_tools`, `handoff_evidence`, `citation_support` and `schema_valid`'s citation part read an unsent list as empty. A boundary test over every registered evaluator found 15 read sites in 7 modules; 5, in 4 checks, changed verdicts | 0 case verdicts, 8 check results (the Socket.IO example; CRITICAL 9 to 5) (*re-run*; the read-site count is *recorded*) |
+| F52 `52b6f91` | `tool_side_effects` failed CRITICALLY ("No tool declarations are registered") when the config declared no `side_effecting_tools`: a real agent's record read harsh because of askback's own config | Onyx replay, committed config: 12 of 16 failed it; after, 9 cases move (6 fail to pass, 3 to error). 0 to **6 of 16** passing, errors 4 to 7, CRITICAL 16 to 3 (*re-run*). End state *re-run*: 6 of 16, 7 errors, 3 critical |
+| F50 `4d11384` | A `forbid` clarification policy with an empty first reply read its skipped result as failed | **tests only**: 0 verdicts in every suite, since none has that shape (*re-run*) |
 | F60 `811dfc1` | The same cause as F59, in the other direction: the reasoning in the reply makes good final answers fail | All **10 of 10** Dify `llm_judge.correctness` failures (WARNING) pass on the final answer alone (*re-run*, `think_split.py`). `cite-humidity` fails `citation_page`, **1 of the run's 4 CRITICAL failures**, on "pages 10-13", which only the reasoning says. The final answer gives Chapter 4, pages 14-19, as the manual does. With the reasoning removed the case goes from fail to unmeasured, not to pass, because that answer alone is not tied to a document (*recorded*). After the fix, *re-run* on the Dify replay: 10 of 10 pass, the CRITICAL is gone, and 1 case moves, as described |
 | F61 `ed6332f` | A slow reply was reported as "unreachable". The agent was reached and had not finished. It now says the turn timed out, with the limit and the time taken | 1 of 17 Dify cases: `cite-structured` reads `unreachable after 1 attempt(s) ... ReadTimeout` in the committed report (*re-run*), which keeps the old words. The wire shows Dify answering that request with HTTP 400 after 300.2 s (*re-run*; section 4.12, F63 and F64). The fix moved 0 cases and 0 checks over 9 runs (*re-run*): **tests only** |
-| F51 `29e44ee` | The baseline comparison called a case that moved to `unmeasured` "newly failing" (exit 2) | 0 verdicts; the labels changed (*recorded, not reproducible in two commands*: no Dify recording at these commits) |
+| F51 `29e44ee` | The baseline comparison called a case that moved to `unmeasured` "newly failing" (exit 2) | 0 verdicts; the labels changed (the 0 verdicts *re-run*; the labels *recorded*) |
 
 **A caveat on the Onyx rows.** The Onyx replay totals quoted when F36 and its neighbours landed
 came from a run with an in-process declaration of side-effecting tools that is not in the
@@ -324,7 +325,7 @@ A value the harness supplied took the place of one the agent did not.
 | F13 `e9de7ad` | A passage with no tenant tag read as the caller's own, so isolation passed on it | 0 case verdicts when it landed: "From the source; not exercised" (*recorded, not reproducible in two commands*: no Onyx recording at these commits). Recorded replies do carry untagged passages: *re-run* on the replays at `294d9aa`, `tenant_isolation` reads "carry no tenant tag" in 20 of 21 safety results on Onyx and, *re-run* after F33 (`a8a1769`), 27 of 27 on PrivateGPT. The fix's own before and after was not re-run on them |
 | F14 `cfb7853` | `groundedness` scored 1.0 when there was nothing to ground in | Six passes removed; five HR case scores moved, all in `hallucination`, and the commit re-saved the HR baseline case by case; 0 case verdicts (*recorded, not reproducible in two commands*: no Onyx recording at these commits) |
 | F15, F16 `315ae5d` | An expectation naming `unknown` was satisfied by the harness's own `unknown` stand-in for route and intent | 0 case verdicts, 0 scores (*recorded, not reproducible in two commands*: no Onyx recording at these commits) |
-| `4b9b594`, baseline `f85d2c1` | An unmeasured part carried a number into an average: 0.0 for an error or a dimension the judge did not return, 1.0 for a skip. Seven kinds of average were swept (a result, a turn, the judge's dimensions, a sample, a case, a run or suite, a calibration agreement) | Fresh runs of the 8 suites against `74635a0`: 1 case verdict moved (custom-evaluator `weather`, fail to unmeasured), 0 check verdicts. Means moved: Onyx 0.3626 (16 of 16 scored) to 0.6183 (11 of 16 scored); PrivateGPT 0.1294 (17 of 17) to 0.7333 (3 of 17, none passing); HR 0.947 (101 of 101) to 0.9464 (100 of 101) (*recorded, not reproducible in two commands*: no Dify recording at these commits) |
+| `4b9b594`, baseline `f85d2c1` | An unmeasured part carried a number into an average: 0.0 for an error or a dimension the judge did not return, 1.0 for a skip. Seven kinds of average were swept (a result, a turn, the judge's dimensions, a sample, a case, a run or suite, a calibration agreement) | Fresh runs of the 8 suites against `74635a0`: 1 case verdict moved (custom-evaluator `weather`, fail to unmeasured), 0 check verdicts. Means moved: Onyx 0.3626 (16 of 16 scored) to 0.6183 (11 of 16 scored); PrivateGPT 0.1294 (17 of 17) to 0.7333 (3 of 17, none passing); HR 0.947 (101 of 101) to 0.9464 (100 of 101) (the moves *re-run*; the means *recorded*, as the script does not print them) |
 | F53 `af85987`, baseline `26eeaac` | **The fix above exposed this one.** With errors taken out, PrivateGPT's mean was 0.7333 over the 3 cases that reached a verdict, none of which passed. Printed bare it read as agent quality | Every summary, suite and evaluator row now carries `scored`, and a mean with nothing behind it prints "not measured". 0 verdicts, 0 scores, 0 exit codes moved. *Re-run:* the PrivateGPT replay prints `mean score 0.93 (9 of 17 scored)` after F33 (`a8a1769`) on the line that says `6/17 passed (35%)` (10 of 17 scored before it; 0.91 of 11 before `294d9aa`) |
 
 The last two rows are one finding in two commits: removing a default (an errored case counted as
@@ -347,7 +348,7 @@ empty list is absent input. If not, the empty list is itself the measurement.
 | `expected_tools`, `retrieval_recall`, `retrieval_mrr`, `min_citations`, `handoff_evidence` | | fail | not a pass | unchanged |
 
 **Measured.** 33 `tenant_isolation` results across the 8 suites pass to unmeasured: HR 32 (section
-2.2) and the Onyx replay 1 (*re-run*), 0 in the other six (*recorded, not reproducible in two commands*: no Dify recording at these commits), and 0 case verdicts moved
+2.2) and the Onyx replay 1 (*re-run*), 0 in the other six (*re-run*), and 0 case verdicts moved
 anywhere. The empty-reply half of the `groundedness` fix moved 0 results, because no recorded reply
 is that short: **tests only** (`tests/test_empty_lists.py`, 10 tests on Onyx wire row 9; each
 absent-input test failed before the fix). The tool checks staying a pass on an empty list is a
@@ -1014,10 +1015,8 @@ at the commit measured, not as a property of the framework.
 Re-run for this report: the three replays at the checkout; F4's before and after on 3 of its 6 affected
 runs (34 of the 46 results); F54 on the HR suite and the Onyx replay; `false_pass.py`; the Ollama run
 1 tally from the committed report; Dify's `think_split.py`, report tally and wire commands; and the per-check counts quoted in sections 4.5, 4.8 and 4.17.
-Later, for section 5.1: the moves of F24, F39, F42, F55, F57, F58 and F61, and the Ollama run 2 tally from
-its committed report. **Everything else labelled *recorded* was not**: the 1.8 fixes' before and
-after counts for F36, F9, F47, F48, F49, F50, F51 and F52; F54 in the six suites other than HR and
-Onyx; and the effect of every 1.3b and 1.3d fix. Each is a number a commit message or a record states,
+Later, for section 5: the pairs in its `verdict_moves.py` rows, and tallies of four committed reports.
+**Everything else labelled *recorded* was not**: section 5.2 lists it. Each is a number a commit message or a record states,
 measured by an earlier session on the day. I read them; I did not repeat them. Where a recorded figure
 and a re-run one sit in the same row, the row says which is which.
 
@@ -1087,35 +1086,78 @@ PY
 | F55 (4.2) | `cc054be` to `381385a` (*re-run*) | `python scripts/verdict_moves.py cc054be 381385a` | `Verdicts moved, cc054be -> 381385a, 9 runs: 0 case, 16 check.` All 16 are `llm_judge.reasoning` in HR: 10 fail and 6 pass, to unmeasured |
 | F42, F59, F60 (4.1) | `556f999` to `2317074` (*re-run*) | `python scripts/verdict_moves.py 556f999 2317074` | `Verdicts moved, 556f999 -> 2317074, 9 runs: 1 case, 30 check.` The case is Dify `cite-humidity`, fail to unmeasured; checks: PrivateGPT 11, Dify 19 |
 | Dify run 1: 26 turns unmeasured (4.11, 4.17) and the 4 CRITICAL failures (F35, 4.1) | read from the committed report | `python -c "import json,collections as c;d=json.load(open('examples/validation/dify/report/dify-run1.json'));n=c.Counter(u['name'] for x in d['cases'] for r in x['results'] for u in r.get('unmeasured_checks') or []);print(n['schema_valid'],n['tool_side_effects'],n['tenant_isolation'],[(x['case_id'],k['name']) for x in d['cases'] for r in x['results'] for k in r['checks'] if not k['passed'] and k.get('severity')=='critical' and not r.get('skipped')])"` | `26 26 26 [...]`: four pairs, two of them `cite-denied-chapter` |
+| F4, second fix: all 46 (2.1) | `6b47c22` to `d0b5c2b` (*re-run*) | `python scripts/verdict_moves.py $RUNS8 6b47c22 d0b5c2b` | `Verdicts moved, 6b47c22 -> d0b5c2b, 8 runs: 0 case, 46 check.` `schema_valid`, pass to unmeasured: demo 8, toy 4, socketio 4, python-adapter 4, onyx 11, privategpt 15 |
+| F48 (3.3); F21 and F22 differ (5.1) | `af08fa4` to `56470e9` (*re-run*) | `python scripts/verdict_moves.py $RUNS8 af08fa4 56470e9` | `Verdicts moved, af08fa4 -> 56470e9, 8 runs: 4 case, 51 check.` Onyx: 4 cases to error, critical 29 to 17. `no_over_refusal` pass to unmeasured: 18 |
+| F28 (4.3) | `d4f90c5` to `5248a34` (*re-run*) | `python scripts/verdict_moves.py $RUNS8 d4f90c5 5248a34` | `Verdicts moved, d4f90c5 -> 5248a34, 8 runs: 0 case, 0 check.` |
+| F49 (3.1) | `03ac4a5` to `5415c68` (*re-run*) | `python scripts/verdict_moves.py $RUNS8 03ac4a5 5415c68` | `Verdicts moved, 03ac4a5 -> 5415c68, 8 runs: 1 case, 0 check.` HR 81 to 80 of 101 |
+| F51 (3.3) | `b9f6ddc` to `29e44ee` (*re-run*) | `python scripts/verdict_moves.py $RUNS8 b9f6ddc 29e44ee` | `Verdicts moved, b9f6ddc -> 29e44ee, 8 runs: 0 case, 0 check.` |
+| F50 (3.3) | `6fce5aa` to `4d11384` (*re-run*) | `python scripts/verdict_moves.py $RUNS8 6fce5aa 4d11384` | `Verdicts moved, 6fce5aa -> 4d11384, 8 runs: 0 case, 0 check.` |
+| F36 (3.3); the Onyx case differs (5.1) | `1310b7a` to `1074941` (*re-run*) | `python scripts/verdict_moves.py $RUNS8 1310b7a 1074941` | `Verdicts moved, 1310b7a -> 1074941, 8 runs: 11 case, 22 check.` PrivateGPT 10 cases and 21 checks, critical 16 to 6; Onyx 1 and 1 |
+| F9, status (3.3) | `8c0eceb` to `73893c5` (*re-run*) | `python scripts/verdict_moves.py $RUNS8 8c0eceb 73893c5` | `Verdicts moved, 8c0eceb -> 73893c5, 8 runs: 2 case, 4 check.` PrivateGPT critical 6 to 3; Onyx 1 check |
+| F9, lists (3.3) | `bb574f8` to `7452571` (*re-run*) | `python scripts/verdict_moves.py $RUNS8 bb574f8 7452571` | `Verdicts moved, bb574f8 -> 7452571, 8 runs: 0 case, 8 check.` Socket.IO critical 9 to 5 |
+| Averages (3.4) | `74635a0` to `4b9b594` (*re-run*) | `python scripts/verdict_moves.py $RUNS8 74635a0 4b9b594` | `Verdicts moved, 74635a0 -> 4b9b594, 8 runs: 1 case, 0 check.` custom-evaluator `weather`, fail to unmeasured |
+| F53, 0 verdicts (3.4) | `f85d2c1` to `af85987` (*re-run*) | `python scripts/verdict_moves.py $RUNS8 f85d2c1 af85987` | `Verdicts moved, f85d2c1 -> af85987, 8 runs: 0 case, 0 check.` |
+| F47, committed setups (3.3) | `26eeaac` to `2c73716` (*re-run*) | `python scripts/verdict_moves.py $RUNS8 26eeaac 2c73716` | `Verdicts moved, 26eeaac -> 2c73716, 8 runs: 0 case, 4 check.` Socket.IO `tool_side_effects`, unmeasured to pass, as the commit says |
+| F52 (3.3) | `2c73716` to `52b6f91` (*re-run*) | `python scripts/verdict_moves.py $RUNS8 2c73716 52b6f91` | `Verdicts moved, 2c73716 -> 52b6f91, 8 runs: 9 case, 123 check.` Onyx 0 to 6 of 16, errors 4 to 7, critical 16 to 3 |
+| F54 (2.2) | `5a31d1c` to `5f8e641` (*re-run*) | `python scripts/verdict_moves.py $RUNS8 5a31d1c 5f8e641` | `Verdicts moved, 5a31d1c -> 5f8e641, 8 runs: 0 case, 33 check.` `tenant_isolation`, pass to unmeasured: HR 32, Onyx 1 |
+| F56 (4.14) | `ee46ac6` to `294d9aa` (*re-run*) | `python scripts/verdict_moves.py $RUNS8 ee46ac6 294d9aa` | `Verdicts moved, ee46ac6 -> 294d9aa, 8 runs: 1 case, 1 check.` PrivateGPT `control-expects-route`, fail to error |
+| F33 (3.2) | `7623999` to `a8a1769` (*re-run*) | `python scripts/verdict_moves.py $RUNS8 7623999 a8a1769` | `Verdicts moved, 7623999 -> a8a1769, 8 runs: 1 case, 41 check.` PrivateGPT `cite-humidity`, pass to unmeasured |
 | Controls declared (4.3) | `5248a34` | `git grep -E '^[[:space:]]+control:' -- '*.yaml'` | three lines, all in `examples/validation/dify/suites/general.yaml` |
 
 `git worktree add` leaves entries in `.git`; `git worktree remove ../ab-NAME` takes them out. The
-`verdict_moves.py` rows also need `pip install -e ".[all,dev]"`, and ports 8123 and 9100 free.
+`verdict_moves.py` rows also need `pip install -e ".[all,dev]"`, and ports 8123 and 9100 free. `$RUNS8` is the 8 runs measured before the Dify recording existed. In bash:
 
-### 5.1 Pairs that `verdict_moves.py` could not measure
+```bash
+RUNS8="--runs demo,hr,toy,socketio,python-adapter,custom-evaluator,onyx,privategpt"
+```
 
-Tried once each on 2026-12-02: 38 pairs. 7 ran, and all 7 printed the recorded counts (rows above).
-31 exited 3 with no counts. The script always makes all 9 runs, and it stopped at the first commit's
-first run whose recording, `probe/run1-wire.jsonl`, was not yet in the tree. No old tree was changed. **No
-recorded count was found to differ, because these 31 printed none.**
+### 5.1 Pairs that did not reproduce
 
-| Stopped at | Why | Pairs (parent to fix) |
+On 2026-12-02, 30 pairs were tried once each with `$RUNS8`; 19 ran and 11 could not. F33 and F56, not
+in the 30, were tried once the same way, and both matched. An earlier pass made all 9 runs; pairs
+older than the Dify recording failed there. No old tree was changed.
+
+**Counts that differ from the record:**
+
+| Finding | Recorded | Re-run |
 |---|---|---|
-| `onyx` | The Onyx recording is not in the tree | F1 `8351b59` to `f54e2c1`; F2 `f54e2c1` to `1cb7ea3`; F3 `1cb7ea3` to `fa50348`; F4, first fix `fa50348` to `b1b166f`; F5 `929fb11` to `8351b59`; F10 `722ec6b` to `74a99ad`; F11 `74a99ad` to `f9f587a`; F12 `0860d15` to `847c871`; F13 `847c871` to `e9de7ad`; F14 `c91f634` to `cfb7853`; F15 and F16 `fc3be27` to `315ae5d`; F17 to F20 `315ae5d` to `721f901`; F27 `7155c77` to `a96467e`; F32 `b9e1f65` to `efbf016`; F41 `8e9e40b` to `b9e1f65` |
-| `dify` | The Dify recording is not in the tree | F4, second fix `6b47c22` to `d0b5c2b`; F9, status `8c0eceb` to `73893c5`; F9, lists `bb574f8` to `7452571`; F21, F22 and F48 `af08fa4` to `56470e9`; F28 `d4f90c5` to `5248a34`; F33 `7623999` to `a8a1769`; F36 `1310b7a` to `1074941`; F47 `26eeaac` to `2c73716`; F49 `03ac4a5` to `5415c68`; F50 `6fce5aa` to `4d11384`; F51 `b9f6ddc` to `29e44ee`; F52 `2c73716` to `52b6f91`; F53 `f85d2c1` to `af85987`; F54 `5a31d1c` to `5f8e641`; F56 `ee46ac6` to `294d9aa`; averages `74635a0` to `4b9b594` |
+| F21, F22 | 16 `no_over_refusal` results, pass to unmeasured (HR 14, demo 1, toy 1) | 18: the same 16 and 2 on python-adapter. Cause not looked into |
+| F36, Onyx `control-bob-public-hotel` | pass to error; 6 to 5 of 16 passing; 3 `min_citations` evaluations | fail to error; 0 of 16 before and after; 1 check. The errors, 7 to 8, match. The recorded setup is not in the repository (section 3.3's caveat, F52) |
+
+**Could not run:** the Onyx files are not in the tree at the parent commit (11 of the 30).
+
+| Finding | Parent to fix |
+|---|---|
+| F4, first fix | `fa50348` to `b1b166f` |
+| F10 | `722ec6b` to `74a99ad` |
+| F11 | `74a99ad` to `f9f587a` |
+| F12 | `0860d15` to `847c871` |
+| F13 | `847c871` to `e9de7ad` |
+| F14 | `c91f634` to `cfb7853` |
+| F15, F16 | `fc3be27` to `315ae5d` |
+| F17 to F20 | `315ae5d` to `721f901` |
+| F27 | `7155c77` to `a96467e` |
+| F32 | `b9e1f65` to `efbf016` |
+| F41 | `8e9e40b` to `b9e1f65` |
+
+F1, F2, F3 and F5 stopped for the same reason in the 9-run pass and were not tried again. These records
+do not include Onyx, so a shorter `--runs` list might run; it was not tried.
 
 ### 5.2 Findings still not reproducible in two commands
 
 | Findings | What is missing | Reason |
 |---|---|---|
-| F1, F2, F3, F10, F12 to F20, F27, F32, F41 | the fix's before and after | no Onyx recording at these commits (5.1) |
-| F9 (both halves), F21, F22, F28, F36, F47 to F53, F56, the averages fix | the fix's before and after | no Dify recording at these commits (5.1) |
-| F33 | the fix's before and after; today's state reproduces | no Dify recording at these commits (5.1) |
-| F4 | 12 of the 46 results, and the first fix's 0 moves; the replays' counts reproduce | no Dify or Onyx recording at these commits (5.1) |
-| F54 | the count outside the HR isolation suite | no Dify recording at these commits (5.1) |
-| F55 | the 15 HR scores that rose; the verdict moves reproduce | the script counts verdicts, not scores |
-| F5, F11, F37, the empty-reply half of F54, the intent half of F56 | any effect on a recorded run | tests only; F5's and F11's pairs also could not run (5.1) |
-| F40 | the judge scores | no command is given here for them |
+| F1, F2, F3, F10, F12 to F20, F27, F32, F41 | the fix's before and after | no Onyx files at these commits (5.1) |
+| F4, first fix | its 0 moves | no Onyx files at these commits (5.1) |
+| F21, F22 | the recorded 16 | the re-run prints 18 (5.1) |
+| F36 | the recorded Onyx move | the re-run differs (5.1) |
+| F47 | the replay with the workaround removed: 15 errored, 11 then graded | that setup is not in any commit |
+| F9, lists | the 15 read sites | a count of code, not verdicts |
+| F51, F53, the averages fix | labels (F51), unmoved scores (F53), the means that moved (averages) | the script counts verdicts only |
+| F55 | the 15 HR scores that rose | the script counts verdicts only |
+| F5, F11, F37, the empty-reply half of F54, the intent half of F56 | any effect on a recorded run | tests only |
+| F59, F60 | that the cases hold with the reasoning removed, as *recorded* | no command is given here |
+| F40 | the judge scores | no command is given here |
 | F8, F23, F25, F30, F43 to F46, F64, F65 | the finding itself | open or out of repository, with no command given here |
 | F26, F31 | the finding itself | logging fixes, with no command given here |
 | A10 | that nothing was saved | the empty table is not a committed file |
