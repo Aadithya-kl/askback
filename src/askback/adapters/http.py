@@ -416,6 +416,11 @@ class HTTPAdapter(AdapterLifecycle):
                 if stream.quiet_s is not None and assembly.text:
                     quiet_left = stream.quiet_s - (now - last)
                     if quiet_left <= 0:
+                        if framer.unfinished():
+                            raise AgentCallError(
+                                "the stream went quiet in the middle of a frame, so a piece of "
+                                "the reply is missing"
+                            )
                         break
                     wait = min(wait, quiet_left)
                 try:
@@ -450,7 +455,7 @@ class HTTPAdapter(AdapterLifecycle):
                 f"{self._endpoint}, session {session_id!r}: {exc} (after {framer.frames} "
                 f"frame(s); content-type {response.headers.get('content-type', 'none')!r}). "
                 "The turn was delivered and is not retried",
-                assembly.sent(),
+                "\n".join(text for text in (assembly.sent(), framer.unread()) if text),
             ) from exc
         finally:
             _hang_up(response, reader)

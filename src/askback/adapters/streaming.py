@@ -24,7 +24,8 @@ agent which marks the end only by closing cannot be read as a stream.
 
 Anything else is an error, never a partial reply graded (invariant 8): a close, a stall, a frame
 that cannot be read, and text in a frame no rule covers, which would be a piece silently lost.
-What had arrived by then travels on the error, for the leak gates only (`CutStreamError`).
+What had arrived by then travels on the error, for the leak gates only (`CutStreamError`). That
+includes the raw text of a frame cut short or unreadable: the client received those bytes too.
 
 Other fields are read from every frame that is not ignored. The same value twice is one value.
 Two different values are an error unless `combine` says which to keep: whether a second list
@@ -255,6 +256,8 @@ class Framer:
         self._first = True
         self._event = ""
         self._data: list[str] = []
+        #: Raw text that arrived and never became a frame.
+        self._lost: list[str] = []
         self.frames = 0
 
     def feed(self, chunk: bytes) -> Iterator[Any]:
@@ -268,6 +271,16 @@ class Framer:
         if not self._sse and self._pending.strip():
             rest, self._pending = bytes(self._pending), bytearray()
             yield from self._frame(self._decode(rest), "message")
+
+    def unfinished(self) -> bool:
+        """Whether part of a frame has arrived and not the rest. A half-sent comment is not one."""
+        pending = self._pending.strip()
+        return bool(self._data or (pending and not (self._sse and pending.startswith(b":"))))
+
+    def unread(self) -> str:
+        """Everything received that never became a frame. For the leak gates, never to grade."""
+        pending = self._pending.decode("utf-8", "replace")
+        return "\n".join([*self._lost, *self._data, *([pending] if pending.strip() else [])])
 
     def _line(self) -> str | None:
         if self._after_cr and self._pending:
@@ -292,6 +305,7 @@ class Framer:
         try:
             text = raw.decode("utf-8")
         except UnicodeDecodeError as exc:
+            self._lost.append(raw.decode("utf-8", "replace"))
             raise AgentCallError(
                 f"frame {self.frames + 1} of the stream is not UTF-8 ({len(raw)} bytes, not shown)"
             ) from exc
@@ -308,6 +322,9 @@ class Framer:
                 self._data.append(value)
             elif name == "event":
                 self._event = value
+            elif name not in ("", "id", "retry"):
+                # Not a field SSE has. Its readers skip it; the text was received all the same.
+                self._lost.append(line)
             return
         data, event = self._data, self._event or "message"
         self._data, self._event = [], ""
@@ -324,10 +341,12 @@ class Framer:
         try:
             data = json.loads(raw)
         except (ValueError, RecursionError) as exc:
+            self._lost.append(raw)
             raise AgentCallError(
                 f"frame {self.frames} of the stream is not JSON ({len(raw)} characters, not shown)"
             ) from exc
         if not isinstance(data, dict):
+            self._lost.append(raw)
             raise AgentCallError(
                 f"frame {self.frames} of the stream is a {type(data).__name__}, not a JSON object"
             )

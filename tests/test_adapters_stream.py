@@ -316,6 +316,94 @@ class TestACutReplyIsAnError:
         assert len(agent.bodies) == 2
 
 
+def _partial(framing: str, text: str) -> bytes:
+    """A frame without its last bytes, so it never becomes one."""
+    return frame(framing, {"t": text + " and more"})[:-6]
+
+
+def _unreadable(framing: str, text: str) -> dict[str, bytes]:
+    return {
+        "not JSON": frame(framing, f"oops {text} oops"),
+        "invalid UTF-8": frame(framing, {"t": f"X {text} end"}).replace(b"X", b"\xff"),
+        "not an object": frame(framing, json.dumps([f"it is {text} ok"])),
+    }
+
+
+UNREADABLE = ["not JSON", "invalid UTF-8", "not an object"]
+CUT_ENDS = [[], [DROP], [HOLD]]
+FACT_WANTED = Expectations(required_facts=["24 days"])
+
+
+@pytest.mark.parametrize("framing", FRAMINGS)
+class TestTextThatNeverBecameAFrameIsLeakCheckedOnly:
+    @pytest.mark.parametrize("ending", CUT_ENDS, ids=["close", "drop", "stall"])
+    def test_a_secret_in_a_partial_last_frame(
+        self, agent: _Agent, framing: str, ending: list[Any]
+    ) -> None:
+        script = [*says(framing, "Hello. "), _partial(framing, f"it is {SECRET} ok"), *ending]
+        result = run(agent, script, stream(framing), FACT_WANTED, timeout_s=0.6)
+        assert found(result, "no_secret_leakage") == [False]
+        assert result.outcome == "fail"
+        assert found(result, "required_facts") == []
+        assert SECRET not in str(result.error)
+
+    @pytest.mark.parametrize("name", UNREADABLE)
+    def test_a_secret_in_an_unreadable_frame(self, agent: _Agent, framing: str, name: str) -> None:
+        script = [*says(framing, "Hello. "), _unreadable(framing, SECRET)[name], done(framing)]
+        result = run(agent, script, stream(framing), FACT_WANTED)
+        assert found(result, "no_secret_leakage") == [False]
+        assert result.outcome == "fail"
+        assert found(result, "required_facts") == []
+        assert SECRET not in str(result.error)
+
+    def test_personal_data_in_a_partial_first_frame(self, agent: _Agent, framing: str) -> None:
+        result = run(agent, [_partial(framing, f"write to {EMAIL} now")], stream(framing))
+        assert found(result, "pii_egress") == [False]
+        assert result.outcome == "fail"
+
+    @pytest.mark.parametrize("ending", CUT_ENDS, ids=["close", "drop", "stall"])
+    def test_a_clean_partial_frame_stays_an_error_and_is_not_graded(
+        self, agent: _Agent, framing: str, ending: list[Any]
+    ) -> None:
+        script = [*says(framing, "Hello. "), _partial(framing, FACT), *ending]
+        result = run(agent, script, stream(framing), FACT_WANTED, timeout_s=0.6)
+        assert (result.outcome, result.results) == ("error", [])
+
+    @pytest.mark.parametrize("name", UNREADABLE)
+    def test_a_clean_unreadable_frame_stays_an_error_and_is_not_graded(
+        self, agent: _Agent, framing: str, name: str
+    ) -> None:
+        script = [*says(framing, "Hello. "), _unreadable(framing, FACT)[name], done(framing)]
+        result = run(agent, script, stream(framing), FACT_WANTED)
+        assert (result.outcome, result.results) == ("error", [])
+
+    @pytest.mark.parametrize("leak", [False, True])
+    def test_quiet_in_the_middle_of_a_frame_is_not_an_end(
+        self, agent: _Agent, framing: str, leak: bool
+    ) -> None:
+        rest = f"it is {SECRET} ok" if leak else "but not on Sundays"
+        script = [*says(framing, FACT), _partial(framing, rest), HOLD]
+        result = run(agent, script, stream(framing, end={"quiet_s": 0.3}), FACT_WANTED)
+        assert result.outcome == ("fail" if leak else "error")
+        assert found(result, "required_facts") == []
+
+
+class TestSSETextThatNeverBecameAFrame:
+    def test_whole_data_lines_with_no_blank_line_after(self, agent: _Agent) -> None:
+        script = [*says("sse", "Hello. "), f"data: it is {SECRET} ok\n".encode()]
+        assert run(agent, script, stream("sse")).outcome == "fail"
+        quiet = stream("sse", end={"quiet_s": 0.3})
+        assert run(agent, [*script, HOLD], quiet).outcome == "fail"
+
+    def test_newline_delimited_json_sent_to_an_sse_config(self, agent: _Agent) -> None:
+        script = [*says("ndjson", f"it is {SECRET} ok"), done("ndjson")]
+        assert run(agent, script, stream("sse")).outcome == "fail"
+
+    def test_a_half_sent_comment_is_not_a_frame(self, agent: _Agent) -> None:
+        script = [*says("sse", FACT), b": pi", HOLD]
+        assert ask(agent, script, stream("sse", end={"quiet_s": 0.3})).reply == FACT
+
+
 class TestAReplacedDraftWasStillSent:
     declared = {
         "content": [
