@@ -6,7 +6,10 @@ there and evidence that points two ways must each leave a setting unguessed, wit
 
 from __future__ import annotations
 
+import ast
 import json
+import re
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -121,6 +124,122 @@ class TestText:
 
     def test_a_key_holding_a_dot_cannot_be_a_path(self) -> None:
         assert _live(_infer({"a.b": "two words"}, {"a.b": "two words"})) == {}
+
+
+def _items(*texts: str, **more: Any) -> list[dict[str, Any]]:
+    return [{"id": f"d{i}", "content": t, **more} for i, t in enumerate(texts)]
+
+
+class TestTextBesideARepeatedList:
+    """F71: passages are multi-word text too. Told apart by where they sit, not what they are called."""
+
+    #: Not in any table of names, so only the shape can find it.
+    LIST = "zq_list"
+
+    def _payload(self, items: Any, **more: Any) -> dict[str, Any]:
+        return {"zq_reply": "two words", "meta": {self.LIST: items}, **more}
+
+    def test_one_top_level_string_outranks_a_list_of_similar_objects(self) -> None:
+        payload = self._payload(_items("a passage", "b passage"))
+        found = _infer(payload, payload)
+        assert _live(found) == {"response_mapping.text": "zq_reply"}
+        assert _off(found)["response_mapping.retrieved"] == {
+            "path": f"meta.{self.LIST}", "items": {"doc_id": "id", "text": "content"},
+        }  # fmt: skip
+        evidence = next(g.evidence for g in found.guesses if g.setting == "response_mapping.text")
+        assert "top-level" in evidence and "only multi-word" not in evidence
+
+    def test_two_top_level_strings_are_still_both_listed(self) -> None:
+        payload = self._payload(_items("a passage", "b passage"), zq_note="more words")
+        found = _infer(payload, payload)
+        assert "response_mapping.text" not in _live(found)
+        gap = next(g for g in found.gaps if g.setting == "response_mapping.text")
+        assert {"zq_reply", "zq_note", f"meta.{self.LIST}.0.content"} <= set(gap.candidates)
+
+    @pytest.mark.parametrize(
+        "items",
+        [
+            _items("a passage"),  # one object is not a repetition: a reply can sit in one
+            [{"id": "d0", "content": "a passage"}, {"other": "b passage"}],  # not similar
+            _items("a passage", "b passage", type="text"),  # typed blocks can hold the reply (F37)
+        ],
+    )
+    def test_a_list_that_is_not_similar_objects_keeps_every_candidate(self, items: Any) -> None:
+        payload = self._payload(items)
+        assert "response_mapping.text" not in _live(_infer(payload, payload))
+
+    def test_a_nested_string_is_not_chosen_over_the_list(self) -> None:
+        payload = {"data": {"zq_reply": "two words"}, self.LIST: _items("a passage", "b passage")}
+        found = _infer(payload, payload)
+        assert "response_mapping.text" not in _live(found)
+
+    def test_a_list_with_no_document_id_is_not_proposed_as_passages(self) -> None:
+        payload = self._payload([{"content": "a passage"}, {"content": "b passage"}])
+        found = _infer(payload, payload)
+        assert _live(found) == {"response_mapping.text": "zq_reply"}
+        assert "response_mapping.retrieved" not in _off(found)
+
+    def test_a_list_named_as_citations_is_not_also_proposed_as_passages(self) -> None:
+        payload = {"zq_reply": "two words", "citations": _items("a passage", "b passage")}
+        assert "response_mapping.retrieved" not in _off(_infer(payload, payload))
+
+    def test_single_word_items_are_not_passages(self) -> None:
+        payload = self._payload(_items("one", "two"))
+        assert "response_mapping.retrieved" not in _off(_infer(payload, payload))
+
+
+DIFY_WIRE = Path(__file__).parents[1] / "examples/validation/dify/probe/run1-wire.jsonl"
+
+
+class TestRecordedDify:
+    """The first two replies saved from Dify, each to a fresh conversation."""
+
+    @staticmethod
+    def _found() -> Inference:
+        rows = [json.loads(line) for line in DIFY_WIRE.read_text("utf-8").splitlines()[:2]]
+        return infer(
+            [
+                Reply(r["request"]["query"], r["request"], json.dumps(r["response"]).encode(), "complete")
+                for r in rows
+            ]
+        )
+
+    def test_the_answer_is_chosen_and_the_passages_and_reasoning_are_proposed(self) -> None:
+        found = self._found()
+        assert _live(found) == {"response_mapping.text": "answer"}
+        assert _off(found)["response_mapping.retrieved"] == {
+            "path": "metadata.retriever_resources",
+            "items": {"doc_id": "document_id", "text": "content"},
+        }
+        assert {"open": "<think>", "close": "</think>"} in _off(found)["reply_spans"]
+
+    def test_no_field_name_of_an_agent_was_added_to_init(self) -> None:
+        # Words init already used before F71 that a recorded reply also uses. The set may shrink.
+        # A new word would be a vocabulary of agent fields (invariant 6).
+        before = {"citations", "content", "document_id", "error_msg", "event", "id", "input",
+                  "message", "metadata", "name", "query", "role", "sources", "status", "text",
+                  "tool_calls", "tool_name", "type"}  # fmt: skip
+
+        def keys(node: Any) -> set[str]:
+            below = node.values() if isinstance(node, dict) else node if isinstance(node, list) else ()
+            own = set(node) if isinstance(node, dict) else set()
+            return own.union(*(keys(v) for v in below))
+
+        root = Path(__file__).parents[1]
+        wires = sorted((root / "examples/validation").glob("*/probe/*.jsonl"))
+        seen: set[str] = set()
+        for wire in wires:
+            for line in wire.read_text("utf-8").splitlines():
+                row = json.loads(line)
+                seen |= keys(row.get("response", row))
+        assert "retriever_resources" in seen and "answer" in seen
+
+        used: set[str] = set()
+        for source in sorted((root / "src/askback/init").glob("*.py")):
+            for node in ast.walk(ast.parse(source.read_text("utf-8"))):
+                if isinstance(node, ast.Constant) and isinstance(node.value, str) and " " not in node.value:
+                    used |= set(re.findall(r"\w+", node.value))
+        assert (seen & used) <= before
 
 
 class TestOptionalFieldsAreOff:

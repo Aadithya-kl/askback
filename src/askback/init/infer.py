@@ -8,8 +8,12 @@ The rule throughout is that evidence pointing two ways is no evidence. Two field
 the reply are both named and neither is chosen, because a config that reads the wrong one still
 runs, and grades the wrong text. A reply that was cut shows nothing at all.
 
-Optional fields (a route, passages, tool calls) need a fitting name and a fitting shape, and are
-still only proposed. A name alone once had 12 of 16 cases reading the wrong field (F47).
+One shape breaks a tie: text in a list of similar objects ranks below a single top-level string,
+because a list of passages is multi-word text too (F71). The shape decides, never the field's name.
+
+Optional fields (a route, citations, tool calls) need a fitting name and a fitting shape, and are
+still only proposed. A name alone once had 12 of 16 cases reading the wrong field (F47). Passages
+need no fitting list name when every item has an id and several words.
 """
 
 from __future__ import annotations
@@ -190,6 +194,25 @@ def _paths(replies: Sequence[Sequence[_Frame]]) -> list[str]:
     return [p for p in per_reply[0] if all(p in seen for seen in per_reply[1:])]
 
 
+def _repeated(parsed: Sequence[Sequence[_Frame]]) -> list[str]:
+    """Paths of lists of similar objects: the same keys in every item, two or more in some reply.
+
+    One object is not a repetition (a reply can sit in a list of one), and items with a `type` are
+    blocks that can hold the reply itself (F37).
+    """
+    out: list[str] = []
+    for path in _paths(parsed):
+        lists = [v for r in parsed for v in _values(r, path)]
+        if not all(isinstance(v, list) for v in lists) or not any(len(v) > 1 for v in lists):
+            continue
+        items = [x for v in lists for x in v]
+        if all(isinstance(x, dict) and not isinstance(x.get("type"), str) for x in items) and (
+            len({frozenset(x) for x in items}) == 1
+        ):
+            out.append(path)
+    return out
+
+
 def _multi_word(text: str) -> bool:
     return len(text.split()) > 1
 
@@ -273,6 +296,17 @@ def _text(
 ) -> None:
     setting = "response_mapping.text"
     paths = _text_paths(parsed, replies, lists)
+    n = len(replies)
+    evidence = f"the only multi-word text in {n} of {n} replies"
+    if len(paths) > 1:
+        repeated = _repeated(parsed)
+        rest = [p for p in paths if not any(p.startswith(f"{name}.") for name in repeated)]
+        if len(rest) == 1 and "." not in rest[0]:
+            evidence = (
+                f"the only top-level multi-word text in {n} of {n} replies. "
+                "The rest is in lists of similar objects"
+            )
+            paths = rest
     if not paths:
         found.gap(setting, "no field held several words, other than the question, in every reply")
     elif len(paths) > 1:
@@ -285,8 +319,7 @@ def _text(
             paths,
         )
     else:
-        n = len(replies)
-        found.guess(setting, paths[0], f"the only multi-word text in {n} of {n} replies", live=True)
+        found.guess(setting, paths[0], evidence, live=True)
 
 
 def _content(
@@ -418,26 +451,58 @@ def _end(found: _Found, parsed: Sequence[Sequence[_Frame]], content: str | None)
 
 
 def _lists(found: _Found, parsed: Sequence[Sequence[_Frame]]) -> list[str]:
-    """Propose the lists of passages, citations and tool calls; the paths that were recognised."""
+    """Propose the lists of passages, citations and tool calls; the paths recognised by name.
+
+    A list found by shape alone is not among those paths: it may be where the reply is.
+    """
     taken: list[str] = []
     for key, names in _LIST_NAMES.items():
         fits: list[tuple[str, Any, str]] = []
         for path in _paths(parsed):
-            items = [x for r in parsed for v in _values(r, path) if isinstance(v, list) for x in v]
-            if _last(path) not in names or not items or not all(isinstance(x, dict) for x in items):
-                continue
-            fields = _item_fields(key, items)
-            if fields is not None:
-                own = all(name == inner for name, inner in fields.items())
-                value: Any = path if own else {"path": path, "items": fields}
-                fits.append((path, value, f"{len(items)} item(s), each with {sorted(fields.values())}"))
+            if _last(path) in names and (fit := _list_fit(key, path, parsed)):
+                fits.append((path, *fit))
         taken += [path for path, _, _ in fits]
+        why = "a list called {}"
+        if key == "retrieved" and not fits:
+            why = "{} is a list of similar objects, each with an id and several words"
+            fits = [(path, *fit) for path in _passage_shaped(parsed) if (fit := _list_fit(key, path, parsed))]
         if len(fits) == 1:
             path, value, evidence = fits[0]
-            found.guess(f"response_mapping.{key}", value, f"a list called {_last(path)}: {evidence}")
+            found.guess(f"response_mapping.{key}", value, f"{why.format(_last(path))}: {evidence}")
         elif fits:
             found.gap(f"response_mapping.{key}", "more than one list fits", sorted(p for p, _, _ in fits))
     return taken
+
+
+def _list_items(path: str, parsed: Sequence[Sequence[_Frame]]) -> list[Any]:
+    return [x for r in parsed for v in _values(r, path) if isinstance(v, list) for x in v]
+
+
+def _list_fit(
+    key: str, path: str, parsed: Sequence[Sequence[_Frame]]
+) -> tuple[Any, str] | None:
+    """The mapping for the list at `path` and its evidence, or None when its items do not fit."""
+    items = _list_items(path, parsed)
+    if not items or not all(isinstance(x, dict) for x in items):
+        return None
+    fields = _item_fields(key, items)
+    if fields is None:
+        return None
+    own = all(name == inner for name, inner in fields.items())
+    value: Any = path if own else {"path": path, "items": fields}
+    return value, f"{len(items)} item(s), each with {sorted(fields.values())}"
+
+
+def _passage_shaped(parsed: Sequence[Sequence[_Frame]]) -> list[str]:
+    """Lists of similar objects whose text is several words, not named as another kind of list."""
+    other = {name for key, names in _LIST_NAMES.items() if key != "retrieved" for name in names}
+    out = []
+    for path in _repeated(parsed):
+        items = _list_items(path, parsed)
+        fields = _item_fields("retrieved", items)
+        if fields and _last(path) not in other and all(_multi_word(dig(x, fields["text"])) for x in items):
+            out.append(path)
+    return out
 
 
 def _item_fields(key: str, items: Sequence[dict[str, Any]]) -> dict[str, str] | None:
