@@ -1,8 +1,10 @@
 """Count the verdicts that move between two commits, over the 9 runs docs/VALIDATION.md uses.
 
     python scripts/verdict_moves.py BASE HEAD          # any two git refs
+    python scripts/verdict_moves.py --runs demo,hr BASE HEAD   # only these of the 9
 
-Each ref is checked out in a git worktree of its own and all 9 runs are made there, each in its own
+Each ref is checked out in a git worktree of its own and the runs are made there (all 9 unless
+`--runs` names fewer; a named run whose files a ref lacks is exit 3, never skipped), each in its own
 process with that tree's `src` first on the path. The output is markdown for a commit body. It
 needs the `[all,dev]` extras, and ports 8123 and 9100 free: the example servers own them.
 
@@ -43,6 +45,24 @@ RUNS = (
     "demo", "hr", "toy", "socketio", "python-adapter", "custom-evaluator", "onyx", "privategpt", "dify",
 )  # fmt: skip
 NOT_RUN = "not run"
+_REPLAY_FILES = ("config.yaml", "probe/run1-wire.jsonl")
+#: What a run needs from its own ref. `demo` needs only the package.
+FILES: dict[str, tuple[str, ...]] = {
+    "demo": (),
+    "hr": ("examples/hr/config.yaml",),
+    "toy": ("examples/toy-agent/agent.py", "examples/toy-agent/config.yaml"),
+    "socketio": (
+        "examples/socketio-agent/server.py",
+        "examples/socketio-agent/config.yaml",
+        "examples/toy-agent/suites",
+    ),
+    "python-adapter": ("examples/python-adapter/run.py",),
+    "custom-evaluator": ("examples/custom-evaluator/run.py",),
+    **{
+        agent: tuple(f"examples/validation/{agent}/{name}" for name in _REPLAY_FILES)
+        for agent in ("onyx", "privategpt", "dify")
+    },
+}
 
 # Runs at start-up of every child. Only a process that loaded askback writes, so the replay
 # wrapper, which does not, leaves the answer to the process that grades.
@@ -313,11 +333,21 @@ def _git(*args: str) -> str:
     return done.stdout.strip()
 
 
-def measure_ref(sha: str, tree: Path, work: Path) -> dict[str, Run]:
+def require_files(ref: str, sha: str, names: tuple[str, ...]) -> None:
+    for name in names:
+        for path in FILES[name]:
+            done = subprocess.run(
+                ["git", "cat-file", "-e", f"{sha}:{path}"], cwd=ROOT, capture_output=True
+            )
+            if done.returncode:
+                raise CannotMeasure(f"run {name} at {ref}: {path} does not exist there")
+
+
+def measure_ref(sha: str, tree: Path, work: Path, names: tuple[str, ...] = RUNS) -> dict[str, Run]:
     _git("worktree", "add", "--detach", str(tree), sha)
     try:
         runs = {}
-        for name in RUNS:
+        for name in names:
             print(f"{sha[:7]} {name}", file=sys.stderr, flush=True)
             runs[name] = measure(name, tree, work)
         return runs
@@ -326,15 +356,25 @@ def measure_ref(sha: str, tree: Path, work: Path) -> dict[str, Run]:
 
 
 def main(argv: list[str]) -> int:
+    names = RUNS
+    chosen = argv[:1] == ["--runs"]
+    if chosen:
+        names, argv = tuple(argv[1].split(",")) if len(argv) > 1 else (), argv[2:]
+        if not names or len(set(names)) != len(names) or not set(names) <= set(RUNS):
+            print(f"--runs takes names from {','.join(RUNS)}, each once", file=sys.stderr)
+            return 3
     if len(argv) != 2 or any(a.startswith("-") for a in argv):
         print(__doc__)
         return 3
     try:
         shas = [_git("rev-parse", "--verify", f"{ref}^{{commit}}") for ref in argv]
+        if chosen:
+            for ref, sha in zip(argv, shas, strict=True):
+                require_files(ref, sha, names)
         with tempfile.TemporaryDirectory(prefix="verdict-moves-") as tmp:
             top = Path(tmp).resolve()
             before, after = (
-                measure_ref(sha, top / side, top / f"{side}-out")
+                measure_ref(sha, top / side, top / f"{side}-out", names)
                 for side, sha in zip(("base", "head"), shas, strict=True)
             )
         print(render(shas[0][:7], shas[1][:7], before, after))
