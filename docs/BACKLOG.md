@@ -4,6 +4,31 @@ Work that is known, not started, and deliberately deferred. Each line says why i
 The common reason is the same: these need traffic from the real system to be built
 against, and building them on the simulator's replies would fit them to the simulator.
 
+## Deferred from plan step 1.8 (2026-12-02)
+
+- **F23: `tenant_isolation` on ungraded replies.** No real agent sends tenant-tagged passages, so
+  the change would move nothing.
+- **F44: adopt a session id the server issues.** A new capability, and the first one after 2.0.
+  Until then multi-turn against Onyx and Dify is unmeasured.
+- **F46: ask, as account B, for account A's object.** Needs F44.
+- **F43: the Action counts checks inside skipped results as run.** The fix belongs in the
+  `askback-action` repository.
+- **F8 and F45: the probe cannot add body fields, and calls a cut stream a success.** To plan step
+  2.1. `tools/` stays standalone.
+- **F25 and F30: a denial or refusal that ends in a question is read as a clarification.** To plan
+  step 4.3, escalated. The vocabulary has been extended twice and gets no third extension.
+- **F62, the harness's miss: nothing in the run failed Dify's wrong chapter.** To plan step 4.2.
+- **Suite edits S1, S2, S4, S5, S6, F64 and F65.** They change what the suites and configs ask, so
+  they are made, and recorded, before any re-run the report quotes.
+
+## Transports
+
+- **Plain WebSocket.** Deferred from plan step 2.0 on 2026-12-02. No agent in
+  `docs/VALIDATION.md` needed it, and every one offered a non-streaming HTTP reply. Plan step 2.0
+  has the evidence agent by agent.
+- **The rest of F29: a request over HTTP whose reply arrives on Socket.IO** (Open WebUI's web UI).
+  Streamed HTTP does not close it. Deferred because the same agent's JSON API was graded.
+
 ## Naming
 
 - **`askback.api` is the HR example's dashboard, not the programmatic API.** A user who types

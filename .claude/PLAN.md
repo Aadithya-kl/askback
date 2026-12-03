@@ -88,13 +88,13 @@ Phase 1 — first contact with a real agent
 - [x] `1.4` Second real agent: Open WebUI — `2d54dd3`
 - [x] `1.5` Third real agent: PrivateGPT — `7577ce4`, `8e9e40b`
 - [x] `1.6` Fourth real agent: Onyx — `e20411f`, `e7b75c4`. **The record is partial, by its own account:** one graded run, each question asked once, and the mid-conversation pivot never sent. In that run 12 of 16 cases errored before grading on the default tool mapping (F47), 1 hit Onyx's 300 s proxy timeout and 3 empty timeout replies were graded (F48), so the run itself reached no verdict about Onyx. The fixed config was never run live; the second run was stopped and is not part of the record. **Re-read 2026-12-02:** after F47, F48, F52 and F38, the committed config on a replay of run 1's wire (not a new run) gives **6 of 16 passing, 7 errors, 3 critical failures**. Those are verdicts on one draw per question, from a replay; they are not a pass rate for Onyx, and not comparable with the other records' counts. Done-when ("the record is complete, including the evaluators that skipped and why") is met for what ran: every section is filled and says what was not measured
-- [-] `1.8` Fix what contact broke, measuring each verdict change — landed: `56470e9` (F48, F21, F22), `d4f90c5` (P1); F28 `[~]` (`5248a34`), waiting on a suite that declares a control and a run where that control fails; `5415c68` (F49), `29e44ee` + `6fce5aa` (F51), `4d11384` (F50), `1074941` (F36), `2959d0c` (one case-outcome precedence: fail > error / unmeasured > pass), `73893c5` (F9's absent-status half), `7452571` (F9's list half, Decision 2's boundary test), `d0b5c2b` (F4 completed: a `schema_valid` with a part unmeasured is unmeasured, not a pass), `4b9b594` + `f85d2c1` (an unmeasured part adds no value to an averaged score), F53 (a mean never shown without its count), F47 (a mapping reads only declared keys), F52 (an undeclared `side_effecting_tools` is unmeasured, not a failure), F37 `[~]` (`6dc9ece`, `text` selected from typed blocks, as declared), landed and test-verified, effect unobserved against a live agent: closes when a live PrivateGPT run reaches `multiturn-key-tier` turn 2, F38 (list items read through declared per-item keys), F54 (a check never passes on an empty list that could hide its defect; item 14, taken ahead of stage 4)..
+- [x] `1.8` Fix what contact broke, measuring each verdict change — landed: `56470e9` (F48, F21, F22), `d4f90c5` (P1); F28 `[~]` (`5248a34`), waiting on a suite that declares a control and a run where that control fails; `5415c68` (F49), `29e44ee` + `6fce5aa` (F51), `4d11384` (F50), `1074941` (F36), `2959d0c` (one case-outcome precedence: fail > error / unmeasured > pass), `73893c5` (F9's absent-status half), `7452571` (F9's list half, Decision 2's boundary test), `d0b5c2b` (F4 completed: a `schema_valid` with a part unmeasured is unmeasured, not a pass), `4b9b594` + `f85d2c1` (an unmeasured part adds no value to an averaged score), F53 (a mean never shown without its count), F47 (a mapping reads only declared keys), F52 (an undeclared `side_effecting_tools` is unmeasured, not a failure), F37 `[~]` (`6dc9ece`, `text` selected from typed blocks, as declared), landed and test-verified, effect unobserved against a live agent: closes when a live PrivateGPT run reaches `multiturn-key-tier` turn 2, F38 (list items read through declared per-item keys), F54 (a check never passes on an empty list that could hide its defect; item 14, taken ahead of stage 4), `5f8e641`. Closed 2026-12-02 by `af85987` (F53), `2c73716` (F47), `52b6f91` (F52), `5a31d1c` (F38), `a8a1769` (F33, in part), `811dfc1` + `2317074` (F42, F59, F60), `294d9aa` (F56), `cc054be` (F57), `381385a` (F55), `ed6332f` (F61), `d6cf70d` (F58), `9bbb4e5` (F24), `8593e5c` (F39), and the commit that marks this line. **F28 and F37 stay `[~]`**, each waiting on the event named above. What is deferred is in `docs/BACKLOG.md`, "Deferred from plan step 1.8", with reasons
 - [x] `1.7` Fifth real agent: Dify — **deliberately moved after 1.8, 2026-11-30; after 1.10 as well, 2026-12-01** (see 1.3 – 1.7). `99743b7`, `882b04a`, `2c213ca`, `5ee95df`, and the commit that marks this line. Ran 2026-12-02 at `2c213ca`; F59 to F65 are in 1.8
 - [ ] `1.10` Publish the findings report — **moved ahead of 1.7 and 1.9, 2026-12-01**, covering four agents (see 1.10). Outline at `docs/FINDINGS.md`; replay script `examples/validation/replay.py`
 - [x] `1.9` Rewrite the README Status table against the evidence — **after 1.10, 2026-12-01**. Done 2026-12-02 in the commit that marks this line; widened to `docs/VALIDATION.md`, `docs/HR-COUPLING-AUDIT.md`, `CHANGELOG.md`, the wire-format issue template and this file, where the Done-when grep hit
 
 Phase 2 — a finding in sixty seconds
-- [ ] `2.0` Streaming transports: SSE, WebSocket, streaming HTTP  ← **sized by Phase 1**
+- [ ] `2.0` Streaming transports: streamed HTTP (SSE and newline-delimited JSON). WebSocket deferred, 2026-12-02  ← **sized by Phase 1**, see the amendment in 2.0
 - [ ] `2.1` `askback init <url>`: a config from a probe, with the guesses marked
 - [ ] `2.2` The universal smoke suite (no domain knowledge required)
 - [ ] `2.3` `askback scan <url>`: init + smoke + run, in one command
@@ -832,6 +832,8 @@ report (1.10) states these open, with their dates; it does not hide them. Order 
 the step resumes: F42 first, then F40 (which needs F42 before its 0.55 is judged).
 *Later on 2026-12-02 the step resumed:* item 9 is done, with F59 and F60. Items 12 (F23) and 13
 (F44) are not started.
+*Closed 2026-12-02:* F23 and F44 are deferred with reasons in `docs/BACKLOG.md`. F40's threshold is
+4.7's, F35 is 4.1's, and what is left of F33 is 4.2's.
 
 *Unstaged, in 1.8: independent, any time, each with the test that proves it*
 
@@ -863,15 +865,16 @@ the step resumes: F42 first, then F40 (which needs F42 before its 0.55 is judged
   agent was reached and was slow. It now says it timed out, with the limit and the elapsed time.
   Moved over 9 runs: 0 cases, 0 checks. Test-verified; no new Dify run.
   `docs/VALIDATION.md`, "F61".
-- **F43** — in the `askback-action` repository, outside this step's Touches. OPEN, 2026-12-02.
+- **F43** — in the `askback-action` repository, outside this step's Touches. OPEN, 2026-12-02;
+  deferred in `docs/BACKLOG.md`.
 - Tooling, not a plan step — *added 2026-12-02: measurement script, so every later 1.8 count is
   reproducible by one command*: `python scripts/verdict_moves.py BASE HEAD`.
 
-*Unstaged, deferred: 1.8 writes each reason in `docs/BACKLOG.md`*
+*Unstaged, deferred: each reason is in `docs/BACKLOG.md`, written 2026-12-02*
 
 - **F25**, **F30** — 4.3, escalated; recorded as known misses, no vocabulary added.
-- **F29** — 2.0.
-- **F8**, **F45** — 2.1, unless Touches is widened visibly to take `tools/`.
+- **F29** — 2.0 for streamed HTTP; the rest is in `docs/BACKLOG.md`.
+- **F8**, **F45** — 2.1. `tools/` stays standalone.
 - **F46** — new capability, needs F44 first, one agent's evidence.
 
 *Unstaged, not `src/` work*
@@ -913,6 +916,10 @@ a reason, or declined with one. The gate is green. No baseline was edited to ach
 **Watch.** Invariant 9, and its escalation clause: the clarification vocabulary has been
 extended twice. **If this step wants a third extension, the mechanism is wrong — stop and
 escalate rather than adding words.**
+
+**Closed 2026-12-02.** Every `harness-flaw` is fixed, or deferred with its reason in
+`docs/BACKLOG.md`, or left for the later step named above. None was declined. F28 and F37 are
+landed and stay `[~]` on their events (items 4 and 7); the `[x]` does not cover them.
 
 **Carried from 1.3c.** F25 in `examples/validation/ollama/RECORD.md`: a reply that denies
 memory and ends in a question is left unmeasured.
@@ -1009,14 +1016,34 @@ It sits here, after Phase 1 and before `init`, for two reasons: Phase 1 tells yo
 five real agents needed it (that number decides how much this is worth), and `init`'s inference
 is wasted work if it can only infer transports we cannot speak.
 
-**Touches.** `src/askback/adapters/sse.py`, `adapters/websocket.py` (new),
+**Scope amended 2026-12-02, from Phase 1's evidence.** 2.0 is streamed HTTP: SSE and
+newline-delimited JSON. Plain WebSocket is deferred to `docs/BACKLOG.md`. The evidence, agent by agent:
+
+| Agent | API default, as recorded | How it was graded |
+|---|---|---|
+| Ollama | streams newline-delimited JSON | plain JSON, `stream: false` |
+| Onyx | streams newline-delimited JSON, labelled `text/event-stream` | plain JSON, `stream: false` |
+| Open WebUI | one JSON object when `stream` is omitted; SSE with `stream: true`. Its web UI gets replies over Socket.IO | plain JSON, `stream: false` |
+| PrivateGPT | one JSON object when `stream` is not sent; SSE exists and was not exercised | plain JSON, `stream` not sent |
+| Dify | not recorded: every request sent `response_mode`; `streaming` is offered | plain JSON, `response_mode: blocking` |
+
+- All 5 offered a non-streaming reply. 2 of 5 are recorded streaming by default on the API graded.
+- The probe cannot add body fields (F8, on the first 4 agents; it was not run on Dify). `stream: false`
+  was the missing field on Onyx. Ollama and Open WebUI refused the probe for lack of a `model`;
+  PrivateGPT answered, without `tools`.
+- Onyx's nginx cut a non-streaming request at 300 s (A12): asking for plain JSON is not always a way out.
+- No agent needed plain WebSocket.
+
+The text below is the plan as written, except where it says it was amended.
+
+**Touches.** `src/askback/adapters/sse.py` (new; *amended 2026-12-02:* `adapters/websocket.py` removed),
 `adapters/http.py` (streamed replies), `adapters/factory.py`, `pyproject.toml` (extras),
 `examples/` (a streaming example server), `tests/`, `README.md` (the Transports table).
 
 **Do.**
 - SSE and streaming HTTP first; they are the common case and both reduce to "accumulate chunks
   until the stream ends, then grade the assembled reply".
-- Plain WebSocket after. `tools/probe_agent.py` already asks for `websockets>=14` and can probe
+- *Deferred 2026-12-02:* plain WebSocket after. `tools/probe_agent.py` already asks for `websockets>=14` and can probe
   one, so the wire knowledge is partly here.
 - **Decide and document what "the reply" means when a reply arrives in pieces.** The assembled
   text is the obvious answer and is probably right, but a stream that revises itself (a draft
@@ -1029,8 +1056,9 @@ is wasted work if it can only infer transports we cannot speak.
   never spoken only proves we agree with ourselves.
 
 **Done when.** A streaming example server ships under `examples/`, is graded over a real
-connection in the test suite, and the README's "Not supported" column has lost three entries
-rather than gained a caveat.
+connection in the test suite, and the README's "Not supported" column has lost its SSE and
+streamed-HTTP entries rather than gained a caveat. (*Amended 2026-12-02:* it said three entries;
+raw WebSocket stays.)
 
 **Watch.** Invariant 8. A stream that ends early, or ends without its terminator, must produce
 an `error`, never a graded partial reply — a truncated answer scored as a complete one is the
