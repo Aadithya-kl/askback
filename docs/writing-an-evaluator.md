@@ -173,12 +173,18 @@ python examples/custom-evaluator/run.py
 ```
 
 ```
-buy      PASS
-sell     FAIL
-weather  PASS
+buy      pass
+sell     fail
+weather  unmeasured
+exit code 1
 ```
 
-and `tests/test_examples.py` tests it the way this page teaches, absent input first:
+`sell` fails on purpose: its answer leaves the disclaimer out. `weather` is **unmeasured**, not a
+pass: its only evaluator skipped it, so nothing was checked. The exit code is the gate's own, and it
+is 1 for two reasons: `sell` failed a critical check, and 1 of 3 cases passed, below the required 80%.
+
+`tests/test_examples.py` runs that command and compares the result with the block above. It also
+tests the evaluator the way this page teaches, absent input first:
 
 - an `unknown` or `error` reply must **not** pass and must not fail: it is an error;
 - a missing disclaimer fails, and a present one (in any case, with any whitespace) passes;

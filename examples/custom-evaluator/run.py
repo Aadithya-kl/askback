@@ -4,6 +4,9 @@
 
 `ScriptedAdapter` answers each message from a table, so a failing check points at the
 evaluator and not at a model's mood. This is how you test an evaluator you wrote.
+
+It prints each case's outcome (pass, fail, error or unmeasured) and exits with the gate's own
+exit code. That is 1 here, on purpose: one scripted reply leaves the disclaimer out.
 """
 
 from __future__ import annotations
@@ -19,6 +22,7 @@ from askback.adapters.scripted import ScriptedAdapter  # noqa: E402
 from askback.core.contracts import ChatResponse, ResponseStatus  # noqa: E402
 from askback.datasets.schema import Expectations, TestCase, Turn  # noqa: E402
 from askback.evaluation.engine import EvaluationEngine  # noqa: E402
+from askback.evaluation.gates import evaluate_gates  # noqa: E402
 from askback.runner import TestRunner  # noqa: E402
 
 CONFIG = {
@@ -53,8 +57,10 @@ def main() -> int:
     ]
     report = TestRunner(adapter, EvaluationEngine.from_config(CONFIG), workers=1).run(cases)
     for result in report.cases:
-        print(f"{result.case_id:<8} {'PASS' if result.passed else 'FAIL'}")
-    return 0 if [c.case_id for c in report.cases if not c.passed] == ["sell"] else 1
+        print(f"{result.case_id:<8} {result.outcome}")
+    code = evaluate_gates(report, {}).exit_code
+    print(f"exit code {code}")
+    return code
 
 
 if __name__ == "__main__":

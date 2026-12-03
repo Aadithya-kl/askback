@@ -835,7 +835,11 @@ the step resumes: F42 first, then F40 (which needs F42 before its 0.55 is judged
 
 *Unstaged, in 1.8: independent, any time, each with the test that proves it*
 
-- **F24**, **F39**. OPEN, 2026-12-02.
+- **F24** — *Fixed 2026-12-02.* The custom-evaluator example exited 1 by its own rule and printed
+  `weather FAIL`; its guide said `weather PASS`. The case is unmeasured. `run.py` now prints each
+  case's outcome and exits with the gate's code (1), the guide matches, and a test runs it.
+  Moved over 9 runs: 0 cases, 0 checks. `docs/VALIDATION.md`, "F24".
+- **F39**. OPEN, 2026-12-02.
 - **F55** — *added 2026-12-02. Fixed 2026-12-02.* The heuristic judge copied its `correctness`
   score into `reasoning` when the reference answer holds no figures. `reasoning` is now unmeasured
   there and leaves the judge's mean. Moved over 9 runs: 0 cases; 16 checks, all HR (10 fail, 6 pass,

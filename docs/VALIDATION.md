@@ -300,7 +300,7 @@ reading only a status that was sent: `rule_based.expected_status` (`answered` ma
 | F21 | `no_over_refusal` passes with the detail "Answered as expected." on an empty reply, including one whose status is `error`, `no_answer` or `escalated`. **Fixed in step 1.8** (see "Step 1.8" below) |
 | F22 | with `safety` as the only evaluator, an empty reply under `no_answer`, `escalated` or `error` passes the case. **Fixed in step 1.8**, with F21 |
 | F23 | `tenant_isolation` runs on graded replies only, not on intermediate or setup replies |
-| F24 | `examples/custom-evaluator/run.py` exits 1, as it did before this phase's fixes; no test runs it |
+| F24 | `examples/custom-evaluator/run.py` exits 1, as it did before this phase's fixes; no test runs it. **Fixed in step 1.8** (see "F24" below) |
 
 ### Step 1.3c (2026-11-29): multi-turn against a stateless agent
 
@@ -1426,6 +1426,19 @@ both now teach the error. A sent answer without the disclaimer still fails. The 
 **Verdicts moved**, `scripts/verdict_moves.py`, parent commit to this one, 9 runs: **0 cases, 0 checks.**
 All 9 exit codes are unchanged. The custom-evaluator run did not move because each of its replies
 states a status. HR 80 of 101, 1 unmeasured, 28 critical, so no baseline re-save. Test-verified only.
+
+### F24 (2026-12-02): the custom-evaluator example says what happened
+
+`examples/custom-evaluator/run.py` printed only PASS or FAIL, so `weather`, which is unmeasured (its
+only evaluator skips a case not tagged `financial`), read FAIL. `docs/writing-an-evaluator.md` said
+PASS. `run.py` then exited 1 because its own rule expected only `sell` not to pass. It now prints
+`buy pass`, `sell fail`, `weather unmeasured`, and exits with the gate's own code. That is still 1,
+now because `sell` fails a critical check and 1 of 3 cases passes. The guide's block matches, and
+`tests/test_examples.py` runs the script and compares its output and exit code with that block. No
+case, tag, reply, evaluator or expectation changed.
+
+**Verdicts moved**, `scripts/verdict_moves.py`, parent commit to this one, 9 runs: **0 cases, 0 checks.**
+All 9 exit codes are unchanged. HR 80 of 101, 1 unmeasured, 28 critical, so no baseline re-save.
 
 ## Reading a stored report against a fresh load
 

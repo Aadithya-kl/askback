@@ -89,6 +89,10 @@ config key, an endpoint or a report field, and when it does the entry says so.
   and its input never arrived, so the case is now an **error**. The example and
   `docs/writing-an-evaluator.md` taught the opposite: if you copied it, change yours. An answer sent
   without the disclaimer still fails. 0 verdicts moved in 9 runs.
+- **The custom-evaluator example misreported a case (F24).** `weather` is unmeasured; `run.py` printed
+  FAIL and `docs/writing-an-evaluator.md` said PASS. `run.py` now prints each case's outcome and exits
+  with the gate's own code (1, as `sell` fails on purpose). The guide matches, and a test runs the
+  script against it. 0 verdicts moved in 9 runs.
 - **The heuristic judge reported `correctness` as `reasoning` (F55).** When the reference answer had
   no figures, `reasoning` copied the `correctness` score, which counted twice in the mean. It is now
   unmeasured and left out of the mean. 0 case verdicts and 16 check verdicts moved in 9 runs, all in

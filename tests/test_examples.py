@@ -12,6 +12,9 @@ Nothing is written into the repository: reports go to tmp_path.
 from __future__ import annotations
 
 import importlib.util
+import os
+import re
+import subprocess
 import sys
 import threading
 from collections.abc import Iterator
@@ -86,6 +89,31 @@ def test_the_fixed_agent_passes_the_run(tmp_path: Path) -> None:
 
 def test_the_python_adapter_example_passes() -> None:
     assert _load(EXAMPLE.parent / "python-adapter" / "run.py").main() == EXIT_OK
+
+
+def test_the_custom_evaluator_example_prints_what_the_guide_says() -> None:
+    root = EXAMPLE.parents[1]
+    guide = (root / "docs" / "writing-an-evaluator.md").read_text(encoding="utf-8")
+    command = "```bash\npython examples/custom-evaluator/run.py\n```\n\n"
+    block = re.search(re.escape(command) + r"```\n(.*?)```\n", guide, re.DOTALL)
+    assert block is not None, "the guide no longer shows the command and its expected output"
+    code = re.search(r"^exit code (\d+)$", block[1], re.MULTILINE)
+    assert code is not None, "the guide's expected block names no exit code"
+
+    # This checkout's src first, so an installed askback cannot stand in for it.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("ASKBACK_")}
+    env["PYTHONPATH"] = str(root / "src")
+    done = subprocess.run(
+        [sys.executable, "examples/custom-evaluator/run.py"],
+        cwd=root,
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+    )
+    assert done.stdout == block[1], done.stderr
+    assert done.returncode == int(code[1]), done.stderr
 
 
 class TestCustomEvaluatorExample:
