@@ -385,11 +385,13 @@ class CaseResult:
 
     @property
     def failed_checks(self) -> list[Check]:
-        return [c for r in self.results for c in r.failures]
+        """Failed checks of the results that graded something. A skipped result's marker says why
+        it did not, and is no finding (F68)."""
+        return [c for r in self.results if not r.skipped for c in r.failures]
 
     @property
     def critical_checks(self) -> list[Check]:
-        return [c for r in self.results for c in r.critical_failures]
+        return [c for r in self.results if not r.skipped for c in r.critical_failures]
 
     def to_dict(self) -> dict[str, Any]:
         data: dict[str, Any] = {
@@ -666,12 +668,8 @@ class RunReport:
         """Which named checks fail most often. The first thing to read in a report."""
         counts: dict[str, int] = defaultdict(int)
         for case in self.cases:
-            for result in case.results:
-                # A skipped result graded nothing: its row says why, and is no finding (F68).
-                if result.skipped:
-                    continue
-                for check in result.failures:
-                    counts[check.name] += 1
+            for check in case.failed_checks:
+                counts[check.name] += 1
         return dict(sorted(counts.items(), key=lambda kv: kv[1], reverse=True))
 
     def to_dict(self) -> dict[str, Any]:

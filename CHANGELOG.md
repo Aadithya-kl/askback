@@ -126,6 +126,8 @@ config key, an endpoint or a report field, and when it does the entry says so.
   `conversation_not_carried` counted in `failing_checks` and was red in Excel's Checks sheet,
   though nothing was graded. `failing_checks` now leaves out skipped results. The Checks sheet gains
   `outcome` (`pass`, `fail` or `skipped`) and `skip_reason` columns, and reddens only a `fail`.
+  `CaseResult.failed_checks` and `critical_checks` leave them out too: a CRITICAL failed check inside
+  a skipped result no longer fails the critical gate. No built-in evaluator returns one.
 - **The probe called any 2xx reply a success (F45).** `tools/probe_agent.py` also cut a reply that
   was not JSON at 4000 characters without saying so. It now keeps up to 1 MiB and records how
   reading ended. SUCCESS means one complete JSON reply. A stream is STREAM RECORDED. A reply cut by

@@ -474,7 +474,9 @@ class TestLoop:
         assert result.error is None and not result.passed
         assert result.unmeasured is not None and "no `persona`" in result.unmeasured
         assert summary["unmeasured"] == 1 and summary["errors"] == 0
-        check = result.failed_checks[0]
+        # The gap is listed on a skipped result, and is not a failed check of the agent's (F68).
+        assert result.failed_checks == []
+        check = next(c for r in result.results if r.skipped for c in r.checks)
         assert check.name == "clarification_unanswered" and "Add more" in check.detail
         assert len(adapter.calls) == 2, "scripted answer sent once, then stopped"
 

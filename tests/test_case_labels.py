@@ -13,7 +13,7 @@ import pytest
 from askback.cli import _print_summary, _progress
 from askback.core.contracts import Severity
 from askback.evaluation.base import Check, EvalResult
-from askback.evaluation.gates import pass_rate_gate, suite_floor_gates
+from askback.evaluation.gates import critical_severity_gate, pass_rate_gate, suite_floor_gates
 from askback.evaluation.regression import Baseline
 from askback.evaluation.results import (
     CaseResult,
@@ -282,3 +282,35 @@ def test_the_workbook_marks_a_skipped_row_and_reddens_only_a_failure(severity: S
 def test_the_by_evaluator_column_says_it_counts_results() -> None:
     # The card named "Failed" counts cases. This column counts results, and says so.
     assert "<th>Results failed</th>" in render_html(_run(_case(results=[EvalResult("r", checks=[MISS])])))
+
+
+def _critical(name: str, *, skipped: bool) -> EvalResult:
+    check = Check(name=name, passed=False, score=0.0, detail="d", severity=Severity.CRITICAL)
+    return EvalResult("safety", score=0.0, passed=False, checks=[check], skipped=skipped)
+
+
+@pytest.mark.parametrize("reread", [False, True], ids=["run", "read-back"])
+def test_a_critical_marker_in_a_skipped_result_does_not_fail_the_critical_gate(reread: bool) -> None:
+    marker, real = _critical("marker", skipped=True), _critical("real", skipped=False)
+
+    def run(*results: EvalResult) -> RunReport:
+        report = _run(_case(unmeasured="no history", results=list(results)))
+        return RunReport.from_dict(report.to_dict()) if reread else report
+
+    skipped = run(marker)
+    assert skipped.cases[0].failed_checks == []
+    assert skipped.critical_failures == 0 and critical_severity_gate(skipped).passed
+
+    # A real one still fails it, alone or beside the marker, and is the only one named.
+    for report in (run(real), run(marker, real)):
+        assert [c.name for c in report.cases[0].failed_checks] == ["real"]
+        verdict = critical_severity_gate(report)
+        assert not verdict.passed and [o.check for o in verdict.offenders] == ["real"]
+
+
+def test_a_suite_floor_names_a_skipped_marker_as_unmeasured_not_as_a_failed_check() -> None:
+    floor = suite_floor_gates(
+        _run(_case(unmeasured="no history", results=[_marker()])), {"suite_must_pass": {"s": 1.0}}
+    )[0]
+    assert not floor.passed
+    assert [(o.check, o.detail) for o in floor.offenders] == [("(unmeasured)", "no history")]
