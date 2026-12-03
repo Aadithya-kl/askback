@@ -237,3 +237,32 @@ def test_an_error_or_gap_still_lowers_the_pass_rate_the_gates_read() -> None:
     assert pass_rate_gate(report, {"suite_pass_rate": 0.25}).passed
     floors = suite_floor_gates(report, {"suite_must_pass": {"s": 0.5}})
     assert [f.passed for f in floors] == [False]
+
+
+# --- F68: a skipped result's marker is not a failing check -------------------------------- #
+
+MARKER = Check(name="conversation_not_carried", passed=False, score=0.0)
+
+
+def _marker() -> EvalResult:
+    return EvalResult("conversation", score=None, checks=[MARKER], skipped=True)
+
+
+def test_a_skipped_result_lists_no_failing_check_in_json(tmp_path: Path) -> None:
+    unmeasured = _run(_case(unmeasured="no history", results=[_marker()]))
+    path = write_reports(unmeasured, tmp_path, formats=("json",))["json"]
+    assert json.loads(Path(path).read_text(encoding="utf-8"))["failing_checks"] == {}
+    # A check that was graded and failed is still listed, beside the marker.
+    failed = _run(_case(score=0.0, results=[_marker(), EvalResult("rule_based", score=0.0, passed=False, checks=[MISS])]))
+    assert failed.failing_checks() == {"required_facts": 1}
+
+
+def test_a_skipped_result_lists_no_failing_check_in_the_workbook(tmp_path: Path) -> None:
+    openpyxl = requires("openpyxl", extra="excel", test_module="tests/test_case_labels.py")
+    graded = EvalResult("rule_based", score=0.0, passed=False, checks=[MISS])
+    paths = write_reports(
+        _run(_case(unmeasured="no history", results=[_marker(), graded])), tmp_path, formats=("xlsx",)
+    )
+    sheet = openpyxl.load_workbook(paths["xlsx"])["Checks"]
+    rows = [dict(zip([c.value for c in sheet[1]], r, strict=True)) for r in sheet.iter_rows(min_row=2)]
+    assert [(r["check"].value, r["check"].fill.fgColor.rgb) for r in rows] == [("required_facts", "00FDE0E0")]

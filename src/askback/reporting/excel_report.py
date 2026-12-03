@@ -105,6 +105,9 @@ def write_excel(report: RunReport, path: str | Path, *, redaction: str = DEFAULT
     style_header(checks_sheet, _CHECK_HEADERS)
     for case in report.cases:
         for result in case.results:
+            # A skipped result graded nothing; a red row for its marker read as a finding (F68).
+            if result.skipped:
+                continue
             for check in result.checks:
                 checks_sheet.append([
                     case.case_id, case.suite, result.evaluator, check.name,

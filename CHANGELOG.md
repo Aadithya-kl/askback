@@ -120,6 +120,11 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Fixed
 
+- **A skipped result's marker was listed as a failing check (F68).** A row such as
+  `conversation_not_carried` counted in `failing_checks` and was red in Excel's Checks sheet,
+  though nothing was graded. `failing_checks` now leaves out skipped results, and the Checks sheet
+  no longer lists their rows. The JSON still carries them under the case. No gate or summary count
+  reads either.
 - **The probe called any 2xx reply a success (F45).** `tools/probe_agent.py` also cut a reply that
   was not JSON at 4000 characters without saying so. It now keeps up to 1 MiB and records how
   reading ended. SUCCESS means one complete JSON reply. A stream is STREAM RECORDED. A reply cut by
