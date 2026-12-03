@@ -11,7 +11,7 @@ of a run, and `regression.Baseline` owns its format.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -103,6 +103,22 @@ def _score(data: Mapping[str, Any]) -> float | None:
     """A recorded score. None stays None: an unscored sample or case is not a 0.0 one."""
     score = data.get("score")
     return None if score is None else float(score)
+
+
+def graded_failures(
+    results: Iterable[EvalResult], *, critical: bool = False
+) -> list[tuple[EvalResult, Check]]:
+    """Every failed check in a result that graded something, with that result.
+
+    The one rule for what counts as a failure, in a verdict, a gate or a report: a skipped result
+    graded nothing, so no row of it does, whatever its severity (F68).
+    """
+    return [
+        (r, c)
+        for r in results
+        if not r.skipped
+        for c in (r.critical_failures if critical else r.failures)
+    ]
 
 
 def _now() -> str:
@@ -385,13 +401,11 @@ class CaseResult:
 
     @property
     def failed_checks(self) -> list[Check]:
-        """Failed checks of the results that graded something. A skipped result's marker says why
-        it did not, and is no finding (F68)."""
-        return [c for r in self.results if not r.skipped for c in r.failures]
+        return [c for _, c in graded_failures(self.results)]
 
     @property
     def critical_checks(self) -> list[Check]:
-        return [c for r in self.results if not r.skipped for c in r.critical_failures]
+        return [c for _, c in graded_failures(self.results, critical=True)]
 
     def to_dict(self) -> dict[str, Any]:
         data: dict[str, Any] = {

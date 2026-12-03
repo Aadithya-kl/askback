@@ -91,7 +91,7 @@ from ..core.errors import AskbackError
 from ..core.logging import get_logger
 from ..datasets.loader import SUPPORTED_SUFFIXES, load_cases
 from ..evaluation.gates import GateVerdict
-from ..evaluation.results import CaseResult, RunReport
+from ..evaluation.results import CaseResult, RunReport, graded_failures
 from .redaction import DEFAULT_MODE, redacted
 
 log = get_logger(__name__)
@@ -412,10 +412,8 @@ def _case_findings(case: CaseResult, location: Location) -> list[_Finding]:
         found.append(_Finding(rule, level, f"{label}: {message}", location, (*identity, *more)))
 
     failed: dict[tuple[str, str], list[Any]] = {}
-    for result in case.results:
-        # A `skipped` result graded nothing, so only its critical findings are findings.
-        for check in result.critical_failures if result.skipped else result.failures:
-            failed.setdefault((result.evaluator, check.name), []).append(check)
+    for result, check in graded_failures(case.results):
+        failed.setdefault((result.evaluator, check.name), []).append(check)
     for (evaluator, name), checks in failed.items():
         # `_LEVELS` lists the severities worst first.
         worst = min(checks, key=lambda c: list(_LEVELS).index(c.severity))

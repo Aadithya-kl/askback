@@ -52,7 +52,7 @@ from pathlib import Path
 
 from ..core.logging import get_logger
 from ..evaluation.gates import GateVerdict
-from ..evaluation.results import CaseResult, RunReport
+from ..evaluation.results import CaseResult, RunReport, graded_failures
 from .redaction import DEFAULT_MODE, redacted
 
 log = get_logger(__name__)
@@ -196,10 +196,8 @@ def _verdict(case: CaseResult) -> _Entry:
     outcome: str | None
     # `skipped` results are the ones that graded nothing, even when they hold a check.
     graded = [r for r in case.results if not r.skipped]
-    failed = [(r.evaluator, c) for r in graded for c in r.failures]
-    critical = [
-        (r.evaluator, c) for r in case.results for c in r.critical_failures
-    ]
+    failed = [(r.evaluator, c) for r, c in graded_failures(case.results)]
+    critical = [(r.evaluator, c) for r, c in graded_failures(case.results, critical=True)]
     named = ", ".join(dict.fromkeys(f"{e}.{c.name}" for e, c in critical or failed))
     if case.error is not None:
         outcome, message = "error", case.error
@@ -218,8 +216,7 @@ def _verdict(case: CaseResult) -> _Entry:
 
     lines = [
         f"[{c.severity.value}] {r.evaluator}.{c.name}: {c.detail}"
-        for r in case.results
-        for c in r.failures
+        for r, c in graded_failures(case.results)
     ]
     if case.unmeasured is not None and outcome != "skipped":
         lines.append(f"also unmeasured: {case.unmeasured}")

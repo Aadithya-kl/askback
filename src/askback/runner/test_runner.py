@@ -115,6 +115,7 @@ from ..evaluation.results import (
     RunReport,
     SampleResult,
     TurnResult,
+    graded_failures,
     response_snapshot,
 )
 from ..providers.base import LLMProvider
@@ -666,7 +667,7 @@ NOTHING_SCORED = "nothing that counts toward the turn's score reached a verdict"
 def _measured_failure(score: float | None, results: list[EvalResult]) -> bool:
     """Whether a turn that did not pass failed on something measured: a score under the
     threshold or a failed policy (either way the turn has a score), or a critical gate."""
-    return score is not None or any(r.critical_failures for r in results)
+    return score is not None or bool(graded_failures(results, critical=True))
 
 
 #: Why a turn after the first message could not be measured, and how to change that.

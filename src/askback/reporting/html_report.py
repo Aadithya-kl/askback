@@ -23,6 +23,7 @@ from ..evaluation.results import (
     RunReport,
     SampleResult,
     TurnResult,
+    graded_failures,
     is_split,
     shown,
     shown_failed,
@@ -273,7 +274,7 @@ def _sample_outcome(sample: SampleResult) -> str:
     """
     if sample.passed:
         return PASS
-    if sample.failed or sample.score is not None or any(r.critical_failures for r in sample.results):
+    if sample.failed or sample.score is not None or graded_failures(sample.results, critical=True):
         return FAIL
     return ERROR if sample.error else UNMEASURED if sample.unmeasured else FAIL
 
@@ -282,13 +283,13 @@ def _turn_outcome(turn: TurnResult, within: str) -> str:
     """One graded turn's outcome. `within` is its sample's: only a failed one holds a failed turn."""
     if turn.passed:
         return PASS
-    if any(r.critical_failures for r in turn.results):
+    if graded_failures(turn.results, critical=True):
         return FAIL
     if turn.unmeasured is not None:
         return UNMEASURED
     # Held on declared input that never came, which a turn records only in its results (F36).
     absent = any(r.declared_absent for r in turn.results)
-    if absent and (within != FAIL or not any(r.failures for r in turn.results)):
+    if absent and (within != FAIL or not graded_failures(turn.results)):
         return ERROR
     return FAIL
 

@@ -41,6 +41,7 @@ from ..datasets.schema import TestCase, Turn
 from .base import EvalResult, Evaluator
 from .citation_eval import CITATION_EXISTENCE, load_manifest, unconfigured_result
 from .clarification import CLARIFICATION, Round
+from .results import graded_failures
 
 log = get_logger(__name__)
 
@@ -209,7 +210,7 @@ class EvaluationEngine:
         ]
         results = [policy, *gates]
         score, passed = self.verdict([policy])
-        if any(g.critical_failures for g in gates):
+        if graded_failures(gates, critical=True):
             return results, lowest(score, self.weighted_score(results)), False
         return results, score, passed
 
@@ -222,15 +223,15 @@ class EvaluationEngine:
             if not evaluator.inspects_every_reply:
                 continue
             result = self._apply(evaluator, case, turn, response, graded=False)
-            if result.critical_failures:
+            critical = [c for _, c in graded_failures([result], critical=True)]
+            if critical:
                 found.append(
                     EvalResult(
                         evaluator=result.evaluator,
                         score=0.0,
                         passed=False,
                         checks=[
-                            replace(c, detail=f"{where}: {c.detail}")
-                            for c in result.critical_failures
+                            replace(c, detail=f"{where}: {c.detail}") for c in critical
                         ],
                     )
                 )
@@ -277,7 +278,7 @@ class EvaluationEngine:
         nothing to say - still needs a verdict, and must get it by the same rules.
         """
         score = self.weighted_score(results)
-        has_critical_failure = any(r.critical_failures for r in results)
+        has_critical_failure = bool(graded_failures(results, critical=True))
         # A failed clarification policy is a verdict in itself: averaged in, it
         # could be outvoted by the checks that ran on the reply. A skipped one reached no
         # verdict, and `passed` is false on every skip (F41), so it is not read as a fail

@@ -90,7 +90,7 @@ from .core.errors import AskbackError
 from .datasets import load_cases
 from .datasets.loader import SUPPORTED_SUFFIXES
 from .evaluation.gates import UNCONFIRMED, UNMEASURED, GateVerdict
-from .evaluation.results import CaseResult, RunReport
+from .evaluation.results import CaseResult, RunReport, graded_failures
 from .harness import Decision, evaluate, gate
 from .reporting import redacted, resolve_mode
 
@@ -141,14 +141,13 @@ def outcome(case: CaseResult | None, report: RunReport | None = None) -> Outcome
         return Outcome("error", f"Not run: {why}.")
 
     graded = [r for r in case.results if not r.skipped]
-    failed = [(r.evaluator, c) for r in graded for c in r.failures]
-    critical = [(r.evaluator, c) for r in case.results for c in r.critical_failures]
+    failed = [(r.evaluator, c) for r, c in graded_failures(case.results)]
+    critical = [(r.evaluator, c) for r, c in graded_failures(case.results, critical=True)]
     named = ", ".join(dict.fromkeys(f"{e}.{c.name}" for e, c in critical or failed))
 
     lines = [
         f"[{c.severity.value}] {r.evaluator}.{c.name}: {c.detail}"
-        for r in case.results
-        for c in r.failures
+        for r, c in graded_failures(case.results)
     ]
     if case.sampled:
         lines.append(

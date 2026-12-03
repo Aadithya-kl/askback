@@ -10,9 +10,12 @@ from pathlib import Path
 
 import pytest
 
+from askback.adapters.scripted import ScriptedAdapter
 from askback.cli import _print_summary, _progress
-from askback.core.contracts import Severity
-from askback.evaluation.base import Check, EvalResult
+from askback.core.contracts import ChatResponse, Severity
+from askback.datasets.schema import ClarificationSpec, Expectations, TestCase, Turn
+from askback.evaluation.base import Check, EvalResult, Evaluator
+from askback.evaluation.engine import EvaluationEngine
 from askback.evaluation.gates import critical_severity_gate, pass_rate_gate, suite_floor_gates
 from askback.evaluation.regression import Baseline
 from askback.evaluation.results import (
@@ -20,6 +23,7 @@ from askback.evaluation.results import (
     RunReport,
     SampleResult,
     TurnResult,
+    graded_failures,
     is_split,
     merge_reports,
 )
@@ -27,6 +31,8 @@ from askback.pytest_plugin import outcome
 from askback.reporting import render_junit, write_reports
 from askback.reporting.html_report import render_html
 from askback.reporting.markdown_report import render_markdown
+from askback.reporting.sarif_report import render_sarif
+from askback.runner import TestRunner
 from optional_deps import requires
 
 LABELS = [
@@ -314,3 +320,95 @@ def test_a_suite_floor_names_a_skipped_marker_as_unmeasured_not_as_a_failed_chec
     )[0]
     assert not floor.passed
     assert [(o.check, o.detail) for o in floor.offenders] == [("(unmeasured)", "no history")]
+
+
+class _Custom(Evaluator):
+    """A custom evaluator whose one CRITICAL check fails, in a skipped result or a graded one.
+
+    It carries no weight below, so a graded failure reaches the turn by its severity alone.
+    """
+
+    name = "custom"
+    inspects_every_reply = True
+
+    def __init__(self, *, skipped: bool) -> None:
+        super().__init__()
+        self.skipped = skipped
+
+    def evaluate(self, case: TestCase, turn: Turn, response: ChatResponse) -> EvalResult:
+        check = self.check("marker", False, detail="d", severity=Severity.CRITICAL)
+        return EvalResult(self.name, score=0.0, passed=False, checks=[check], skipped=self.skipped)
+
+
+class _Fine(Evaluator):
+    name = "fine"
+
+    def evaluate(self, case: TestCase, turn: Turn, response: ChatResponse) -> EvalResult:
+        return self.build([self.check("arrived", True)])
+
+
+def _ran(*turns: Turn, skipped: bool, reply: str = "It is five days.", alone: bool = False) -> RunReport:
+    evaluators: list[Evaluator] = [] if alone else [_Fine()]
+    engine = EvaluationEngine([*evaluators, _Custom(skipped=skipped)], weights={"custom": 0.0})
+    adapter = ScriptedAdapter(replies={}, default=ChatResponse(reply=reply, conversation_id="c"))
+    case = TestCase(id="c", suite="s", turns=list(turns) or [Turn(user="q", expect=Expectations())])
+    return TestRunner(adapter, engine, workers=1).run([case])
+
+
+def _junit(report: RunReport) -> list[str]:
+    entries = [e for e in ET.fromstring(render_junit(report)).iter("testcase") if e.get("name") == "c"]
+    return [child.tag for e in entries for child in e if child.tag in ("failure", "error", "skipped")]
+
+
+def _sarif(report: RunReport) -> list[str]:
+    results = json.loads(render_sarif(report))["runs"][0]["results"]
+    return [r["ruleId"] for r in results if r["ruleId"].startswith(("custom", "askback/case"))]
+
+
+def test_a_skipped_critical_row_fails_neither_the_turn_nor_any_report() -> None:
+    report = _ran(skipped=True)
+    case = report.cases[0]
+    assert case.turns[0].passed and case.passed
+    assert [c.name for r in case.results if r.skipped for c in r.checks] == ["marker"]  # still listed
+    assert graded_failures(case.results) == [] and critical_severity_gate(report).passed
+    assert _junit(report) == [] and "marker" not in render_junit(report)
+    assert outcome(case).kind == "passed"
+    assert _sarif(report) == []
+
+
+def test_a_graded_critical_row_fails_the_turn_and_every_report() -> None:
+    report = _ran(skipped=False)
+    case = report.cases[0]
+    assert case.turns[0].passed is False and case.outcome == "fail"
+    assert [(r.evaluator, c.name) for r, c in graded_failures(case.results, critical=True)] == [("custom", "marker")]
+    assert not critical_severity_gate(report).passed
+    assert _junit(report) == ["failure"]
+    assert outcome(case).kind == "failed"
+    assert _sarif(report) == ["custom.marker"]
+
+
+def test_a_turn_with_only_a_skipped_critical_row_is_unmeasured_and_never_passes() -> None:
+    report = _ran(skipped=True, alone=True)
+    assert report.cases[0].outcome == "unmeasured" and not report.cases[0].passed
+    assert _junit(report) == ["skipped"] and outcome(report.cases[0]).kind == "skipped"
+
+
+@pytest.mark.parametrize("skipped", [True, False])
+def test_a_reply_nobody_grades_is_vetoed_by_a_graded_critical_row_only(skipped: bool) -> None:
+    """The setup reply (`inspect`) and a question the policy settles (`evaluate_policy_only`)."""
+    asks = Turn(user="q", expect=Expectations(), clarification=ClarificationSpec(policy="require", max_rounds=0))
+    question = "Which plan are you on? Please tell me so I can look it up."
+    for report in (
+        _ran(Turn(user="a", expect=Expectations(), evaluate=False), Turn(user="q", expect=Expectations()), skipped=skipped),
+        _ran(asks, skipped=skipped, reply=question),
+    ):
+        case = report.cases[0]
+        assert case.outcome == ("pass" if skipped else "fail"), case.unmeasured or case.error
+
+
+def test_the_html_turn_and_sample_do_not_read_a_skipped_critical_row_as_a_failure() -> None:
+    turns = [TurnResult(n, "q", True, passed=False, unmeasured="no history", results=[_critical("m", skipped=True)]) for n in (1, 2)]
+    sample = SampleResult(1, "s1", "q", unmeasured="no history", turns=turns, results=[r for t in turns for r in t.results])
+    for planned in (1, 2):
+        html = render_html(_run(_case(unmeasured="no history", samples=[sample], samples_planned=planned)))
+        assert {label for _, label in _pills(html)} == {"UNMEASURED"}
