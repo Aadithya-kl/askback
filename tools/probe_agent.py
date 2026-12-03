@@ -171,7 +171,7 @@ def _is_stream(text: str) -> bool:
 
 
 def judge_reply(response: dict[str, Any]) -> str:
-    """"json", "stream", "cut" or "unreadable": what a 2xx reply really was.
+    """What a 2xx reply really was: json, stream, cut or unreadable.
 
     A 2xx alone used to count as success, so a login page did, and so did a stream that
     stopped before its first word.
