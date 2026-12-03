@@ -45,29 +45,23 @@ A step written earlier can be wrong now. Before changing code, confirm:
 
 ## 4. Prove it
 
-```bash
-ruff check src tests tools examples && mypy src && pytest --strict-env
-```
-
-Then the step's own **Done when** command, run exactly as written. If **Done when** is an
-observation rather than a command, state what you observed and how.
-
-Also run, when the step touched the relevant thing:
-
-```bash
-askback eval                                          # must stay green
-askback --config examples/hr/config.yaml eval         # must stay red, with the same findings
-```
+Run the step's own **Done when** command, exactly as written. If **Done when** is an observation
+rather than a command, state what you observed and how.
 
 A changed HR result is data to report, not a failure to fix.
 
-## 5. Commit and record
+## 5. Commit, record and publish
 
-One commit, conventional style, with the `Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>`
-trailer. The body says what moved and, where relevant, how many verdicts moved.
+Follow `.claude/commands/stage.md`, steps 4 to 8, with one addition. After the rebase (its step 5)
+and before the gate (its step 6), mark the step `[x]` in the `.claude/PLAN.md` index with the short
+sha of the work commit, and commit that. The rebase can change the sha, and any commit after the
+gate would make the gate's result stale.
 
-Then mark the step `[x]` in the `.claude/PLAN.md` index with the short sha. That edit is part of
-the same commit where it can be, and the immediately following one where it cannot.
+If the push is rejected and you go round again, drop the index commit first
+(`git reset --hard HEAD~1`, only after checking that it is the last commit, is yours, and the tree
+is clean), then rebase and redo it.
+
+The body of the work commit says what moved and, where relevant, how many verdicts moved.
 
 ## 6. Report
 

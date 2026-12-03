@@ -1,5 +1,5 @@
 ---
-description: Run every gate CI runs, in CI's order, and report only what failed.
+description: Run scripts/gate.sh and report only what failed.
 ---
 
 Run the gate as its own command, with nothing joined to it:

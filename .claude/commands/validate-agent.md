@@ -100,6 +100,8 @@ finding from what you committed plus one `docker run`.
 
 Commit message: `docs(validation): <agent> — N findings (A agent, B harness, C suite)`.
 
+Then follow `.claude/commands/stage.md`, steps 5 to 8: rebase, gate, review, push.
+
 ## 6. Report
 
 Blockers only, plus three numbers: findings by label, evaluators skipped, defaults contradicted.
