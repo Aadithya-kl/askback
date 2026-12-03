@@ -18,6 +18,10 @@ Then every dataset file (`.yaml`, `.yml`, `.json`, `.csv`, `.xlsx`) under the co
 file. YAML files anywhere else are left alone. The config says which agent to call; a suite
 file alone cannot.
 
+A `dataset_dir` that does not exist is a usage error (pytest exit 4) that names the resolved
+path, even when other tests in the run would pass. This includes a config that leaves
+`dataset_dir` out and has no `suites` directory: the default is `suites`.
+
 Try it on the quickstart's agent, which has deliberate flaws (one of its two failing cases is shown):
 
 ```bash

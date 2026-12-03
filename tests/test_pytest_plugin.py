@@ -24,6 +24,7 @@ from optional_deps import requires
 
 requires("httpx", extra="http", test_module="tests/test_pytest_plugin.py")
 
+from askback.core.config import PROJECT_ROOT  # noqa: E402
 from askback.core.contracts import Severity  # noqa: E402
 from askback.evaluation.base import Check, EvalResult  # noqa: E402
 from askback.evaluation.results import CaseResult, SampleResult  # noqa: E402
@@ -297,6 +298,46 @@ def test_a_suite_that_does_not_load_is_a_collection_error_and_sends_nothing(
 
     assert seen == []
     result.assert_outcomes(errors=1)
+
+
+# ------------------------------------------------------ a dataset_dir that is not there #
+
+
+def _point_at(config: Path, dataset_dir: str) -> Path:
+    data = yaml.safe_load(config.read_text(encoding="utf-8"))
+    data["evaluation"]["dataset_dir"] = dataset_dir
+    config.write_text(yaml.safe_dump(data), encoding="utf-8")
+    return config
+
+
+def test_a_missing_dataset_dir_is_a_usage_error_naming_the_resolved_path(
+    pytester: pytest.Pytester, alternating: tuple[HTTPServer, list[int]]
+) -> None:
+    server, seen = alternating
+    config = _point_at(_config(pytester, server), "no-such-dir/suites")
+    # Another test that passes: collecting nothing of ours would leave the run green.
+    pytester.makepyfile("def test_unrelated() -> None:\n    pass\n")
+
+    result = pytester.runpytest("--askback-config", str(config))
+
+    assert result.ret == pytest.ExitCode.USAGE_ERROR
+    resolved = (PROJECT_ROOT / "no-such-dir" / "suites").resolve()
+    result.stderr.fnmatch_lines([f"*askback: *dataset_dir does not exist: {resolved}*"])
+    assert seen == []
+
+
+def test_a_dataset_dir_naming_one_file_still_collects_its_cases(
+    pytester: pytest.Pytester, alternating: tuple[HTTPServer, list[int]]
+) -> None:
+    server, seen = alternating
+    _suite(pytester, [_sampled(1, 1)])
+    config = _point_at(_config(pytester, server), str(pytester.path / "suites" / "leave.yaml"))
+
+    result = pytester.runpytest("--askback-config", str(config), "--collect-only", "-q")
+
+    assert result.ret == pytest.ExitCode.OK
+    result.stdout.fnmatch_lines(["*leave.yaml::cites"])
+    assert seen == []
 
 
 # ------------------------------------------------------ --askback-fail-on-unmeasured #

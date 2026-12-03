@@ -661,7 +661,7 @@ proposes the order, and records three decisions taken 2026-11-30 (absent input, 
 unreported list fields, F42's markup). Do not re-open them here.
 
 **Frozen order, 2026-11-30.** Work the numbered items in sequence. Stages, groups and reasons are
-in `docs/FINDINGS-TRIAGE.md` (sections 3, 6 and 7). Every finding ID (F1–F66, S1–S6, A1–A13, P1)
+in `docs/FINDINGS-TRIAGE.md` (sections 3, 6 and 7). Every finding ID (F1–F66, F70, S1–S6, A1–A13, P1)
 appears in exactly one place below, either a numbered item or one of the unstaged lists. A finding
 raised later is added visibly, with a date.
 
@@ -870,6 +870,10 @@ the step resumes: F42 first, then F40 (which needs F42 before its 0.55 is judged
 - **F66** — *added 2026-12-03. Fixed 2026-12-03.* The console's case line said FAIL for an unmeasured
   or error case. It now says UNMEASURED or ERROR. Moved over 9 runs: 0 cases, 0 checks.
   Test-verified. `docs/VALIDATION.md`, "F66".
+- **F70** — *added 2026-12-03. Fixed 2026-12-03.* The pytest plugin collected nothing, without a
+  word, when the configured `dataset_dir` did not exist, so a run with other passing tests was
+  green. It is now a usage error naming the resolved path. Test-verified. `docs/VALIDATION.md`,
+  "F70".
 - **F43** — in the `askback-action` repository, outside this step's Touches. OPEN, 2026-12-02;
   deferred in `docs/BACKLOG.md`.
 - Tooling, not a plan step — *added 2026-12-02: measurement script, so every later 1.8 count is

@@ -5,7 +5,8 @@
 or `askback_config = askback.yaml` in the pytest ini. Without one the plugin collects
 nothing: it is installed with the package and loaded by every pytest run, so a YAML file
 is never taken for a suite unless a config was named, and then only a dataset file under
-that config's `dataset_dir`. The config names the agent; a suite file alone cannot.
+that config's `dataset_dir`. The config names the agent; a suite file alone cannot. A
+`dataset_dir` that does not exist is a usage error, not an empty collection.
 
 Each file is run once, through `askback.evaluate`, with the cases pytest selected, and
 gated once through `askback.gate`. Nothing here grades or samples on its own. Collection
@@ -263,6 +264,9 @@ def pytest_configure(config: pytest.Config) -> None:
     except AskbackError as exc:
         raise pytest.UsageError(f"askback: {exc}") from exc
     dataset = resolve_path(loaded.evaluation.get("dataset_dir", "suites")).resolve()
+    # Nothing would be collected from it, and a run with other tests in it would be green (F70).
+    if not dataset.exists():
+        raise pytest.UsageError(f"askback: {path}: evaluation.dataset_dir does not exist: {dataset}")
     strict = config.getoption("--askback-fail-on-unmeasured")
     if strict is None:
         strict = bool(config.getini("askback_fail_on_unmeasured"))

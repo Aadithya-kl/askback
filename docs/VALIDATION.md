@@ -1508,6 +1508,16 @@ and has never been run. The Dify suite is unchanged.
 and no exit code changed. HR 80 of 101, 1 unmeasured, 28 critical. No config in those runs declares
 `server_issued`, so this shows nothing else moved, not that the feature works.
 
+### F70 (2026-12-03): a missing `dataset_dir` is not an empty collection
+
+With a config whose `dataset_dir` did not exist, the pytest plugin collected nothing of askback's
+and said nothing about it: a run that also held a passing test exited 0, and the agent was never
+asked. It is now a pytest usage error (exit 4) that names the resolved path.
+
+**What was shown:** a test that exited 0 before the change and exits 4 after it, with no request
+received by the agent; and a test that a `dataset_dir` naming one file still collects its case.
+No grading code changed. Test-verified: no run against a real agent.
+
 ## Reading a stored report against a fresh load
 
 The reports committed under `examples/validation/*/report/` are kept as those runs wrote them. Before
