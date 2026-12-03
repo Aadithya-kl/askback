@@ -82,6 +82,9 @@ config key, an endpoint or a report field, and when it does the entry says so.
   and no manifest, or a reply in which nothing could be verified, the skipped result held a check
   row with `passed: false`. It is now an unmeasured check, with its reason and no row. The case
   outcome is the same. 0 verdicts moved in 9 runs; 5 failing-check rows became unmeasured.
+- **A slow reply was reported as "unreachable" (F61).** The `http` adapter's error for a timeout now
+  says it timed out, with `timeout_s` and how long the last attempt took. "Unreachable" is kept for a
+  connection that was refused or failed. The case is an error, as before. No timeout value changed.
 - **The heuristic judge reported `correctness` as `reasoning` (F55).** When the reference answer had
   no figures, `reasoning` copied the `correctness` score, which counted twice in the mean. It is now
   unmeasured and left out of the mean. 0 case verdicts and 16 check verdicts moved in 9 runs, all in

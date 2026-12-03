@@ -332,9 +332,10 @@ class HTTPAdapter(AdapterLifecycle):
                 response = client.post(self._url, json=body, headers=headers)
             except httpx.TransportError as exc:
                 if last:
+                    elapsed_s = time.perf_counter() - started
                     raise AgentCallError(
-                        f"{self._endpoint} unreachable after {attempt} attempt(s) "
-                        f"for session {session_id!r}: {describe_error(exc)}"
+                        f"{self._endpoint} {self._undelivered(exc, elapsed_s)} after {attempt} "
+                        f"attempt(s) for session {session_id!r}: {describe_error(exc)}"
                     ) from exc
                 self._wait(attempt, None, f"{type(exc).__name__}")
                 continue
@@ -358,6 +359,22 @@ class HTTPAdapter(AdapterLifecycle):
                 f"HTTP {response.status_code}",
             )
         raise AssertionError("unreachable: the last attempt returns or raises")  # pragma: no cover
+
+    def _undelivered(self, exc: httpx.TransportError, elapsed_s: float) -> str:
+        """What a transport error says about the agent.
+
+        A slow agent was reached, and "unreachable" reads as the agent being down (F61). So the
+        word is kept for a connection that was refused or failed. A connection that was not made
+        in time is one of those, so it carries both.
+        """
+        if not isinstance(exc, httpx.TimeoutException):
+            return "unreachable"
+        # httpx applies the limit to each wait (connect, each read), so the elapsed time can be
+        # well past it: both are stated.
+        within = f"(timeout_s is {self._timeout_s:g}s, the last attempt took {elapsed_s:.1f}s)"
+        if isinstance(exc, httpx.ConnectTimeout):
+            return f"unreachable: connecting timed out {within}"
+        return f"timed out {within}"
 
     def _wait(self, attempt: int, retry_after: float | None, why: str) -> None:
         if retry_after is not None:

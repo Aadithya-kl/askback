@@ -440,7 +440,7 @@ suite and `PREDICTIONS.md` were committed before the run. One run, through a rec
 - Predictions: 16 of 17 cases held.
 
 Nothing in `src/` changed during the step. F59 to F65 are registered in plan step 1.8. F59 and
-F60 have since been fixed ("F42, F59, F60"); the rest are open.
+F60 have since been fixed ("F42, F59, F60"), and F61 ("F61"); the rest are open.
 
 ## Step 1.8, stage 1 (2026-11-30): false and non-evidential verdicts
 
@@ -1400,6 +1400,20 @@ own UI displays.
 answer has been scored, so this does not show 0.55 is right. That is step 4.7.
 
 These are replays of recorded replies, not new runs of either agent.
+
+### F61 (2026-12-02): a slow reply is not an unreachable agent
+
+When a reply exceeded `timeout_s`, the `http` adapter said the agent was "unreachable", which reads
+as the agent being down. It now says the turn timed out, with the configured limit and how long the
+last attempt took. "Unreachable" is kept for a connection that was refused or failed. A connection
+not made in time is both, and says both. Wording only: no timeout value changed (F64 is open), what
+is retried is the same, and the case is an error as before.
+
+**Verdicts moved**, `scripts/verdict_moves.py`, parent commit to this one, 9 runs: **0 cases, 0 checks.**
+All 9 exit codes are unchanged. HR 80 of 101, 1 unmeasured, 28 critical, so no baseline re-save.
+
+Verified by tests over real sockets: an agent that accepts and never answers, and a refused
+connection. Not by a new Dify run. Dify's stored report keeps the old words.
 
 ## Reading a stored report against a fresh load
 

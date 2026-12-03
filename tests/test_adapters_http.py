@@ -140,7 +140,7 @@ class TestRetry:
     ) -> None:
         router.post(URL).mock(side_effect=httpx.ReadTimeout("slow"))
         with make(sleeps, max_attempts=2) as adapter, pytest.raises(
-            AgentCallError, match="unreachable after 2 attempt.*ReadTimeout"
+            AgentCallError, match="timed out .*after 2 attempt.*ReadTimeout"
         ) as caught:
             adapter.send("leave?", session_id="s")
 
