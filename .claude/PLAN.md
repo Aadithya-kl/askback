@@ -96,7 +96,7 @@ Phase 1 — first contact with a real agent
 Phase 2 — a finding in sixty seconds
 - [x] `2.0` Streaming transports: streamed HTTP (SSE and newline-delimited JSON). WebSocket deferred, 2026-12-02 — `93bf8f8`, `b1046bf`, `d642855`, and the commit that marks this line; **sized by Phase 1**, see the amendment in 2.0. Done-when observed 2026-12-02: `examples/streaming-agent` is graded over a real socket in `tests/test_adapters_stream.py`, and the README's "Not supported" column lost its SSE and streamed-HTTP entries. It gained one, a stream that ends only by closing. No real agent has been graded over a stream
 - [ ] `2.1` `askback init <url>`: a config from a probe, with the guesses marked
-- [ ] `2.2` The universal smoke suite (no domain knowledge required)
+- [x] `2.2` The universal smoke suite (no domain knowledge required) — `426f6bd`, `05a663a`, `de1ec97`, `5709062` (F66), and the commit that marks this line. Done-when observed 2026-12-03: `askback eval --suite smoke` ran with no suite file on the toy agent, the demo and a clean wheel install, and a test holds each description to saying what it cannot conclude. The Dify and PrivateGPT replays hold none of its questions, so all their cases are errors. No real agent
 - [ ] `2.3` `askback scan <url>`: init + smoke + run, in one command
 - [ ] `2.4` Suite generation from a corpus or docs directory
 - [ ] `2.5` The thirty-second cast in the README

@@ -37,6 +37,11 @@ against, and building them on the simulator's replies would fit them to the simu
 - **The other fields of a frame whose text is the reply are not leak-checked, and the case can pass.**
   Only the text is. The fields of every other frame are checked (plan step 2.0's follow-up).
 
+- **One leak-scope rule for every transport, before the first streamed agent is graded.** Streamed
+  frames that are not the reply are scanned whole. A non-streamed body is scanned only in its reply
+  and citation text. So the same leak can fail an agent over a stream and pass it over plain JSON:
+  a verdict can depend on the transport.
+
 ## Naming
 
 - **`askback.api` is the HR example's dashboard, not the programmatic API.** A user who types
