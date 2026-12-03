@@ -121,6 +121,34 @@ def resolve_principals(settings: AppConfig) -> dict[str, tuple[str, str]]:
     return dict(DEFAULT_PRINCIPALS)
 
 
+def unconfirmed(settings: AppConfig) -> tuple[str, ...]:
+    """Read `agent.unconfirmed`: the agent settings nobody has checked yet.
+
+    `askback init` guesses settings and names each one here; a person deletes a name once
+    they have checked it. A name that is not set is refused: a typo would leave the real
+    guess unmarked as soon as the others were deleted.
+    """
+    agent = _agent_section(settings)
+    declared = agent.get("unconfirmed")
+    if declared is None:
+        return ()  # absent, or the key left behind after its last entry was deleted
+    if not isinstance(declared, list) or not all(isinstance(n, str) and n for n in declared):
+        raise ConfigError(
+            f"agent.unconfirmed must be a list of agent settings such as "
+            f"[response_mapping.text], got {declared!r}"
+        )
+    settable = {key: value for key, value in agent.items() if key != "unconfirmed"}
+    for name in declared:
+        node: Any = settable
+        for part in name.split("."):
+            node = node.get(part) if isinstance(node, Mapping) else None
+        if node is None:
+            raise ConfigError(
+                f"agent.unconfirmed names {name!r}, which is not set under `agent`"
+            )
+    return tuple(dict.fromkeys(declared))
+
+
 def _agent_section(settings: AppConfig) -> Mapping[str, Any]:
     agent = settings.raw.get("agent", {})
     if not isinstance(agent, Mapping):
@@ -186,4 +214,5 @@ __all__ = [
     "adapter_name",
     "build_adapter",
     "resolve_principals",
+    "unconfirmed",
 ]

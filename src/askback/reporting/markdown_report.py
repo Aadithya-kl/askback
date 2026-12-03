@@ -46,6 +46,10 @@ def render_markdown(report: RunReport) -> str:
             "",
         ]
 
+    if report.unconfirmed:
+        names = ", ".join(f"`{name}`" for name in report.unconfirmed)
+        lines += [f"**Not judged: unconfirmed config values.** This run rests on guesses: {names}.", ""]
+
     lines += [
         "| | |",
         "|---|---|",

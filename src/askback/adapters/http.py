@@ -226,6 +226,7 @@ class HTTPAdapter(AdapterLifecycle):
             # needs to make `tool_side_effects` measurable.
             "side_effecting_tools",
             "conversation", "reply_spans", "stream",
+            "unconfirmed",  # read by the harness, for the gates
         }  # fmt: skip
         stray = sorted(set(agent) - known)
         if stray:

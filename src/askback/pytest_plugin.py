@@ -89,7 +89,7 @@ from .core.config import AppConfig, resolve_path
 from .core.errors import AskbackError
 from .datasets import load_cases
 from .datasets.loader import SUPPORTED_SUFFIXES
-from .evaluation.gates import UNMEASURED, GateVerdict
+from .evaluation.gates import UNCONFIRMED, UNMEASURED, GateVerdict
 from .evaluation.results import CaseResult, RunReport
 from .harness import Decision, evaluate, gate
 from .reporting import redacted, resolve_mode
@@ -273,15 +273,17 @@ def pytest_configure(config: pytest.Config) -> None:
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     """The backstop for a deselected `askback gates` test: the run still fails."""
     state = session.config.stash.get(_STATE, None)
-    if state is None or not state.fail_on_unmeasured or exitstatus != pytest.ExitCode.OK:
+    if state is None or exitstatus != pytest.ExitCode.OK:
         return
-    if any(_failed_on_unmeasured(f) for f in state.files):
+    # Unmeasured fails only when asked for. A run resting on guessed config is never green.
+    backed = {UNCONFIRMED, UNMEASURED} if state.fail_on_unmeasured else {UNCONFIRMED}
+    if any(_failed_a_gate(f, backed) for f in state.files):
         session.exitstatus = pytest.ExitCode.TESTS_FAILED
 
 
-def _failed_on_unmeasured(node: AskbackFile) -> bool:
+def _failed_a_gate(node: AskbackFile, names: set[str]) -> bool:
     verdicts = node.decision.verdicts if node.decision is not None else ()
-    return any(v.gate == UNMEASURED and not v.passed for v in verdicts)
+    return any(v.gate in names and not v.passed for v in verdicts)
 
 
 def pytest_collect_file(file_path: Path, parent: pytest.Collector) -> AskbackFile | None:
@@ -320,8 +322,14 @@ def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
             f"{len(report.degraded_results)} degraded results, {len(report.flaky_cases)} "
             f"flaky; {scope}"
         )
+    guessed = [f.path.name for f in ran if _failed_a_gate(f, {UNCONFIRMED})]
+    if guessed:
+        terminalreporter.write_line(
+            f"askback: not judged, {', '.join(guessed)} ran on unconfirmed config values. "
+            "Check each one listed in agent.unconfirmed, then delete it."
+        )
     if state is not None and state.fail_on_unmeasured:
-        failing = [f.path.name for f in ran if _failed_on_unmeasured(f)]
+        failing = [f.path.name for f in ran if _failed_a_gate(f, {UNMEASURED})]
         if failing:
             terminalreporter.write_line(
                 f"--askback-fail-on-unmeasured: the run fails, unmeasured in {', '.join(failing)}",

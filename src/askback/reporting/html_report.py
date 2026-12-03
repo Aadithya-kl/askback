@@ -110,6 +110,8 @@ def render_html(report: RunReport, *, title: str = "Evaluation Report") -> str:
     summary = report.summary()
     # Not `failed == 0`: an error or an unmeasured case did not pass either, and nor did no case.
     verdict = "pass" if summary["total"] and summary["passed"] == summary["total"] else "fail"
+    if report.unconfirmed and verdict == "pass":
+        verdict = ""  # a guess can make a check pass, so this is not a pass to colour as one
 
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
@@ -121,7 +123,7 @@ def render_html(report: RunReport, *, title: str = "Evaluation Report") -> str:
  &middot; {report.duration_s:.1f}s &middot; {escape(str(report.context.get('llm_provider', 'n/a')))} provider
  &middot; redaction <b>{escape(report.redaction)}</b></p>
 
-<div class="cards">
+{_unconfirmed_notice(report)}<div class="cards">
   {_card("Cases", summary["total"])}
   {_card("Passed", summary["passed"], "pass")}
   {_card("Failed", shown_failed(summary), "fail" if summary["failed"] else "")}{_gap_cards(summary)}
@@ -156,6 +158,13 @@ context: {escape(_context_line(report.context))}</footer>
 # --------------------------------------------------------------------------- #
 # Fragments
 # --------------------------------------------------------------------------- #
+
+
+def _unconfirmed_notice(report: RunReport) -> str:
+    if not report.unconfirmed:
+        return ""
+    names = ", ".join(f"<code>{escape(name)}</code>" for name in report.unconfirmed)
+    return f"<p><b>Not judged: unconfirmed config values.</b> This run rests on guesses: {names}.</p>\n\n"
 
 
 def _card(label: str, value: Any, tone: str = "") -> str:

@@ -81,6 +81,8 @@ def write_excel(report: RunReport, path: str | Path, *, redaction: str = DEFAULT
     summary_sheet.append([])
     summary_sheet.append(["Run context", ""])
     summary_sheet.append(["redaction", report.redaction])
+    if report.unconfirmed:
+        summary_sheet.append(["NOT JUDGED: unconfirmed config values", ", ".join(report.unconfirmed)])
     for key, value in report.context.items():
         summary_sheet.append([key, str(value)])
 

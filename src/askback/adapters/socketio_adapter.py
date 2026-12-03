@@ -436,6 +436,7 @@ class SocketIOAdapter(AdapterLifecycle):
             # Read by the factory; named here so the stray-key check lets it through.
             "side_effecting_tools",
             "conversation", "reply_spans",
+            "unconfirmed",  # read by the harness, for the gates
         }  # fmt: skip
         stray = sorted(set(agent) - known)
         if stray:

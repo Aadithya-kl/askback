@@ -503,6 +503,9 @@ class RunReport:
     #: pass (F67). An absent `unmeasured` there may mean the field did not exist yet, so the
     #: split is not worked out from its cases (invariant 8). Not serialised: the summary says it.
     counts_split: bool = True
+    #: `agent.unconfirmed` for this run: settings that were guessed and not checked. Such a run
+    #: cannot pass. None means nobody said, as for a report written before the key existed.
+    unconfirmed: list[str] | None = None
 
     def __bool__(self) -> bool:
         # An object is true by default, so `if report:` would read as a pass.
@@ -517,11 +520,14 @@ class RunReport:
             if self.selection
             else "whole run"
         )
+        guessed = (
+            f", {len(self.unconfirmed)} unconfirmed config values" if self.unconfirmed else ""
+        )
         stopped = ", INCOMPLETE" if self.incomplete is not None else ""
         return (
             f"<RunReport {self.run_id}: {passed}/{len(self.cases)} cases passed, "
             f"{self.critical_failures} critical failures, {self.unmeasured_cases} unmeasured "
-            f"cases, {self.unmeasured_checks} unmeasured checks, {scope}{stopped}; "
+            f"cases, {self.unmeasured_checks} unmeasured checks, {scope}{guessed}{stopped}; "
             "not a verdict: call askback.gate()>"
         )
 
@@ -682,6 +688,8 @@ class RunReport:
             data["incomplete"] = self.incomplete
         if self.selection is not None:
             data["selection"] = self.selection
+        if self.unconfirmed is not None:
+            data["unconfirmed"] = self.unconfirmed
         return data
 
     @classmethod
@@ -717,6 +725,9 @@ class RunReport:
                 if data.get("selection") is not None
                 else None,
                 counts_split=is_split(data.get("summary") or {}),
+                unconfirmed=[str(name) for name in data["unconfirmed"]]
+                if data.get("unconfirmed") is not None
+                else None,
             )
         except (KeyError, TypeError, ValueError, AttributeError) as exc:
             raise DatasetError(

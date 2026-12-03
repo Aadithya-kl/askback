@@ -13,7 +13,7 @@ follow for a case they cannot assess.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -34,6 +34,7 @@ JUDGE_BUDGET = "judge_budget"
 BASELINE = "baseline"
 UNMEASURED = "unmeasured"
 NOTHING_MEASURED = "nothing_measured"
+UNCONFIRMED = "unconfirmed_config"
 
 
 @dataclass(frozen=True, slots=True)
@@ -416,6 +417,29 @@ def nothing_measured_gate(report: RunReport) -> GateVerdict:
     )
 
 
+def unconfirmed_gate(names: Sequence[str], *, failing: bool) -> GateVerdict:
+    """Stop a run that rests on guessed settings from passing.
+
+    A wrong guess can make checks pass by reading the wrong field, so nothing failing is not a
+    pass: the run could not be judged. When another gate failed, the run has failed and this
+    one only says that a guess may be the cause.
+    """
+    count = f"{len(names)} unconfirmed config value(s): {', '.join(names)}"
+    if failing:
+        reason = f"the run rests on {count}. A wrong one may be why it failed."
+    else:
+        reason = (
+            f"not judged: the run rests on {count}. Nothing failed, but a wrong guess can make a "
+            "check pass."
+        )
+    return GateVerdict(
+        gate=UNCONFIRMED,
+        passed=False,
+        exit_code=EXIT_FAILED if failing else EXIT_ERROR,
+        reason=f"{reason} Check each in the config, then delete it from agent.unconfirmed.",
+    )
+
+
 def evaluate_gates(
     report: RunReport, settings: Mapping[str, Any], *, selection_filtered: bool = False
 ) -> RunVerdict:
@@ -428,7 +452,11 @@ def evaluate_gates(
     if report.incomplete is not None:
         return RunVerdict(gates=(incomplete_gate(report),))
     if nothing_measured(report):
-        return RunVerdict(gates=(nothing_measured_gate(report),))
+        stopped = [nothing_measured_gate(report)]
+        if report.unconfirmed:
+            # The first thing to suspect when a guessed config measured nothing.
+            stopped.append(unconfirmed_gate(report.unconfirmed, failing=False))
+        return RunVerdict(gates=tuple(stopped))
 
     gates = [
         pass_rate_gate(report, settings),
@@ -439,4 +467,7 @@ def evaluate_gates(
     # the heuristic by choice prints exactly the gates it always did.
     if report.judge_usage is not None:
         gates.append(judge_degraded_gate(report, settings))
+    if report.unconfirmed:
+        failing = RunVerdict(gates=tuple(gates)).exit_code == EXIT_FAILED
+        gates.append(unconfirmed_gate(report.unconfirmed, failing=failing))
     return RunVerdict(gates=tuple(gates))

@@ -43,6 +43,7 @@ from .adapters.factory import (
     _side_effecting_tools,
     build_adapter,
     resolve_principals,
+    unconfirmed,
 )
 from .adapters.in_process import InProcessEngine
 from .core.config import AppConfig, default_samples, judge_budget, max_degraded, resolve_path
@@ -183,6 +184,7 @@ def evaluate(
         raise ConfigError("pass `adapter` or `engine`, not both: the adapter would ignore the engine")
     loaded = _loaded(config)
     settings = loaded.evaluation
+    guesses = unconfirmed(loaded)  # a bad list is found before anything is sent
     selection = {
         name: list(values)
         for name, values in (("suites", suites), ("tags", tags), ("cases", case_ids))
@@ -251,6 +253,7 @@ def evaluate(
             ).run(cases, run_id=run_id)
 
     report.selection = selection
+    report.unconfirmed = list(guesses)
     return report
 
 
@@ -281,13 +284,16 @@ def gate(
         )
     if baseline is not None and not compare_baseline:
         raise AskbackError("`baseline` is only read with compare_baseline=True")
-    settings = _loaded(config).evaluation
+    loaded = _loaded(config)
+    settings = loaded.evaluation
     mode = resolve_mode(settings, redaction)
 
     # Gated on the redacted view, not the run: the verdict names each offending check
     # with its detail, and a log is as downloadable as a report file. Redaction keeps
     # every verdict and severity, so the gates decide the same.
     view = redacted(report, mode)
+    # Either side counts: deleting the list after a run does not make that run sound.
+    view.unconfirmed = list(dict.fromkeys([*(report.unconfirmed or ()), *unconfirmed(loaded)]))
     verdict = evaluate_gates(view, settings, selection_filtered=bool(report.selection))
     # An incomplete run has its one verdict already. The worst code wins, so this gate's 1
     # replaces only a 0.

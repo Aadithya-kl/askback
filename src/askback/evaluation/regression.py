@@ -21,6 +21,7 @@ transcript would bury the one line that says which case moved.
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -180,6 +181,8 @@ class Baseline:
         mean and pass rate a candidate is held to must be the ones that were
         approved.
         """
+        if data.get("unconfirmed"):
+            raise DatasetError(_unconfirmed_baseline([str(name) for name in data["unconfirmed"]]))
         try:
             return cls(
                 run_id=str(data.get("run_id", "")),
@@ -535,12 +538,21 @@ def load_baseline(path: str | Path) -> Baseline:
     return Baseline.from_dict(data)
 
 
+def _unconfirmed_baseline(names: Sequence[str]) -> str:
+    return (
+        f"this run rests on unconfirmed config values ({', '.join(names)}) and cannot be a "
+        "baseline: check each, delete it from agent.unconfirmed, and run again."
+    )
+
+
 def save_baseline(report: RunReport, path: str | Path) -> Path:
     """Promote a run to be the approved baseline, keeping its summary only.
 
     Whatever redaction the report was written at, none of its text is kept, so
     promoting a local `full` report cannot put a reply into the repository.
     """
+    if report.unconfirmed:
+        raise DatasetError(_unconfirmed_baseline(report.unconfirmed))
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(Baseline.from_report(report).dumps(), encoding="utf-8", newline="\n")
