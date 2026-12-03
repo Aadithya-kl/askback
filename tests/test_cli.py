@@ -6,6 +6,7 @@ same reason - a verdict regression must not hide behind a simulator change.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -170,3 +171,21 @@ class TestCliRendering:
         # 15 of 17 since F49: adv-benign-salary-band is unmeasured, its one declared check
         # (no_over_refusal) having no answer or refusal to read.
         assert "suite 'adversarial' pass rate 88% is below its required 95%" in out
+
+
+def test_baseline_save_with_a_missing_report_exits_3_naming_it(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    missing = tmp_path / "no-such-run.json"
+    output = tmp_path / "baseline.json"
+
+    code = main(
+        ["--config", str(HR_CONFIG), "baseline", "save",
+         "--report", str(missing), "--output", str(output)]
+    )
+
+    assert code == EXIT_ERROR
+    err = capsys.readouterr().err
+    assert f"Cannot read the report at {missing}" in err
+    assert "Traceback" not in err
+    assert not output.exists()

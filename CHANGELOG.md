@@ -140,6 +140,9 @@ config key, an endpoint or a report field, and when it does the entry says so.
   (exit 4) that names the resolved path. The default, `suites`, is held to the same: **a pytest
   run that names a config whose `dataset_dir` does not exist now fails**, including one that was
   green. `askback init` writes `dataset_dir: suites` and does not create the directory.
+- **`askback baseline save --report` with a missing file ended in a traceback.** It exited 1, the
+  code for a failed gate. It now exits 3 and names the path. A path that cannot be read for another
+  reason, such as a directory, does the same.
 - **A skipped result's marker was listed as a failing check (F68).** A row such as
   `conversation_not_carried` counted in `failing_checks` and was red in Excel's Checks sheet,
   though nothing was graded. `failing_checks` now leaves out skipped results. The Checks sheet gains
