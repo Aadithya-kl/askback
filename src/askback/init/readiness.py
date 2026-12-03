@@ -67,9 +67,7 @@ def readiness(agent: Mapping[str, Any], found: Inference, replies: Sequence[Repl
     }
     now = _measured(agent, replies)
     if now is None:
-        unread = "The config does not read the recorded replies yet. Fill in what could not be inferred."
-        names = [*_EVALUATORS, "llm_judge", "citation_existence", "conversation"]
-        return [Row(name, name, CANNOT, unread) for name in names]
+        return nothing_runs()
     with_all = copy.deepcopy(dict(agent))
     with_all["response_mapping"] = {**proposed, **with_all["response_mapping"]}
     later = _measured(with_all, replies) or {}
@@ -108,6 +106,13 @@ def readiness(agent: Mapping[str, Any], found: Inference, replies: Sequence[Repl
     )  # fmt: skip
     rows.append(_conversation(agent, found))
     return rows
+
+
+def nothing_runs() -> list[Row]:
+    """The rows for a config that cannot read a reply yet, such as every Socket.IO one."""
+    unread = "The config does not read the recorded replies yet. Fill in what could not be inferred."
+    names = [*_EVALUATORS, "llm_judge", "citation_existence", "conversation"]
+    return [Row(name, name, CANNOT, unread) for name in names]
 
 
 def _conversation(agent: Mapping[str, Any], found: Inference) -> Row:
@@ -170,4 +175,4 @@ def _run_checks(
     return out
 
 
-__all__ = ["CANNOT", "CAN_RUN", "IF_UNCOMMENTED", "NOT_TRIED", "Row", "readiness"]
+__all__ = ["CANNOT", "CAN_RUN", "IF_UNCOMMENTED", "NOT_TRIED", "Row", "nothing_runs", "readiness"]

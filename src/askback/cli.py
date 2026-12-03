@@ -1,5 +1,6 @@
 """Command line interface.
 
+    askback init URL                ask an agent a few questions and write a config to check
     askback eval                    run the test suites and write reports
     askback calibrate               measure the judge's agreement with human labels
     askback baseline save           promote the latest run to the baseline
@@ -22,8 +23,10 @@ Built on argparse to keep the core dependency-free.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
+import shlex
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -31,7 +34,7 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
 from . import __version__
-from .adapters.factory import adapter_name
+from .adapters.factory import adapter_name, unconfirmed
 from .core.config import AppConfig, max_degraded, min_kappa, resolve_path
 from .core.contracts import ChatRequest
 from .core.errors import AskbackError
@@ -47,6 +50,20 @@ from .evaluation.llm_judge import DEFAULT_PASS_THRESHOLD, build_judge
 from .evaluation.regression import CaseDelta, SuiteDelta, save_baseline
 from .evaluation.results import CaseResult, RunReport, shown, shown_mean, shown_not_passed
 from .harness import Decision, RunPlan, evaluate, gate
+from .init.infer import Inference, infer
+from .init.probe import (
+    HTTP_MAX,
+    QUESTIONS,
+    check_url,
+    parse_fields,
+    parse_headers,
+    probe_http,
+    probe_socketio,
+    resolve,
+    socketio_max,
+)
+from .init.readiness import CAN_RUN, CANNOT, IF_UNCOMMENTED, NOT_TRIED, Row, nothing_runs, readiness
+from .init.write import Request, cannot_run_yet, http_config, one_line, socketio_config
 from .reporting import MODES, locate_cases, resolve_mode, write_reports
 from .smoke import SUITE as SMOKE
 
@@ -250,6 +267,95 @@ def cmd_eval(args: argparse.Namespace) -> int:
     return decision.exit_code
 
 
+def cmd_init(args: argparse.Namespace) -> int:
+    """Ask the agent a few questions and write a config with every guess marked.
+
+    Exit 0 means only that the config reads the replies that were recorded. Anything else is
+    exit 3: no config was written, or a person has to fill in the one that was.
+    """
+    # Everything that can be refused is refused before anything is sent.
+    host = check_url(args.url, socketio=args.socketio)
+    headers, fields = parse_headers(args.header), parse_fields(args.field)
+    for value, where in ((args.url, "the URL"), (headers, "--header"), (fields, "--field")):
+        resolve(value, where)
+    if args.socketio and "${" in json.dumps(fields):
+        raise AskbackError("--field cannot hold an environment variable with --socketio")
+    if args.timeout <= 0 or args.quiet_after <= 0:
+        raise AskbackError("--timeout and --quiet-after must be more than 0")
+    _require_library(socketio=args.socketio)
+    path = Path(args.output)
+    if not path.parent.is_dir():
+        raise AskbackError(f"there is no directory {path.parent}")
+    if path.exists() and not args.force:
+        raise AskbackError(f"{path} already exists. Pass --force to replace it, or --output")
+
+    most = socketio_max(args.event) if args.socketio else HTTP_MAX
+    print(
+        f"This sends at most {most} real messages to {host}. The agent may act on them or charge "
+        "for them.",
+        flush=True,
+    )
+    found = Inference()
+    replies = []
+    if args.socketio:
+        question = args.message or QUESTIONS[0]
+        result = probe_socketio(
+            args.url, question=question, namespace=args.namespace, event=args.event,
+            headers=headers, fields=fields, timeout=args.timeout, quiet_after=args.quiet_after,
+        )  # fmt: skip
+        sent, problem, notes = result["sent"], result["problem"], []
+        text = "" if problem else socketio_config(args.url, question, result, headers)
+    else:
+        probed = probe_http(
+            args.url, questions=[args.message] if args.message else QUESTIONS,
+            headers=headers, fields=fields, timeout=args.timeout,
+        )  # fmt: skip
+        sent, problem, notes, replies = probed.sent, probed.problem, probed.notes, probed.replies
+        if not problem:
+            found = infer(replies, follow_up=probed.follow_up)
+            if found.transport is None:
+                problem = "; ".join(gap.why for gap in found.gaps)
+        text = ""
+        if not problem:
+            request = Request(
+                args.url, probed.template or {}, probed.evidence, tuple(fields), headers
+            )
+            text = http_config(request, found)
+
+    print(f"Sent {sent}.")
+    if problem:
+        print(f"Could not write a config: {one_line(problem)}.\nNothing was written.")
+        return EXIT_ERROR
+    # "x" refuses a file that appeared while the agent was answering.
+    with path.open("w" if args.force else "x", encoding="utf-8") as file:
+        file.write(text)
+    print(f"Wrote {path}.")
+    for note in notes:
+        print(f"  {note}")
+
+    config = AppConfig.load(path)
+    agent = config.section("agent")
+    not_yet = cannot_run_yet(config, replies)
+    _print_guesses(config, found)
+    if not_yet:
+        print(f"This config cannot run yet: {not_yet}")
+    _print_readiness(readiness(agent, found, replies) if replies else nothing_runs())
+    print(
+        f"\nPlain `askback eval` does not load {path}: it grades the built-in demo. "
+        "Check the config, then run:\n"
+        f"  askback --config {shlex.quote(str(path))} eval --suite {SMOKE}"
+    )
+    return EXIT_ERROR if not_yet else EXIT_OK
+
+
+def _require_library(*, socketio: bool) -> None:
+    module, package, extra = (
+        ("socketio", "python-socketio", "socketio") if socketio else ("httpx", "httpx", "http")
+    )
+    if importlib.util.find_spec(module) is None:
+        raise AskbackError(f'this needs {package}. Run: pip install "askback[{extra}]"')
+
+
 def cmd_calibrate(args: argparse.Namespace) -> int:
     """Run the configured judge over the labelled records and gate on its kappa.
 
@@ -353,6 +459,30 @@ def _agent_label(config: AppConfig) -> str:
 
 def _config_label(path: str | None) -> str:
     return str(path or os.environ.get("ASKBACK_CONFIG") or "none")
+
+
+def _print_guesses(config: AppConfig, found: Inference) -> None:
+    """Names and reasons only. What the agent said is never printed: it may be private."""
+    names = unconfirmed(config)
+    if names:
+        print(
+            f"Guessed, and not checked: {', '.join(names)}. A run cannot pass until you check each "
+            "one in the file and delete its name from agent.unconfirmed."
+        )
+    for gap in found.gaps:
+        print(one_line(f"Could not infer {gap.setting}: {gap.why}."))
+
+
+def _print_readiness(rows: Sequence[Row]) -> None:
+    print("\nWhich checks can run, going by the replies that came back:")
+    for group in (CAN_RUN, IF_UNCOMMENTED, CANNOT, NOT_TRIED):
+        listed = [row for row in rows if row.group == group]
+        if not listed:
+            continue
+        print(f"\n  {group}:")
+        for row in listed:
+            name = row.check if row.check == row.evaluator else f"{row.evaluator} {row.check}"
+            print(one_line(f"    {name}{': ' if row.detail else ''}{row.detail}"))
 
 
 def _print_plan(plan: RunPlan) -> None:
@@ -590,6 +720,33 @@ def build_parser() -> argparse.ArgumentParser:
     chat.add_argument("--user", default="cli_user")
     chat.add_argument("--tenant", default="default")
     chat.set_defaults(func=cmd_chat)
+
+    init = sub.add_parser(
+        "init", help="Ask an agent a few questions and write a config, with every guess marked"
+    )
+    init.add_argument("url", help="The agent's endpoint, e.g. http://127.0.0.1:8123/chat")
+    init.add_argument("--output", default="askback.yaml", help="File to write (default askback.yaml)")
+    init.add_argument("--force", action="store_true", help="Replace the file if it exists")
+    init.add_argument("--message", help="Ask this instead of the two built-in questions")
+    init.add_argument(
+        "--header", "-H", action="append", default=[], metavar="'NAME: VALUE'",
+        help="Request header (repeatable). The value needs an environment variable, in single "
+        "quotes: 'Authorization: Bearer ${AGENT_TOKEN}'",
+    )  # fmt: skip
+    init.add_argument(
+        "--field", action="append", default=[], metavar="NAME=VALUE",
+        help="Extra body field (repeatable), e.g. --field model=llama3. It is written to the file, "
+        "so give a secret as '${VAR}'",
+    )  # fmt: skip
+    init.add_argument("--timeout", type=float, default=60.0, help="Seconds per message (default 60)")
+    init.add_argument("--socketio", action="store_true", help="The URL is a Socket.IO server")
+    init.add_argument("--namespace", default="/", help="Socket.IO namespace (default /)")
+    init.add_argument("--event", help="Socket.IO event to send, if you know it: far fewer messages")
+    init.add_argument(
+        "--quiet-after", type=float, default=8.0,
+        help="Socket.IO: a reply has ended after this many silent seconds (default 8)",
+    )  # fmt: skip
+    init.set_defaults(func=cmd_init)
 
     ev = sub.add_parser("eval", help="Run test suites and write reports")
     ev.add_argument("--dataset", help="Dataset file or directory")

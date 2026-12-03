@@ -9,6 +9,15 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Added
 
+- **`askback init <url>`: a config written from a few questions to your agent.** It first prints the
+  most messages it can send (10 over HTTP; 45 over Socket.IO, or 5 with `--event`), and never sends
+  more. It writes `askback.yaml`, and replaces an existing file only with `--force`. Every guess has
+  its evidence above it: one needed to run is listed in `agent.unconfirmed`, and an optional one is
+  commented out. It then lists which checks can run and what would unlock the rest. Exit 0 means only
+  that the config reads the replies it recorded; otherwise exit 3. A cut reply writes nothing. A
+  Socket.IO config always needs editing first. Plain WebSocket is not supported. Header values must
+  be environment variables, such as `'Authorization: Bearer ${AGENT_TOKEN}'`. Tested on our own
+  example servers only, not on a real agent.
 - **`agent.unconfirmed`: settings nobody has checked yet.** A list of names such as
   `[response_mapping.text]`, for the `http` and `socketio` adapters. A run that rests on one shows
   its results and **cannot pass**: exit 3 if nothing failed, exit 1 if a gate failed. Every report

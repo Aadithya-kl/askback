@@ -16,6 +16,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..adapters.factory import build_adapter, unconfirmed
+from ..core.config import AppConfig
 from ..core.contracts import ChatResponse
 from ..core.errors import AskbackError, ConfigError
 from .infer import Gap, Guess, Inference, Reply
@@ -260,4 +262,17 @@ def verify(agent: Mapping[str, Any], replies: Sequence[Reply]) -> str:
     return ""
 
 
-__all__ = ["Request", "http_config", "one_line", "read_back", "socketio_config", "suggest_events", "verify"]
+def cannot_run_yet(config: AppConfig, replies: Sequence[Reply]) -> str:
+    """Why a run on this config could not start, or could not read `replies`; "" when it could.
+
+    With no replies (Socket.IO) only starting is checked.
+    """
+    try:
+        unconfirmed(config)
+        build_adapter(config)
+    except AskbackError as exc:
+        return one_line(str(exc))
+    return verify(config.section("agent"), replies)
+
+
+__all__ = ["Request", "cannot_run_yet", "http_config", "one_line", "read_back", "socketio_config", "suggest_events", "verify"]
