@@ -15,6 +15,7 @@ from pathlib import Path
 from ..core.errors import ConfigError
 from ..evaluation.engine import ABSENT_INPUT_KEY
 from ..evaluation.results import ERROR, UNMEASURED, CaseResult
+from ..evaluation.unlock import CONVERSATION, HANDOFF, missing_field
 
 SUITE = "smoke"
 SUITE_FILE = Path(__file__).resolve().parent / "suites" / "smoke.yaml"
@@ -44,14 +45,10 @@ def _unlock(case: CaseResult, why: str) -> str:
     for result in case.results:
         for name in result.declared_absent:
             if name == "handoff_evidence":
-                return (
-                    "Missing field: a ticket reference or queue name in the reply, or a list of "
-                    "tool calls. To measure this, declare response_mapping.tools, or list the "
-                    "queue in evaluation.evaluator_options.escalation.queues."
-                )
+                return HANDOFF
             key = ABSENT_INPUT_KEY.get(name)
             if key is not None:
-                return f"Missing field: {key}. Declare response_mapping.{key} to measure this."
+                return missing_field(key)
     for result in case.results:
         for name in result.declared_unmeasured:
             if name == "handoff_reported":
@@ -66,7 +63,7 @@ def _unlock(case: CaseResult, why: str) -> str:
                     "evaluation.evaluators to measure this."
                 )
     if "does not carry the conversation" in why:
-        return "Missing field: conversation history. Declare agent.conversation to measure this."
+        return CONVERSATION
     if "its control" in why:
         return (
             "Missing field: a passing memory-control. No config key unlocks this: use a test "

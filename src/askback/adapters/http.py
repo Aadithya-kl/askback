@@ -216,7 +216,9 @@ class HTTPAdapter(AdapterLifecycle):
         self._client: httpx.Client | None = None
 
     @classmethod
-    def from_config(cls, agent: Mapping[str, Any]) -> HTTPAdapter:
+    def from_config(
+        cls, agent: Mapping[str, Any], *, transport: httpx.BaseTransport | None = None
+    ) -> HTTPAdapter:
         """Build from the `agent:` section of your config file."""
         known = {
             "adapter", "url", "timeout_s", "max_attempts", "backoff_s", "headers",
@@ -262,6 +264,7 @@ class HTTPAdapter(AdapterLifecycle):
             conversation=_optional_mapping(agent, "conversation"),
             reply_spans=agent.get("reply_spans"),
             stream=agent.get("stream"),
+            transport=transport,
         )
 
     # ------------------------------------------------------------------ #

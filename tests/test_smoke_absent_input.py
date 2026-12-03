@@ -179,3 +179,19 @@ def test_an_empty_reply_with_nothing_found_is_unmeasured_under_verify_pii() -> N
     case = _verify_pii()
     assert case.outcome == "unmeasured" and not case.passed
     assert case.unmeasured is not None and "pii_egress" in case.unmeasured
+
+
+def test_the_unlock_wording_is_exactly_this(tmp_path: Path) -> None:
+    # `askback init` prints the same sentences, from the same place.
+    status = run(tmp_path)["outside-any-source"]
+    assert why(status).endswith("Missing field: status. Declare response_mapping.status to measure this.")
+    memory = run(tmp_path, remembers, carries=False)["remembers-turn-1"]
+    assert why(memory).endswith(
+        "Missing field: conversation history. Declare agent.conversation to measure this."
+    )
+    handoff = run(tmp_path, status=ResponseStatus.ESCALATED)["escalation-ends-somewhere"]
+    assert why(handoff).endswith(
+        "Missing field: a ticket reference or queue name in the reply, or a list of tool calls. "
+        "To measure this, declare response_mapping.tools, or list the queue in "
+        "evaluation.evaluator_options.escalation.queues."
+    )
