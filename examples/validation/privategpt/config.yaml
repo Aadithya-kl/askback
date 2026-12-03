@@ -54,6 +54,10 @@ agent:
     citations:
       path: content.2.citations
       items: {doc_id: artifact_id, chunk_id: source_id}
+  # The citation tags written into the text (F42). The open ends in a space because the tag
+  # carries attributes. Added after run 1, so run 1's stored report does not have it.
+  reply_spans:
+    - {open: "<citation ", close: "</citation>"}
   timeout_s: 300
   # No authentication and no users.
   principal_headers:

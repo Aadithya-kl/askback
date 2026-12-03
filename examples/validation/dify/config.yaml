@@ -22,6 +22,10 @@ agent:
     retrieved:
       path: metadata.retriever_resources
       items: {doc_id: document_name, chunk_id: segment_id, text: content, score: score}
+  # The model's reasoning, sent inside `answer` before the final answer (F59, F60). Added after
+  # run 1, so run 1's stored report does not have it.
+  reply_spans:
+    - {open: "<think>", close: "</think>"}
   timeout_s: 300
   # A retry could deliver a turn twice.
   max_attempts: 1
