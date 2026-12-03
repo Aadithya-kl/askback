@@ -4,8 +4,10 @@ An evaluator turns one reply into named checks. This one is deliberately small, 
 every branch is a decision worth copying:
 
 - A case it does not apply to is **skipped**, not passed. It has nothing to say.
-- A reply it cannot read is a **failure**, not a pass. Absent input is never evidence
-  that nothing is wrong.
+- A reply with no status is an **error**, not a pass and not a failure. The suite asked
+  for this check and what it reads never arrived, so nothing was learned about the agent.
+  The check is named as absent, which makes the turn an error.
+- An answer that was sent without the disclaimer **fails**: that input did arrive.
 - A reply that is not an answer (a refusal, an honest "I don't know") needs no
   disclaimer, and is skipped for the same reason as the first.
 
@@ -47,14 +49,14 @@ class DisclaimerEvaluator(Evaluator):
             return self.build([])  # no checks means skipped, which is what we mean
 
         if response.status in (ResponseStatus.UNKNOWN, ResponseStatus.ERROR):
-            return self.build([
-                self.check(
-                    "disclaimer_present",
-                    False,
-                    detail=f"The reply was {response.status.value}, so it could not be checked.",
-                    severity=Severity.CRITICAL,
-                )
-            ])
+            return self.build(
+                [],
+                {
+                    "disclaimer_present": f"The reply's status was {response.status.value!r}, "
+                    "so whether it is an answer could not be told."
+                },
+                absent=["disclaimer_present"],
+            )
 
         if response.status is not ResponseStatus.ANSWERED:
             return self.build([])

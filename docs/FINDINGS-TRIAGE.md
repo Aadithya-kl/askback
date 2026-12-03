@@ -978,10 +978,10 @@ and 16 check verdicts moved over 9 runs, all in HR. `docs/VALIDATION.md`, "F55".
 
 ---
 
-## 14. F57 and F58: found beside F56, 2026-12-02. F57 fixed, F58 OPEN
+## 14. F57 and F58: found beside F56, 2026-12-02. Both fixed
 
-Both came out of F56's verdict test (`tests/test_list_reads.py`), which excluded them by name (F58 still is). Both
-reproduced on a scripted reply. **F58 is not fixed; F57 is (below).** Neither was measured moving a
+Both came out of F56's verdict test (`tests/test_list_reads.py`), which excluded them by name until
+each was fixed. Both reproduced on a scripted reply. **Both are fixed (below).** Neither was measured moving a
 verdict in any of the 8 suites.
 
 **F57. `citations_resolve` reads as a failing check with no manifest.** The module notes say a turn
@@ -997,4 +997,7 @@ the counts do not. The same `_skipped` helper serves the other cases in which no
 `disclaimer_present` failure when the status is `unknown` or `error`: "The reply was unknown, so it
 could not be checked." By Decision 1 that is absent input for a check the suite asked for, so an
 error. Its docstring teaches the opposite ("A reply it cannot read is a **failure**"), to anyone
-copying it. `tests/test_list_reads.py` holds this example to the list rule, not to the verdict rule.
+copying it. `tests/test_list_reads.py` held this example to the list rule, not to the verdict rule.
+*Fixed 2026-12-02*: `disclaimer_present` is named as absent, so the turn is an error. A sent answer
+without the disclaimer still fails. The test now holds the example to both rules.
+`docs/VALIDATION.md`, "F58".

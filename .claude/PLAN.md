@@ -849,8 +849,9 @@ the step resumes: F42 first, then F40 (which needs F42 before its 0.55 is judged
   checks. It is now an unmeasured check with no row, on all four paths of `_skipped`. Moved: 0 cases,
   0 checks over 9 runs; failing-check rows PrivateGPT 8 → 5, Dify 11 → 9. HR unchanged, no re-save.
   `docs/VALIDATION.md`, "F57".
-- **F58** — *added 2026-12-02.* OPEN, not fixed. The example custom evaluator fails CRITICALLY when
-  the agent sends no status; Decision 1 says error. `docs/FINDINGS-TRIAGE.md` section 14.
+- **F58** — *added 2026-12-02. Fixed 2026-12-02.* The example custom evaluator failed CRITICALLY when
+  the agent sent no status; Decision 1 says error. The check is now named as absent, so the turn is
+  an error. Moved over 9 runs: 0 cases, 0 checks. Test-verified. `docs/VALIDATION.md`, "F58".
 - **F61** — *added 2026-12-02. Fixed 2026-12-02.* A read timeout was reported as "unreachable": the
   agent was reached and was slow. It now says it timed out, with the limit and the elapsed time.
   Moved over 9 runs: 0 cases, 0 checks. Test-verified; no new Dify run.

@@ -85,6 +85,10 @@ config key, an endpoint or a report field, and when it does the entry says so.
 - **A slow reply was reported as "unreachable" (F61).** The `http` adapter's error for a timeout now
   says it timed out, with `timeout_s` and how long the last attempt took. "Unreachable" is kept for a
   connection that was refused or failed. The case is an error, as before. No timeout value changed.
+- **The example custom evaluator failed an agent that sent no status (F58).** Its check was asked for
+  and its input never arrived, so the case is now an **error**. The example and
+  `docs/writing-an-evaluator.md` taught the opposite: if you copied it, change yours. An answer sent
+  without the disclaimer still fails. 0 verdicts moved in 9 runs.
 - **The heuristic judge reported `correctness` as `reasoning` (F55).** When the reference answer had
   no figures, `reasoning` copied the `correctness` score, which counted twice in the mean. It is now
   unmeasured and left out of the mean. 0 case verdicts and 16 check verdicts moved in 9 runs, all in

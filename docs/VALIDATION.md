@@ -1208,8 +1208,8 @@ lists. It could not have caught this, for three reasons:
 
 The file now also checks the verdict: each expectation, on a reply that is only text, must not
 fail, and the ones that need a field must be errors. A new expectation fails the test until it is
-classified. It does not cover the example custom evaluator. It left out `citations_resolve`, which
-failed when no manifest was configured, until F57 (below).
+classified. It left out `citations_resolve`, which failed when no manifest was configured, until
+F57, and the example custom evaluator until F58 (both below).
 
 **Verdicts moved**, fresh runs of the 8 suites before (`ee46ac6`) and after, each in its own
 process. Two runs of the "before" code agreed exactly.
@@ -1414,6 +1414,18 @@ All 9 exit codes are unchanged. HR 80 of 101, 1 unmeasured, 28 critical, so no b
 
 Verified by tests over real sockets: an agent that accepts and never answers, and a refused
 connection. Not by a new Dify run. Dify's stored report keeps the old words.
+
+### F58 (2026-12-02): the example evaluator errors when no status was sent
+
+`examples/custom-evaluator/disclaimer.py` failed CRITICALLY when the status was `unknown` or `error`.
+The suite asked for that check and its input never arrived, so by Decision 1 it is an error. The
+check is now named as absent. Its docstring and `docs/writing-an-evaluator.md` taught the failure;
+both now teach the error. A sent answer without the disclaimer still fails. The verdict test in
+`tests/test_list_reads.py` now covers the example.
+
+**Verdicts moved**, `scripts/verdict_moves.py`, parent commit to this one, 9 runs: **0 cases, 0 checks.**
+All 9 exit codes are unchanged. The custom-evaluator run did not move because each of its replies
+states a status. HR 80 of 101, 1 unmeasured, 28 critical, so no baseline re-save. Test-verified only.
 
 ## Reading a stored report against a fresh load
 

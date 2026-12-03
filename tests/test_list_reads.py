@@ -235,8 +235,6 @@ def _verdicts(expect: Expectations) -> tuple[dict[str, bool], set[str]]:
     checks: dict[str, bool] = {}
     absent: set[str] = set()
     for name, cls in _EVALUATORS.items():
-        if name == "disclaimer":  # the example: not asked for by an expectation, its own rule
-            continue
         response = ChatResponse(reply="Refunds take 30 days.", conversation_id="conv-1")
         result = cls(**_OPTIONS.get(name, {})).evaluate(case, turn, response)
         checks.update({c.name: c.passed for c in result.checks})

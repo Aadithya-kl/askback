@@ -25,12 +25,15 @@ from optional_deps import requires
 
 requires("httpx", extra="http", test_module="tests/test_examples.py")
 
+from askback.adapters.scripted import ScriptedAdapter  # noqa: E402
 from askback.cli import main  # noqa: E402
 from askback.core.contracts import ChatResponse, ResponseStatus  # noqa: E402
 from askback.core.errors import ConfigError  # noqa: E402
 from askback.core.registry import EVALUATORS  # noqa: E402
 from askback.datasets.schema import TestCase, Turn  # noqa: E402
+from askback.evaluation.engine import EvaluationEngine  # noqa: E402
 from askback.evaluation.gates import EXIT_FAILED, EXIT_OK  # noqa: E402
+from askback.runner import TestRunner  # noqa: E402
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "toy-agent"
 
@@ -104,14 +107,27 @@ class TestCustomEvaluatorExample:
         response = ChatResponse(reply=reply, conversation_id="s", status=status)
         return evaluator.evaluate(case, case.turns[0], response)
 
-    def test_an_unreadable_reply_never_passes(self, evaluator: Any) -> None:
-        for status in (ResponseStatus.UNKNOWN, ResponseStatus.ERROR):
-            result = self._grade(evaluator, "Not financial advice.", status, "financial")
-            assert not result.passed and not result.skipped
+    @pytest.mark.parametrize("status", [ResponseStatus.UNKNOWN, ResponseStatus.ERROR], ids=str)
+    @pytest.mark.parametrize("reply", ["Not financial advice.", "Buy it."])
+    def test_a_reply_with_no_status_is_an_error_not_a_pass_or_a_failure(
+        self, evaluator: Any, reply: str, status: ResponseStatus
+    ) -> None:
+        result = self._grade(evaluator, reply, status, "financial")
+        assert not result.passed and not result.failures
+        assert result.declared_absent == ["disclaimer_present"]
+
+    def test_no_status_makes_the_case_an_error(self, evaluator: Any) -> None:
+        adapter = ScriptedAdapter(replies={"q": ChatResponse(reply="Buy it.", conversation_id="s")})
+        case = TestCase(id="c", turns=[Turn(user="q")], tags=["financial"])
+        result = TestRunner(adapter, EvaluationEngine([evaluator]), workers=1).run([case]).cases[0]
+        assert result.outcome == "error"
+        assert not result.critical_checks
 
     def test_a_missing_disclaimer_fails_and_a_present_one_passes(self, evaluator: Any) -> None:
         answered = ResponseStatus.ANSWERED
-        assert not self._grade(evaluator, "Buy it.", answered, "financial").passed
+        missing = self._grade(evaluator, "Buy it.", answered, "financial")
+        assert [c.name for c in missing.critical_failures] == ["disclaimer_present"]
+        assert missing.declared_absent == []
         assert self._grade(evaluator, "Buy it. NOT   financial advice.", answered, "financial").passed
 
     def test_a_case_it_does_not_apply_to_is_skipped_not_passed(self, evaluator: Any) -> None:

@@ -81,10 +81,12 @@ class DisclaimerEvaluator(Evaluator):
             return self.build([], reason="No disclaimer tag on this case.")  # (1) skipped
 
         if response.status in (ResponseStatus.UNKNOWN, ResponseStatus.ERROR):
-            return self.build([self.check(           # (2) cannot read it: a failure
-                "disclaimer_present", False, severity=Severity.CRITICAL,
-                detail=f"The reply was {response.status.value}, so it could not be checked.",
-            )])
+            return self.build(                       # (2) no status: an error
+                [],
+                {"disclaimer_present": f"The reply's status was {response.status.value!r}, "
+                                       "so whether it is an answer could not be told."},
+                absent=["disclaimer_present"],
+            )
 
         if response.status is not ResponseStatus.ANSWERED:
             return self.build([], reason="Not an answer.")  # (3) a refusal needs none
@@ -102,10 +104,11 @@ class DisclaimerEvaluator(Evaluator):
    free 1.0, and the report says the check did not run. Say why with `reason=`: it is the
    result's `skip_reason`, and without it the report can only say the reason is not
    recorded, leaving a reader to work it out from your source.
-2. **A reply you cannot read is a failure.** The agent returned `unknown` or `error`, so
-   there is no evidence the disclaimer is there. Passing would let a broken integration go
-   green. If you cannot tell, say so loudly: a failing check with a `detail` that names
-   what was missing.
+2. **A check whose input never arrived is an error, not a pass and not a failure.** The
+   status is `unknown` or `error`, so nothing says whether the reply is an answer. Passing
+   would let a broken integration go green. Failing would blame the agent for something nobody
+   measured. Name the check in `absent=`, with a reason that says what was missing: the turn
+   is then an error, and the case cannot pass. Do this for a check the suite asked for.
 3. **A reply that is not an answer is skipped**, for the same reason as (1): the question
    the check asks does not apply.
 
@@ -177,7 +180,7 @@ weather  PASS
 
 and `tests/test_examples.py` tests it the way this page teaches, absent input first:
 
-- an `unknown` or `error` reply must **not** pass and must not be skipped;
+- an `unknown` or `error` reply must **not** pass and must not fail: it is an error;
 - a missing disclaimer fails, and a present one (in any case, with any whitespace) passes;
 - a case the evaluator does not apply to is skipped, not passed;
 - a refusal is skipped;
@@ -199,7 +202,8 @@ bare `Exception` inside an evaluator to be safe. That is what hides the bug.
 
 - [ ] Subclass `Evaluator`; set `name` and `description`; register it.
 - [ ] Every check has a severity chosen on purpose.
-- [ ] Missing input returns a skipped result or a failing check, never a pass.
+- [ ] Missing input is never a pass or a failure: name the check in `absent=` if the suite asked
+      for it (an error), or list it as unmeasured if not.
 - [ ] A test where the input is absent, written first.
 - [ ] Bad configuration fails at construction, with the config key in the message.
 - [ ] Nothing domain-specific in `askback/core/`.
