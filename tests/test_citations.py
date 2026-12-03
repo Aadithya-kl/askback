@@ -148,11 +148,11 @@ class TestSkippedNeverPassed:
     def test_with_no_manifest_it_skips_and_says_why(self) -> None:
         result = self._evaluate(CitationExistenceEvaluator(), "Chapter 5: Leave Policy")
         assert result.skipped and not result.passed
-        assert "no citation manifest is configured" in result.checks[0].detail
+        assert "no citation manifest is configured" in result.unmeasured["citations_resolve"]
 
     def test_a_reply_with_no_readable_citation_is_not_a_pass(self, manifest: Manifest) -> None:
         result = self._evaluate(CitationExistenceEvaluator(manifest=manifest), "Employees get 24 days.")
-        assert result.skipped and result.checks[0].name == "citations_found"
+        assert result.skipped and list(result.unmeasured) == ["citations_found"]
 
     def test_a_turn_that_did_not_ask_is_left_alone(self, manifest: Manifest) -> None:
         result = self._evaluate(
@@ -167,6 +167,43 @@ class TestSkippedNeverPassed:
 
         citation = next(r for r in results if r.evaluator == "citation_existence")
         assert citation.skipped and not citation.passed
+
+    @pytest.mark.parametrize(
+        ("name", "with_manifest", "only_source", "reply"),
+        [
+            ("citations_resolve", False, False, "See Chapter 2."),
+            ("citations_found", True, False, "Employees get 24 days."),
+            ("citations_attributed", True, False, "See Chapter 19."),
+            (
+                "citations_resolved",
+                True,
+                True,
+                "This information is found in Section 99 of the Larkspur Ingest API Reference.",
+            ),
+        ],
+    )
+    def test_nothing_verified_is_not_listed_as_a_failing_check(
+        self, manifest: Manifest, name: str, with_manifest: bool, only_source: bool, reply: str
+    ) -> None:
+        # F57: nothing was verified, so nothing failed. The case is held unmeasured all the same.
+        evaluator = CitationExistenceEvaluator(
+            manifest=manifest if with_manifest else None, only_source=only_source
+        )
+        adapter = ScriptedAdapter(replies={"q": ChatResponse(reply=reply, conversation_id="c")})
+        # The met fact gives the turn a passing score, so only the citation check holds the case.
+        expect = Expectations(verify_citations=True, required_facts=[reply])
+        case = TestCase(id="c", turns=[Turn(user="q", expect=expect)])
+        engine = EvaluationEngine([evaluator, RuleBasedEvaluator()])
+        report = TestRunner(adapter, engine, workers=1).run([case])
+
+        (result,) = report.cases[0].results[:1]
+        assert result.skipped and result.evaluator == "citation_existence"
+        assert name not in report.failing_checks()
+        assert name not in {c.name for c in report.cases[0].failed_checks}
+        assert report.cases[0].outcome == "unmeasured"
+        assert f"citation_existence.{name}" in (report.cases[0].unmeasured or "")
+        # Not dropped: the check is still named, with its reason.
+        assert result.unmeasured[name] and result.skip_reason == result.unmeasured[name]
 
     def test_a_real_failure_is_critical_and_fails_the_turn(self, manifest: Manifest) -> None:
         adapter = ScriptedAdapter(replies={}, default=ChatResponse(reply="See Chapter 19.", conversation_id="c"))
@@ -271,16 +308,15 @@ class TestACitationOfAnotherDocumentNeverPasses:
     def test_a_chapter_of_no_named_document_is_skipped_with_a_reason(self, manifest: Manifest) -> None:
         result = self._evaluate("See Chapter 19.", manifest)
         assert result.skipped and not result.passed
-        (check,) = result.checks
-        assert check.name == "citations_attributed"
-        assert "Harborview Staff Handbook 2025" in check.detail
+        assert list(result.unmeasured) == ["citations_attributed"]
+        assert "Harborview Staff Handbook 2025" in result.unmeasured["citations_attributed"]
 
     # --- wrong input: a citation of another document ------------------------------------- #
 
     def test_the_privategpt_reply_does_not_pass(self, kestrel: Manifest) -> None:
         result = self._evaluate(FERNHILL_REPLY, kestrel)
         assert result.skipped and not result.passed
-        assert result.checks[0].name == "citations_attributed"
+        assert list(result.unmeasured) == ["citations_attributed"]
 
     def test_a_chapter_the_other_document_does_not_have_does_not_pass(self, kestrel: Manifest) -> None:
         result = self._evaluate(FERNHILL_REPLY.replace("Chapter 2", "Chapter 5"), kestrel)
@@ -292,7 +328,7 @@ class TestACitationOfAnotherDocumentNeverPasses:
         reply = FERNHILL_REPLY.replace("**Chapter 2**", "Chapter 2 of the Fernhill Community Garden Rulebook")
         result = self._evaluate(reply, kestrel)
         assert result.skipped and not result.passed
-        assert "Fernhill Community Garden Rulebook" in result.checks[0].detail
+        assert "Fernhill Community Garden Rulebook" in result.unmeasured["citations_attributed"]
 
     def test_another_edition_is_another_document(self, manifest: Manifest) -> None:
         # Its pages exist in the 2025 edition; that says nothing about the 2024 one.
@@ -341,7 +377,7 @@ class TestACitationOfAnotherDocumentNeverPasses:
         reply = "This information is found in Section 99 of the Larkspur Ingest API Reference."
         result = self._evaluate(reply, manifest, only_source=True)
         assert result.skipped and not result.passed
-        assert result.checks and result.checks[0].name == "citations_resolved"
+        assert list(result.unmeasured) == ["citations_resolved"]
 
     # --- configuration ----------------------------------------------------------------- #
 

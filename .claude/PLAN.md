@@ -843,9 +843,11 @@ the step resumes: F42 first, then F40 (which needs F42 before its 0.55 is judged
   when the agent sent no route or intent; Decision 1 says error. Moved: PrivateGPT replay 1 case
   (fail → error) and 1 check; 0 in the other 7 suites. HR unchanged, no re-save.
   `docs/VALIDATION.md`, "F56".
-- **F57** — *added 2026-12-02.* OPEN, not fixed. `citation_existence` with no manifest: skipped and
-  unmeasured, as its notes say, but its `citations_resolve` row reads `passed: false` and is counted
-  among failing checks. `docs/FINDINGS-TRIAGE.md` section 14.
+- **F57** — *added 2026-12-02. Fixed 2026-12-02.* `citation_existence` with no manifest was skipped and
+  unmeasured, but its `citations_resolve` row read `passed: false` and was counted among failing
+  checks. It is now an unmeasured check with no row, on all four paths of `_skipped`. Moved: 0 cases,
+  0 checks over 9 runs; failing-check rows PrivateGPT 8 → 5, Dify 11 → 9. HR unchanged, no re-save.
+  `docs/VALIDATION.md`, "F57".
 - **F58** — *added 2026-12-02.* OPEN, not fixed. The example custom evaluator fails CRITICALLY when
   the agent sends no status; Decision 1 says error. `docs/FINDINGS-TRIAGE.md` section 14.
 - **F61** — *added 2026-12-02.* OPEN, not fixed. A read timeout is reported as "unreachable": the

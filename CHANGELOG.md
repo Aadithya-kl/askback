@@ -78,6 +78,10 @@ config key, an endpoint or a report field, and when it does the entry says so.
   Both are declared, so with no input the case is now an **error**, as with status, lists and
   citations (F9, F36). A route or intent that was sent and is wrong still fails. On the PrivateGPT
   replay 1 case moves from fail to error; nothing else moved in the 8 suites measured.
+- **A citation check that verified nothing was listed as failing (F57).** With `verify_citations`
+  and no manifest, or a reply in which nothing could be verified, the skipped result held a check
+  row with `passed: false`. It is now an unmeasured check, with its reason and no row. The case
+  outcome is the same. 0 verdicts moved in 9 runs; 5 failing-check rows became unmeasured.
 - **A check passed on an empty list (F54).** `tenant_isolation` passed on a `retrieved` list sent
   empty: on Onyx, after its search timed out, "no cross-tenant documents retrieved" was true of
   nothing and said nothing about the ACL. It is now unmeasured, with a reason distinct from no

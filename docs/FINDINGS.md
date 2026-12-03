@@ -920,7 +920,7 @@ All open on 2026-12-02 unless said. None was re-run for this report, except F57 
 | S1, S2, S4, S5, S6 | Suite edits not yet made; S2 (`expected_status` on 15 Ollama cases) still accounts for most failing Ollama cases |
 | A1 to A13 | Agent behaviours recorded as no harness work |
 | F61 | Open; section 3.3. F62 and F63 are Dify behaviours ("What the agents did"); F64 and F65 are suite flaws (section 4.12) |
-| F57 | `citation_existence` with `verify_citations` and no manifest: the result is skipped and the case unmeasured, as its notes say, but it carries a `citations_resolve` row with `passed: false` (WARNING), which the report counts among failing checks. *Re-run* on a scripted reply, 2026-12-02 |
+| F57, **fixed 2026-12-02** | `citation_existence` with `verify_citations` and no manifest carried a `citations_resolve` row with `passed: false`, counted among failing checks. It is now an unmeasured check with no row (`docs/VALIDATION.md`, "F57") |
 | F58 | The example custom evaluator (`examples/custom-evaluator/disclaimer.py`) fails CRITICALLY on a tagged case when the agent sends no status; by Decision 1 a declared expectation with no input is an error, and its own docstring calls an unreadable reply a failure. *Re-run* on a scripted reply, 2026-12-02. No suite of the 8 was measured moving |
 
 ### 4.17 Side effects have never been graded on a real agent
@@ -982,7 +982,7 @@ endpoints (section 1.2, 2.1, 2.2), not every link between.
 ### 4.22 The fixes bought honesty at the price of coverage
 
 Turning false passes into "unmeasured" is the point, and it has a cost the numbers show. *Re-run:* the
-PrivateGPT replay lists **209 checks as unmeasured** beside 207 check results that reached a verdict
+PrivateGPT replay lists **209 checks as unmeasured** (212 since F57) beside 207 check results that reached a verdict
 (202 pass, 5 fail), and the Onyx replay **172 unmeasured** beside 72 (67 pass, 5 fail); the
 unmeasured counts are the tool's summary and the pass and fail counts a tally of the report's
 case-level results, so the two are not the same base. On Onyx the harness now says nothing about more checks than

@@ -1208,8 +1208,8 @@ lists. It could not have caught this, for three reasons:
 
 The file now also checks the verdict: each expectation, on a reply that is only text, must not
 fail, and the ones that need a field must be errors. A new expectation fails the test until it is
-classified. It does not cover the example custom evaluator, or `citations_resolve`, which fails
-when no manifest is configured.
+classified. It does not cover the example custom evaluator. It left out `citations_resolve`, which
+failed when no manifest was configured, until F57 (below).
 
 **Verdicts moved**, fresh runs of the 8 suites before (`ee46ac6`) and after, each in its own
 process. Two runs of the "before" code agreed exactly.
@@ -1225,6 +1225,29 @@ process. Two runs of the "before" code agreed exactly.
 - `expected_intent`: 0 moves in the 8 suites. Test-verified only.
 
 **No baseline re-save:** nothing in HR moved, so there is nothing to save.
+
+### F57 (2026-12-02): a citation check that verified nothing is not a failing check
+
+A turn with `verify_citations` and no manifest was skipped and its case unmeasured, as it should be.
+But the result held a `citations_resolve` row with `passed: false`, so `failed_checks` and
+`failing_checks()` listed it. The same helper, `_skipped`, makes `citations_found`,
+`citations_attributed` and `citations_resolved`, and did the same. All four are now unmeasured
+checks, with the reason and no check row.
+
+**Verdicts moved**, `scripts/verdict_moves.py`, parent commit to this one, 9 runs: **0 cases, 0 checks.**
+All 9 exit codes and all case scores are unchanged. HR 80 of 101, 1 unmeasured, 28 critical, so no
+baseline re-save.
+
+**What did change**, counted from the same 9 runs' reports:
+
+| Run | `citations_attributed` in `failing_checks` | All `failing_checks` rows | `unmeasured_checks` |
+|---|---|---|---|
+| PrivateGPT | 3 to 0 | 8 to 5 | 209 to 212 |
+| Dify | 2 to 0 | 11 to 9 | 194 to 196 |
+| The other 7 | 0 | unchanged | unchanged |
+
+`citations_resolve`, `citations_found` and `citations_resolved` are in no run's list, before or
+after. They are test-verified only. A stored report keeps its old rows.
 
 ### F35 (2026-12-02): tried the structured-citation route, deferred to 4.1
 

@@ -973,10 +973,10 @@ mean; that is to be measured across the 8 suites when it is taken. No count is c
 
 ---
 
-## 14. F57 and F58: found beside F56, 2026-12-02. OPEN
+## 14. F57 and F58: found beside F56, 2026-12-02. F57 fixed, F58 OPEN
 
-Both came out of F56's verdict test (`tests/test_list_reads.py`), which excludes them by name. Both
-reproduced on a scripted reply. **Not fixed; no `src/` change.** Neither was measured moving a
+Both came out of F56's verdict test (`tests/test_list_reads.py`), which excluded them by name (F58 still is). Both
+reproduced on a scripted reply. **F58 is not fixed; F57 is (below).** Neither was measured moving a
 verdict in any of the 8 suites.
 
 **F57. `citations_resolve` reads as a failing check with no manifest.** The module notes say a turn
@@ -986,6 +986,7 @@ WARNING check row with `passed: false` inside that skipped result, and `CaseResu
 and `RunReport.failing_checks()` return it, so the run lists `citations_resolve` among its top
 failing checks for a manifest nobody configured. The verdict follows the notes; the check row and
 the counts do not. The same `_skipped` helper serves the other cases in which nothing was verified.
+*Fixed 2026-12-02*, all of them: an unmeasured check, no check row. `docs/VALIDATION.md`, "F57".
 
 **F58. The example custom evaluator fails on an absent status.** `disclaimer.py` returns a CRITICAL
 `disclaimer_present` failure when the status is `unknown` or `error`: "The reply was unknown, so it

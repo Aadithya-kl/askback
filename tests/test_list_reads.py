@@ -272,9 +272,7 @@ def test_a_declared_expectation_with_no_input_never_fails(field: str) -> None:
     declared, absent_check = _EXPECTED[field]
     checks, absent = _verdicts(Expectations(**declared))
 
-    # `citations_resolve` fails on a manifest nobody configured: the suite's own input, which is
-    # not something an agent sends.
-    failed = {name for name, passed in checks.items() if not passed} - {"citations_resolve"}
+    failed = {name for name, passed in checks.items() if not passed}
     assert not failed
     if absent_check is not None:
         assert absent_check in absent and absent_check not in checks

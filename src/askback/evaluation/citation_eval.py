@@ -566,14 +566,17 @@ def unconfigured_result() -> EvalResult:
 
 def _skipped(name: str, detail: str) -> EvalResult:
     """Asked for and not done. Reached only when the turn set `verify_citations`, so the
-    check is one the case declared, and the turn cannot pass without it (F49)."""
-    check = Evaluator.check(name, False, detail=detail, expected="a citation to verify")
+    check is one the case declared, and the turn cannot pass without it (F49).
+
+    Unmeasured, with no check row: a row with `passed: false` was counted among the failing
+    checks, for something nobody verified (F57)."""
     return EvalResult(
         evaluator=CITATION_EXISTENCE,
         score=None,
         passed=False,
-        checks=[check],
         skipped=True,
+        unmeasured={name: detail},
+        skip_reason=detail,
         declared_unmeasured=[name],
     )
 
