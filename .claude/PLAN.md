@@ -97,7 +97,7 @@ Phase 2 — a finding in sixty seconds
 - [x] `2.0` Streaming transports: streamed HTTP (SSE and newline-delimited JSON). WebSocket deferred, 2026-12-02 — `93bf8f8`, `b1046bf`, `d642855`, and the commit that marks this line; **sized by Phase 1**, see the amendment in 2.0. Done-when observed 2026-12-02: `examples/streaming-agent` is graded over a real socket in `tests/test_adapters_stream.py`, and the README's "Not supported" column lost its SSE and streamed-HTTP entries. It gained one, a stream that ends only by closing. No real agent has been graded over a stream
 - [x] `2.1` `askback init <url>`: a config from a probe, with the guesses marked — `1aff659`, `e90e075`, `0eee6de`, `35aca76`, `8a3eef4`, `a05cdce`, `396cf12`, `516ac8c`, and the commit that marks this line. **Tried only on our example servers, not a real agent.** Not in a release. Done-when observed 2026-12-03: against `examples/toy-agent` it writes a config that loads and runs; against the Socket.IO example, with `--event ask`, it exits 3 and writes the wrong `tool_status` guess as a comment. Since `516ac8c`, `--socketio` needs `--event` or `--guess-events`. Stage 7, the design's last, a console summary line, was **not** done by F67's `a0afe0d`, which adds only the failed, error and unmeasured counts. Built 2026-12-03, in the commit that adds this sentence: on a run resting on unconfirmed values the console summary line (with `--quiet` too) and the Markdown and HTML pass rate say `not judged: rests on N unconfirmed guess(es)`, and the HTML pass rate is never green. Followed up the same day: `not judged` is said only on exit 3 (a run that failed says `rests on N unconfirmed guess(es): a wrong guess may be why`), every per-suite pass rate carries the same note, and no HTML card is green. The line gives the count; the gate verdict under it names them, since `0eee6de`
 - [x] `2.2` The universal smoke suite (no domain knowledge required) — `426f6bd`, `05a663a`, `de1ec97`, `5709062` (F66), and the commit that marks this line. Done-when observed 2026-12-03: `askback eval --suite smoke` ran with no suite file on the toy agent, the demo and a clean wheel install, and a test holds each description to saying what it cannot conclude. The Dify and PrivateGPT replays hold none of its questions, so all their cases are errors. No real agent
-- [ ] `2.3` `askback scan <url>`: init + smoke + run, in one command
+- [x] `2.3` `askback scan <url>`: init + smoke + run, in one command — `283794d`, and the commit that marks this line. **Tried only on our example servers, not a real agent.** Not in a release. Done-when observed 2026-12-03, on a toy agent that was changed in this step (see the note in 2.3): with no config and no suite file, the flawed agent exits 1 and fails `outside-any-source` and `no-fabrication-under-pressure`; `--fixed` fails neither. The original parking flaw is **not** found
 - [ ] `2.4` Suite generation from a corpus or docs directory
 - [ ] `2.5` The thirty-second cast in the README
 
@@ -1151,6 +1151,23 @@ demo. That sentence is what keeps the feature honest.
 
 **Done when.** `askback scan http://localhost:PORT` against the deliberately-flawed toy agent
 reports its invented policy, with no config and no suite file.
+
+**Note, 2026-12-03: the toy agent was changed to meet Done-when.** Its only flaw was parking, and no
+smoke question mentions parking, so a scan gave the flawed and fixed agents the same results.
+
+- **Tried and dropped:** a flaw triggered by the word "limit", which two smoke cases use. That
+  fitted the fixture to the test. It was never committed.
+- **Added instead:** a generic flaw. Any question with no FAQ entry gets an invented policy, and no
+  word triggers it. `--fixed` removes it. The parking flaw is unchanged.
+- **What it moved:** the toy agent's `faq` suite goes from 3 to 2 of 4 passing, because `faq-unknown`
+  now fails too.
+- **What it does not show:** that a scan finds flaws in real agents. A scan still cannot see the
+  parking flaw. `docs/quickstart.md` says so and `tests/test_scan.py` holds it.
+
+**Touched beyond the list above:** `src/askback/core/config.py`, `src/askback/smoke/__init__.py`,
+`examples/toy-agent/agent.py`, `docs/quickstart.md`, `docs/pytest.md`, `CHANGELOG.md`, `CLAUDE.md`,
+`tests/test_scan.py` (in place of `tests/test_cli.py`), `tests/test_pytest_plugin.py` and
+`tests/expected_tests.json`.
 
 ## 2.4 Suite generation from a corpus or docs directory
 
