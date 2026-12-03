@@ -2,31 +2,18 @@
 description: Run every gate CI runs, in CI's order, and report only what failed.
 ---
 
-Run the full gate. No code changes in this command — if something fails, report it and stop.
+Run the gate as its own command, with nothing joined to it:
 
 ```bash
-ruff check src tests tools examples
-mypy src
-pytest --strict-env
-askback eval                                   # built-in demo: must pass, 8/8
-askback --config examples/hr/config.yaml eval  # HR example: must be RED, exit 1
+scripts/gate.sh
 ```
 
-Then the install path, which the `wheel` job checks on every pull request and which local
-development never exercises:
+It takes more than five minutes. The list of checks is in the script and nowhere else. No code
+changes in this command: if something fails, report it and stop.
 
-```bash
-python -m build --wheel --outdir /tmp/dist
-python -c "
-import glob, zipfile
-n = zipfile.ZipFile(glob.glob('/tmp/dist/*.whl')[0]).namelist()
-assert any(x.endswith('askback/demo/suites/demo.yaml') for x in n), 'demo suite missing'
-bad = [x for x in n if x.split('/')[0] == 'askback_sim']
-assert not bad, f'the simulator is in the wheel: {bad[:3]}'
-print('wheel ok')"
-python -m venv /tmp/clean && /tmp/clean/bin/pip -q install /tmp/dist/*.whl
-mkdir -p /tmp/empty && cd /tmp/empty && /tmp/clean/bin/askback eval --quiet --format json
-```
+On a clean tree, a pass records the commit that passed, and the hook in `.claude/settings.json`
+refuses to push any other. `PASSED, NOT MARKED` means the checks passed on something that is not a
+commit, so it cannot be pushed. It runs one Python version; CI runs five.
 
 ## What each result means
 
