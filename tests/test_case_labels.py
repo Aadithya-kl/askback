@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from askback.cli import _print_summary, _progress
+from askback.core.contracts import Severity
 from askback.evaluation.base import Check, EvalResult
 from askback.evaluation.gates import pass_rate_gate, suite_floor_gates
 from askback.evaluation.regression import Baseline
@@ -257,15 +258,25 @@ def test_a_skipped_result_lists_no_failing_check_in_json(tmp_path: Path) -> None
     assert failed.failing_checks() == {"required_facts": 1}
 
 
-def test_a_skipped_result_lists_no_failing_check_in_the_workbook(tmp_path: Path) -> None:
+@pytest.mark.parametrize("severity", [Severity.WARNING, Severity.CRITICAL])
+def test_the_workbook_marks_a_skipped_row_and_reddens_only_a_failure(severity: Severity, tmp_path: Path) -> None:
     openpyxl = requires("openpyxl", extra="excel", test_module="tests/test_case_labels.py")
-    graded = EvalResult("rule_based", score=0.0, passed=False, checks=[MISS])
-    paths = write_reports(
-        _run(_case(unmeasured="no history", results=[_marker(), graded])), tmp_path, formats=("xlsx",)
-    )
+    marker = Check(name="conversation_not_carried", passed=False, score=0.0, severity=severity)
+    skipped = EvalResult("conversation", checks=[marker], skipped=True, skip_reason="no history was sent")
+    ok = Check(name="expected_route", passed=True, score=1.0)
+    graded = EvalResult("rule_based", score=0.5, passed=False, checks=[MISS, ok])
+    run = _run(_case(unmeasured="no history", results=[skipped, graded]))
+    paths = write_reports(run, tmp_path, formats=("xlsx",), redaction="full")
     sheet = openpyxl.load_workbook(paths["xlsx"])["Checks"]
     rows = [dict(zip([c.value for c in sheet[1]], r, strict=True)) for r in sheet.iter_rows(min_row=2)]
-    assert [(r["check"].value, r["check"].fill.fgColor.rgb) for r in rows] == [("required_facts", "00FDE0E0")]
+    assert [(r["check"].value, r["outcome"].value, r["skip_reason"].value) for r in rows] == [
+        ("conversation_not_carried", "skipped", "no history was sent"),
+        ("required_facts", "fail", None),
+        ("expected_route", "pass", None),
+    ]
+    # Every cell of the row: one red cell in a skipped row still reads as a finding.
+    red = {r["check"].value: {c.fill.fgColor.rgb == "00FDE0E0" for c in r.values()} for r in rows}
+    assert red == {"conversation_not_carried": {False}, "required_facts": {True}, "expected_route": {False}}
 
 
 def test_the_by_evaluator_column_says_it_counts_results() -> None:

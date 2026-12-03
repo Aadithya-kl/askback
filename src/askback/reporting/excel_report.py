@@ -13,7 +13,15 @@ from typing import Any
 
 from ..core.errors import AskbackError
 from ..core.logging import get_logger
-from ..evaluation.results import FAIL, NOT_MEASURED, RunReport, is_split, rounded, shown_failed
+from ..evaluation.results import (
+    FAIL,
+    NOT_MEASURED,
+    PASS,
+    RunReport,
+    is_split,
+    rounded,
+    shown_failed,
+)
 from .redaction import DEFAULT_MODE, redacted
 
 log = get_logger(__name__)
@@ -23,7 +31,8 @@ _CASE_HEADERS = [
     "latency_ms", "message", "reply", "tags", "error",
 ]
 _CHECK_HEADERS = [
-    "case_id", "suite", "evaluator", "check", "passed", "score", "severity", "detail",
+    "case_id", "suite", "evaluator", "check", "passed", "outcome", "score", "severity", "detail",
+    "skip_reason",
 ]
 
 
@@ -105,22 +114,21 @@ def write_excel(report: RunReport, path: str | Path, *, redaction: str = DEFAULT
     style_header(checks_sheet, _CHECK_HEADERS)
     for case in report.cases:
         for result in case.results:
-            # A skipped result graded nothing; a red row for its marker read as a finding (F68).
-            if result.skipped:
-                continue
             for check in result.checks:
+                # `passed` is False on a skipped result's marker too, though it graded nothing (F68).
+                outcome = "skipped" if result.skipped else PASS if check.passed else FAIL
                 checks_sheet.append([
-                    case.case_id, case.suite, result.evaluator, check.name,
-                    check.passed, round(check.score, 4), check.severity.value, check.detail,
+                    case.case_id, case.suite, result.evaluator, check.name, check.passed, outcome,
+                    round(check.score, 4), check.severity.value, check.detail, result.skip_reason,
                 ])
-                if not check.passed:
+                if outcome == FAIL:
                     for cell in checks_sheet[checks_sheet.max_row]:
                         cell.fill = fail_fill
 
     for sheet, widths in (
         (summary_sheet, [28, 60]),
         (cases_sheet, [22, 14, 9, 13, 8, 16, 12, 8, 11, 52, 70, 18, 24]),
-        (checks_sheet, [22, 14, 14, 24, 9, 8, 10, 80]),
+        (checks_sheet, [22, 14, 14, 24, 9, 10, 8, 10, 80, 60]),
     ):
         for index, width in enumerate(widths, start=1):
             sheet.column_dimensions[get_column_letter(index)].width = width
