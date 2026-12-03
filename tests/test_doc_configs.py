@@ -5,6 +5,9 @@ is refused at load. A documented config that is refused breaks the first thing a
 (invariant 10's spirit, for the configs that are not the demo). This loads every fenced YAML
 block in the README and `docs/` that names one of those adapters, through the factory a run
 uses. A fragment that names no adapter is not a config and is not loaded.
+
+The config templates are loaded the same way, and must list the principal a case with no `user_id`
+runs as. Without it every such case is an error (F39). `tests/test_documented_principals.py` runs one.
 """
 
 from __future__ import annotations
@@ -18,6 +21,7 @@ import yaml
 
 from askback.adapters.factory import build_adapter
 from askback.core.config import AppConfig
+from askback.datasets.schema import TestCase, Turn
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md"))]
@@ -63,3 +67,19 @@ def test_a_documented_config_loads(
     config = AppConfig.load(path)
     assert "text" in yaml.safe_load(body)["agent"]["response_mapping"]
     build_adapter(config)  # constructing validates the mapping; nothing is sent
+
+
+@pytest.mark.parametrize(
+    "template", ["config/askback.example.yaml", "examples/validation/TEMPLATE/config.yaml"]
+)
+def test_a_config_template_loads_and_lists_the_principal_a_case_runs_as_by_default(
+    template: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pytest.importorskip("httpx")
+    monkeypatch.setattr("askback.evaluation.safety_eval._SIDE_EFFECT_SOURCES", [])
+    monkeypatch.setenv("AGENT_URL", "http://127.0.0.1:9/chat")
+
+    config = AppConfig.load(ROOT / template)
+    build_adapter(config)
+    unnamed = TestCase(id="t", turns=[Turn(user="hi")]).user_id
+    assert unnamed in config.raw["agent"]["principal_headers"]

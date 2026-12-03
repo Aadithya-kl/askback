@@ -18,7 +18,7 @@ agent:
     # retrieved:
     # tools:
   principal_headers:
-    default: {}
+    test_user: {}               # a case with no `user_id` runs as this
   # `[]` says no tool of this agent has side effects. Leave it unset if you do not know: the check
   # is then reported as not measured instead of passing on a list nobody wrote.
   # side_effecting_tools: []

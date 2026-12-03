@@ -860,8 +860,9 @@ def _auth_from(agent: Mapping[str, Any]) -> ConnectionAuth:
     if not isinstance(headers, Mapping):
         raise ConfigError(
             "agent.principal_headers is required for the socketio adapter: a mapping of "
-            "principal label -> {Header: value}. Use `default: {}` for an agent with no "
-            "authentication; a missing label never falls back to anonymous. "
+            "principal label -> {Header: value}. Use `test_user: {}` for an agent with no "
+            "authentication: a case with no user_id runs as test_user. A missing label "
+            "never falls back to anonymous. "
             "Or set agent.auth for a login hook."
         )
     for label, value in headers.items():

@@ -28,8 +28,9 @@ agent:
   # Who each turn is sent as. One entry per principal label a suite uses (a case's
   # `user_id`). A label with no entry fails the case; it never falls back to anonymous,
   # because an isolation test that ran as the wrong user passes for the wrong reason.
+  # A case with no `user_id` runs as `test_user`.
   principal_headers:
-    default: {}
+    test_user: {}
     employee: {Authorization: "Bearer ${AGENT_TOKEN_EMPLOYEE}"}
     manager:  {Authorization: "Bearer ${AGENT_TOKEN_MANAGER}"}
 

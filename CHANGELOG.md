@@ -93,6 +93,11 @@ config key, an endpoint or a report field, and when it does the entry says so.
   FAIL and `docs/writing-an-evaluator.md` said PASS. `run.py` now prints each case's outcome and exits
   with the gate's own code (1, as `sell` fails on purpose). The guide matches, and a test runs the
   script against it. 0 verdicts moved in 9 runs.
+- **The documented minimum `principal_headers` errored every case (F39).** The `http` and `socketio`
+  messages, the config template and `docs/writing-an-adapter.md` said `default: {}`, but a case with
+  no `user_id` runs as `test_user`. They now say `test_user: {}`. No lookup changed: a label with no
+  entry is still an error that names it. If you copied `default: {}`, add `test_user`. 0 verdicts
+  moved in 9 runs.
 - **The heuristic judge reported `correctness` as `reasoning` (F55).** When the reference answer had
   no figures, `reasoning` copied the `correctness` score, which counted twice in the mean. It is now
   unmeasured and left out of the mean. 0 case verdicts and 16 check verdicts moved in 9 runs, all in

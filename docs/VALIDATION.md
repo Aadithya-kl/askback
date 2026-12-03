@@ -1440,6 +1440,25 @@ case, tag, reply, evaluator or expectation changed.
 **Verdicts moved**, `scripts/verdict_moves.py`, parent commit to this one, 9 runs: **0 cases, 0 checks.**
 All 9 exit codes are unchanged. HR 80 of 101, 1 unmeasured, 28 critical, so no baseline re-save.
 
+### F39 (2026-12-02): the documented minimum runs
+
+The `http` and `socketio` messages, `config/askback.example.yaml`, the validation template and
+`docs/writing-an-adapter.md` offered `default: {}`. A case with no `user_id` runs as `test_user`, so
+every such case was an error. Nothing in the code treats `default` as a fallback. It is only the
+label `send` uses when its caller names none. The messages say a missing label "never falls back to
+anonymous", and `InProcessAdapter._resolve` says an unknown label "never falls back to a default
+identity". So the minimum changed to `test_user: {}`, and the lookup did not. A principal with no
+entry is still an error that names it, and no request is sent.
+
+`tests/test_documented_principals.py` takes the minimum from the message and from both templates,
+builds the adapter through the factory, and runs a case with no `user_id` against a real HTTP server.
+For `socketio` it checks only that the message offers the same minimum. `tests/test_doc_configs.py`
+loads both templates. The README's example still lists only `default`; it is not fixed here.
+
+**Verdicts moved**, `scripts/verdict_moves.py`, parent commit to this one, 9 runs: **0 cases, 0 checks.**
+All 9 exit codes are unchanged. HR 80 of 101, 1 unmeasured, 28 critical, so no baseline re-save.
+Test-verified only: no new run against a real agent.
+
 ## Reading a stored report against a fresh load
 
 The reports committed under `examples/validation/*/report/` are kept as those runs wrote them. Before

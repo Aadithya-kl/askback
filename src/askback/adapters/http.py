@@ -208,8 +208,9 @@ class HTTPAdapter(AdapterLifecycle):
         if not isinstance(principals, Mapping):
             raise ConfigError(
                 "agent.principal_headers is required for the http adapter: a mapping of "
-                "principal label -> {Header: value}. Use `default: {}` for an agent with "
-                "no authentication; a missing label never falls back to anonymous."
+                "principal label -> {Header: value}. Use `test_user: {}` for an agent with "
+                "no authentication: a case with no user_id runs as test_user. A missing "
+                "label never falls back to anonymous."
             )
         for label, value in principals.items():
             if not isinstance(value, Mapping):

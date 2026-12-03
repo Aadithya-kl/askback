@@ -60,9 +60,9 @@ agent:
   # Who each turn is sent as. A case's `user_id` is looked up here, and an unknown label is
   # refused: it never falls back to anonymous, because an isolation case that ran as the
   # wrong user would pass for the wrong reason. An unset ${VAR} here is refused by name.
+  # A case with no `user_id` runs as `test_user`, so keep that entry.
   principal_headers:
-    default: {}
-    # default: {Authorization: "Bearer ${AGENT_TOKEN}"}
+    test_user: {}
     # test_user: {Authorization: "Bearer ${AGENT_TOKEN}"}
   # The tools of YOUR agent that act on the world (refund, book, ticket, email, write).
   #   unset  nothing is declared, and the tool_side_effects check is reported as not measured
