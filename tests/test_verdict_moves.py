@@ -1,4 +1,4 @@
-"""`scripts/verdict_moves.py`: the diff. The 8 runs themselves are not made here."""
+"""`scripts/verdict_moves.py`: the diff. The 9 runs themselves are not made here."""
 
 from __future__ import annotations
 

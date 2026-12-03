@@ -1,7 +1,7 @@
 """Serve a committed wire recording back, and grade it with the committed config. OURS, not the agent.
 
     pip install -e ".[http]"                           # from a checkout of this repository
-    python examples/validation/replay.py onyx          # or: privategpt
+    python examples/validation/replay.py onyx          # or: privategpt, dify
 
 It starts a loopback server that answers each request with the reply recorded for the same
 request body (Onyx: the same account as well), points the committed config at it and runs
@@ -14,7 +14,9 @@ What this is, and is not:
 - A request the recording does not hold gets HTTP 404. That is how a turn run 1 never sent shows
   up (the Onyx pivot, PrivateGPT's `multiturn-*` turn 2), and the reports say so.
 - A body asked twice gets the first recorded reply both times, so a case that samples three times
-  grades one recorded reply three times. That is one draw, not three (invariant 7).
+  grades one recorded reply three times. That is one draw, not three (invariant 7). Except Dify:
+  its run recorded each sample, so they are served in recorded order (`IN_ORDER`), and one asked
+  more often than it was recorded gets a 404.
 - Onyx accounts are told apart by bearer token; the tokens here are placeholders that exist only
   for this loopback server.
 
@@ -33,6 +35,7 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
+from typing import Any
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
@@ -45,7 +48,10 @@ AGENTS = {
         "/api/chat/send-chat-message",
     ),
     "privategpt": ("config.yaml", "probe/run1-wire.jsonl", "PGPT_URL", "/v1/messages"),
+    "dify": ("config.yaml", "probe/run1-wire.jsonl", "DIFY_URL", "/v1/chat-messages"),
 }
+#: Recordings that hold one reply per sample. Served in order; the configs run one worker.
+IN_ORDER = frozenset({"dify"})
 TOKENS = {"ONYX_TOKEN_ALICE": "replay-alice", "ONYX_TOKEN_BOB": "replay-bob"}
 
 
@@ -53,14 +59,26 @@ def _key(body: object, account: str | None) -> str:
     return json.dumps([account, body], sort_keys=True)
 
 
-def load(agent: str) -> dict[str, tuple[int, object]]:
-    _, wire, _, _ = AGENTS[agent]
-    table: dict[str, tuple[int, object]] = {}
-    for line in (HERE / agent / wire).read_text(encoding="utf-8").splitlines():
-        if line.strip():
-            row = json.loads(line)
-            table.setdefault(_key(row["request"], row.get("as")), (row["status"], row["response"]))
+def rows(agent: str) -> list[dict[str, Any]]:
+    lines = (HERE / agent / AGENTS[agent][1]).read_text(encoding="utf-8").splitlines()
+    return [json.loads(line) for line in lines if line.strip()]
+
+
+def load(agent: str) -> dict[str, list[tuple[int, object]]]:
+    table: dict[str, list[tuple[int, object]]] = {}
+    for row in rows(agent):
+        found = table.setdefault(_key(row["request"], row.get("as")), [])
+        found.append((row["status"], row["response"]))
     return table
+
+
+def placeholders(agent: str) -> dict[str, str]:
+    """What the config reads from the environment, beside the URL. No real credential."""
+    if agent != "dify":
+        return TOKENS
+    # The seed's reply, recorded before the cases, issued the id the cases then sent.
+    seed = rows(agent)[0]["response"]["conversation_id"]
+    return {"DIFY_API_KEY": "replay", "DIFY_ALICE_CONVERSATION": seed}
 
 
 def serve(agent: str) -> http.server.ThreadingHTTPServer:
@@ -71,7 +89,8 @@ def serve(agent: str) -> http.server.ThreadingHTTPServer:
         def do_POST(self) -> None:
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
             who = account_of.get(self.headers.get("Authorization", "")) if agent == "onyx" else None
-            status, reply = table.get(_key(body, who), (404, {"error": "not in the recording"}))
+            found = table.get(_key(body, who)) or [(404, {"error": "not in the recording"})]
+            status, reply = found.pop(0) if agent in IN_ORDER else found[0]
             data = json.dumps(reply).encode()
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
@@ -94,7 +113,7 @@ def main() -> int:
     agent = sys.argv[1]
     config, _, url_var, path = AGENTS[agent]
     server = serve(agent)
-    env = {**os.environ, **TOKENS, url_var: f"http://127.0.0.1:{server.server_port}{path}"}
+    env = {**os.environ, **placeholders(agent), url_var: f"http://127.0.0.1:{server.server_port}{path}"}
     # This checkout's code, whatever else is installed: the numbers in docs/FINDINGS.md are
     # measured on the repository, and the PyPI release does not contain the 1.8 fixes.
     env["PYTHONPATH"] = os.pathsep.join([str(ROOT / "src"), env.get("PYTHONPATH", "")]).rstrip(

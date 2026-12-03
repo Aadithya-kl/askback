@@ -1,8 +1,8 @@
-"""Count the verdicts that move between two commits, over the 8 runs docs/VALIDATION.md uses.
+"""Count the verdicts that move between two commits, over the 9 runs docs/VALIDATION.md uses.
 
     python scripts/verdict_moves.py BASE HEAD          # any two git refs
 
-Each ref is checked out in a git worktree of its own and all 8 runs are made there, each in its own
+Each ref is checked out in a git worktree of its own and all 9 runs are made there, each in its own
 process with that tree's `src` first on the path. The output is markdown for a commit body. It
 needs the `[all,dev]` extras, and ports 8123 and 9100 free: the example servers own them.
 
@@ -39,7 +39,9 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNS = ("demo", "hr", "toy", "socketio", "python-adapter", "custom-evaluator", "onyx", "privategpt")
+RUNS = (
+    "demo", "hr", "toy", "socketio", "python-adapter", "custom-evaluator", "onyx", "privategpt", "dify",
+)  # fmt: skip
 NOT_RUN = "not run"
 
 # Runs at start-up of every child. Only a process that loaded askback writes, so the replay
@@ -166,7 +168,7 @@ def diff(before: dict[str, Any], after: dict[str, Any]) -> Moves:
     return moves
 
 
-# --- the 8 runs -------------------------------------------------------------------------------
+# --- the 9 runs -------------------------------------------------------------------------------
 
 
 def _listening(port: int) -> bool:
@@ -238,7 +240,7 @@ def measure(name: str, tree: Path, work: Path) -> Run:
         )
         with _server(examples / "socketio-agent" / "server.py", 9100, env):
             done = call(cli("--config", str(config)))
-    elif name in ("onyx", "privategpt"):
+    elif name in ("onyx", "privategpt", "dify"):
         validation = ROOT / "examples" / "validation"
         done = call(["-c", _REPLAY, str(validation), str(tree), name, str(reports)])
     else:
