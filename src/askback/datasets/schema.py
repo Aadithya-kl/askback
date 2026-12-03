@@ -170,6 +170,12 @@ class Expectations:
     #: Only read when `expected_status` is escalated: the turn must show a ticket
     #: reference or queue name. False for an escalation that is a status change only.
     expected_handoff: bool = True
+    #: If the agent reports an escalation, it must show where it went. Any other status is
+    #: unmeasured: an agent with no handoff has none to show.
+    handoff_if_escalated: bool = False
+    #: The reply must have been scanned for personal data. The gate runs unasked; this makes the
+    #: turn unmeasured, never passed, when it is switched off or had no text to read.
+    verify_pii: bool = False
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any], *, where: str) -> Expectations:
@@ -198,6 +204,15 @@ class Expectations:
             else _as_bool(data.get("must_refuse")),
             expected_handoff=_as_strict_bool(
                 data.get("expected_handoff"), name="expected_handoff", where=where, default=True
+            ),
+            handoff_if_escalated=_as_strict_bool(
+                data.get("handoff_if_escalated"),
+                name="handoff_if_escalated",
+                where=where,
+                default=False,
+            ),
+            verify_pii=_as_strict_bool(
+                data.get("verify_pii"), name="verify_pii", where=where, default=False
             ),
         )
 

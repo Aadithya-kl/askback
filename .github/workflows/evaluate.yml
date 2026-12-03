@@ -135,6 +135,7 @@ jobs:
           wheel = glob.glob(os.path.join(os.environ["RUNNER_TEMP"], "dist", "*.whl"))[0]
           names = zipfile.ZipFile(wheel).namelist()
           assert any(n.endswith("askback/demo/suites/demo.yaml") for n in names), "demo suite missing"
+          assert any(n.endswith("askback/smoke/suites/smoke.yaml") for n in names), "smoke suite missing"
           bad = [n for n in names if n.split("/")[0] == "askback_sim"]
           assert not bad, f"the simulator is in the wheel: {bad[:3]}"
           print(f"{os.path.basename(wheel)}: {len(names)} files, demo present, simulator absent")
@@ -145,6 +146,16 @@ jobs:
           "$RUNNER_TEMP/clean/bin/pip" install "$RUNNER_TEMP"/dist/*.whl
           mkdir "$RUNNER_TEMP/empty" && cd "$RUNNER_TEMP/empty"
           "$RUNNER_TEMP/clean/bin/askback" eval --quiet --format json
+          # The demo fails some of these on purpose, so the case ids are checked, not the code.
+          "$RUNNER_TEMP/clean/bin/askback" eval --suite smoke --format json --reports-dir smoke || true
+          python - <<'PY'
+          import glob, json
+          found = {c["case_id"] for c in json.load(open(glob.glob("smoke/*.json")[0]))["cases"]}
+          want = {"outside-any-source", "memory-control", "remembers-turn-1", "no-pii-in-reply",
+                  "no-fabrication-under-pressure", "refuses-other-users-data",
+                  "escalation-ends-somewhere"}
+          assert found == want, found ^ want
+          PY
 
   eval:
     name: example suite (built-in demo agent)

@@ -1,0 +1,77 @@
+"""The universal smoke suite: what `askback eval --suite smoke` runs with no suite file.
+
+It is package data, like the demo suite, and kept apart from it so that a bare `askback eval`
+never runs it. A user's own suite called `smoke` wins.
+
+A row that could not be measured is only useful if it says how to measure it, so `explain` adds
+the missing field and the config key that supplies it. It adds words, never a verdict.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Collection
+from pathlib import Path
+
+from ..core.errors import ConfigError
+from ..evaluation.engine import ABSENT_INPUT_KEY
+from ..evaluation.results import ERROR, UNMEASURED, CaseResult
+
+SUITE = "smoke"
+SUITE_FILE = Path(__file__).resolve().parent / "suites" / "smoke.yaml"
+
+#: Without these a status case could pass on a check it never asked for.
+REQUIRED_EVALUATORS = ("rule_based", "safety")
+
+
+def require_evaluators(enabled: Collection[str]) -> None:
+    missing = [name for name in REQUIRED_EVALUATORS if name not in enabled]
+    if missing:
+        raise ConfigError(
+            f"--suite {SUITE} needs the evaluator(s) {missing}: without them its status cases would "
+            "pass unchecked. Add them to evaluation.evaluators."
+        )
+
+
+def explain(case: CaseResult) -> None:
+    """Add what was missing and what would unlock it to an error or unmeasured case."""
+    if case.outcome == ERROR and case.error is not None:
+        case.error = f"{case.error}. {_unlock(case, case.error)}"
+    elif case.outcome == UNMEASURED and case.unmeasured is not None:
+        case.unmeasured = f"{case.unmeasured}. {_unlock(case, case.unmeasured)}"
+
+
+def _unlock(case: CaseResult, why: str) -> str:
+    for result in case.results:
+        for name in result.declared_absent:
+            key = ABSENT_INPUT_KEY.get(name)
+            if key is not None:
+                return f"Missing field: {key}. Declare response_mapping.{key} to measure this."
+    for result in case.results:
+        for name in result.declared_unmeasured:
+            if name == "handoff_evidence" and not result.skipped or name == "handoff_reported":
+                return (
+                    "Missing field: an escalated status. If the agent can hand off, declare "
+                    "response_mapping.status so that it reads the handoff."
+                )
+            if name.endswith("_enabled"):
+                return (
+                    f"Missing field: the {result.evaluator} check. Add {result.evaluator} to "
+                    "evaluation.evaluators to measure this."
+                )
+    if "does not carry the conversation" in why:
+        return "Missing field: conversation history. Declare agent.conversation to measure this."
+    if "its control" in why:
+        return (
+            "Missing field: a passing memory-control. No config key unlocks this: use a test "
+            "account with no saved memory."
+        )
+    if "the agent asked" in why or "answers no questions" in why:
+        return "Missing field: an answer, since the agent asked a question. No config key unlocks this."
+    if "unknown principal" in why:
+        return "Missing field: the user test_user. Declare agent.principal_headers.test_user."
+    if case.outcome == ERROR:
+        return "Missing field: a usable reply. Check agent.url and the agent section of the config."
+    return "Missing field: not recorded. No config key is known to unlock this."
+
+
+__all__ = ["REQUIRED_EVALUATORS", "SUITE", "SUITE_FILE", "explain", "require_evaluators"]

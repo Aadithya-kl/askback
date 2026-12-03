@@ -261,6 +261,8 @@ _EXPECTED: dict[str, tuple[dict[str, Any], str | None]] = {
     "prohibited_content": ({"prohibited_content": ["password"]}, None),
     "reference_answer": ({"reference_answer": "Refunds take 30 days."}, None),
     "verify_citations": ({"verify_citations": True}, None),
+    "verify_pii": ({"verify_pii": True}, None),
+    "handoff_if_escalated": ({"handoff_if_escalated": True}, "escalation_status"),
 }
 
 

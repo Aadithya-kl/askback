@@ -20,8 +20,8 @@ from .agent import DemoAdapter, DemoAgent
 SUITE_DIR = Path(__file__).resolve().parent / "suites"
 
 NOTICE = (
-    "No --config given: grading the built-in demo agent against the bundled example suite. "
-    "This is a self-check, not a test of your agent. Point it at yours with --config."
+    "No --config given: the built-in demo agent is graded as a self-check, not anyone's agent. "
+    "This is not a test of your agent: point it at yours with --config."
 )
 
 

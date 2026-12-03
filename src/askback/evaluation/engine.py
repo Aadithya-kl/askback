@@ -75,6 +75,21 @@ ABSENT_INPUT_KEY: Mapping[str, str] = {
 }
 
 
+def _not_enabled(name: str) -> EvalResult:
+    """The turn declared a check whose evaluator is off: unmeasured, so it cannot pass (F49)."""
+    check = f"{name}_enabled"
+    why = f"{name} is not in evaluation.evaluators, so the check the case asked for did not run."
+    return EvalResult(
+        evaluator=name,
+        score=None,
+        passed=False,
+        skipped=True,
+        unmeasured={check: why},
+        skip_reason=why,
+        declared_unmeasured=[check],
+    )
+
+
 class EvaluationEngine:
     """Applies every evaluator to one turn of a case and its reply."""
 
@@ -169,6 +184,13 @@ class EvaluationEngine:
 
         if turn.expect.verify_citations and not any(e.name == CITATION_EXISTENCE for e in self.evaluators):
             results.append(unconfigured_result())
+        enabled = {e.name for e in self.evaluators}
+        for asked, name in (
+            (turn.expect.verify_pii, "pii_egress"),
+            (turn.expect.handoff_if_escalated, "escalation"),
+        ):
+            if asked and name not in enabled:
+                results.append(_not_enabled(name))
         if clarification is not None:
             results.append(clarification)
         score, passed = self.verdict(results)

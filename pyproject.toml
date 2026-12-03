@@ -98,6 +98,7 @@ include = ["askback", "askback.*"]
 "askback.api" = ["static/*"]
 # The built-in demo: the example suite `askback eval` grades with no --config.
 "askback.demo" = ["suites/*.yaml"]
+"askback.smoke" = ["suites/*.yaml"]
 # PEP 561 marker: without it a type checker treats `import askback` as untyped
 # and ignores every annotation the strict gate enforces.
 "askback" = ["py.typed"]

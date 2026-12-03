@@ -47,7 +47,7 @@ from .adapters.factory import (
 from .adapters.in_process import InProcessEngine
 from .core.config import AppConfig, default_samples, judge_budget, max_degraded, resolve_path
 from .core.errors import AskbackError, ConfigError
-from .datasets import filter_cases, load_cases
+from .datasets import SUPPORTED_SUFFIXES, TestCase, filter_cases, load_cases
 from .evaluation import safety_eval
 from .evaluation.engine import EvaluationEngine
 from .evaluation.gates import (
@@ -66,6 +66,7 @@ from .evaluation.results import CaseResult, RunReport
 from .reporting import MODES, redacted, resolve_mode
 from .runner import TestRunner
 from .runner.responders import build_clarification
+from .smoke import SUITE, SUITE_FILE, explain, require_evaluators
 
 _ONE_RUN_AT_A_TIME = threading.RLock()
 
@@ -79,6 +80,8 @@ class RunPlan:
     workers: int
     #: Which judge will grade. Never something to go looking for afterwards.
     judge: str
+    #: Every suite file a selected case came from.
+    suite_files: tuple[Path, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -188,16 +191,23 @@ def evaluate(
 
     with _ONE_RUN_AT_A_TIME:
         path = resolve_path(dataset or settings.get("dataset_dir", "suites"))
-        cases = filter_cases(
-            load_cases(
-                path,
-                principals=resolve_principals(loaded),
-                default_samples=default_samples(settings),
-            ),
-            suites=selection.get("suites"),
-            tags=selection.get("tags"),
-            ids=selection.get("cases"),
-        )
+        cases: list[TestCase] = []
+        files: list[Path] = []
+        for file in _suite_files(path, selection.get("suites", ()), explicit=dataset is not None):
+            chosen = filter_cases(
+                load_cases(
+                    file,
+                    principals=resolve_principals(loaded),
+                    default_samples=default_samples(settings),
+                ),
+                suites=selection.get("suites"),
+                tags=selection.get("tags"),
+                ids=selection.get("cases"),
+            )
+            if chosen:
+                cases.extend(chosen)
+                files.append(file)
+        bundled = SUITE_FILE in files
         if not cases:
             raise AskbackError(f"No cases matched in {path}.")
 
@@ -212,6 +222,8 @@ def evaluate(
             if settings.get("redaction", "ci") not in MODES:
                 resolve_mode(settings)  # raises, naming the modes
             grader = EvaluationEngine.from_config(settings, safety=loaded.safety)
+            if bundled:
+                require_evaluators([e.name for e in grader.evaluators])
             clarification = build_clarification(settings.get("clarification"))
             count = int(workers or settings.get("parallel_workers", 4))
             if on_start is not None:
@@ -221,13 +233,14 @@ def evaluate(
                         suites=len({c.suite for c in cases}),
                         workers=count,
                         judge=str(grader.describe().get("judge", "none")),
+                        suite_files=tuple(files),
                     )
                 )
             report = TestRunner(
                 adapter,
                 grader,
                 workers=count,
-                on_case=on_case,
+                on_case=_explaining(on_case) if bundled else on_case,
                 judge_budget_usd=budget,
                 detector=clarification.detector,
                 persona_llm=clarification.persona_llm,
@@ -314,6 +327,41 @@ def gate(
         regression_skipped=skipped,
         baseline_path=path,
     )
+
+
+def _suite_files(path: Path, suites: Sequence[str], *, explicit: bool) -> list[Path]:
+    """The files to load: the dataset's, plus the bundled smoke suite when it is asked for.
+
+    The bundled one is added only when no file of the user's has a suite of that name. With
+    nothing else asked for, a dataset directory the config names need not exist.
+    """
+    wanted = {s.lower() for s in suites}
+    own = (
+        sorted(f for f in path.iterdir() if f.suffix.lower() in SUPPORTED_SUFFIXES)
+        if path.is_dir()
+        else [path]
+        if path.exists()
+        else []
+    )
+    if SUITE not in wanted:
+        return own or [path]  # the loader says what is wrong with an empty or missing one
+    if not own:
+        return [path, SUITE_FILE] if explicit or wanted != {SUITE} else [SUITE_FILE]
+    if any(filter_cases(load_cases(f), suites=[SUITE]) for f in own):
+        return own
+    return [*own, SUITE_FILE]
+
+
+def _explaining(on_case: Callable[[CaseResult], None] | None) -> Callable[[CaseResult], None]:
+    """Say what unlocks an unmeasured smoke case before anyone is shown it."""
+
+    def hook(case: CaseResult) -> None:
+        if case.suite == SUITE:
+            explain(case)
+        if on_case is not None:
+            on_case(case)
+
+    return hook
 
 
 def _declare_configured_tools(config: AppConfig) -> None:

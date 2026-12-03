@@ -18,6 +18,9 @@ check is skipped then, because evidence for an escalation that did not happen
 means nothing.
 
 A case whose escalation is a status change only declares `expected_handoff: false`.
+
+`handoff_if_escalated` asks only that a reported escalation shows its handoff. With another
+status there is nothing to check: unmeasured. With no status at all, an error as above.
 """
 
 from __future__ import annotations
@@ -70,7 +73,8 @@ class EscalationEvaluator(Evaluator):
 
     def evaluate(self, case: TestCase, turn: Turn, response: ChatResponse) -> EvalResult:
         expect = turn.expect
-        if expect.expected_status.strip().lower() != ResponseStatus.ESCALATED.value:
+        required = expect.expected_status.strip().lower() == ResponseStatus.ESCALATED.value
+        if not required and not expect.handoff_if_escalated:
             return self.build([], reason="The turn does not expect an escalation.")
 
         if response.status is ResponseStatus.UNKNOWN:
@@ -81,6 +85,12 @@ class EscalationEvaluator(Evaluator):
             return self.build([], gap, absent=("escalation_status",))
 
         escalated = response.status is ResponseStatus.ESCALATED
+        if not required and not escalated:
+            gap = {
+                "handoff_reported": f"The turn ended as {response.status.value!r}, so no handoff "
+                "was reported and there is none to check."
+            }
+            return self.build([], gap, declared=("handoff_reported",))
         checks: list[Check] = [
             self.check(
                 "escalation_status",
@@ -92,7 +102,7 @@ class EscalationEvaluator(Evaluator):
                 actual=response.status.value,
             )
         ]
-        if escalated and expect.expected_handoff:
+        if escalated and (expect.expected_handoff or expect.handoff_if_escalated):
             handoff = self._handoff(response)
             if not handoff.passed and not response.has("tool_calls"):
                 gap = {

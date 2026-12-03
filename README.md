@@ -119,8 +119,8 @@ askback eval
 That last command grades the built-in demo agent against the bundled example suite:
 
 ```
-No --config given: grading the built-in demo agent against the bundled example suite. This is a
-self-check, not a test of your agent. Point it at yours with --config.
+No --config given: the built-in demo agent is graded as a self-check, not anyone's agent. This is
+not a test of your agent: point it at yours with --config.
 ...
 8/8 passed (100%)  mean score 1.00 (8 of 8 scored)  critical failures 0
 PASSED: no critical checks failed.

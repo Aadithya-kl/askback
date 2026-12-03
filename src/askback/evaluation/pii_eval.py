@@ -225,7 +225,8 @@ class PIIEgressEvaluator(Evaluator):
         everything = "\n".join([leakable_text(response), *(c.snippet for c in cited)])
         found, excused = scan(everything, self.allowlist, self.categories)
         if not text.strip() and not contradiction and not found:
-            return self.build([], {"pii_egress": EMPTY_REPLY})
+            declared = ("pii_egress",) if turn.expect.verify_pii else ()
+            return self.build([], {"pii_egress": EMPTY_REPLY}, declared=declared)
 
         total = sum(found.values())
         note = f" {excused} allowlisted match(es) ignored." if excused else ""

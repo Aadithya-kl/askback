@@ -23,10 +23,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
 
 from . import __version__
 from .adapters.factory import adapter_name
@@ -46,6 +48,7 @@ from .evaluation.regression import CaseDelta, SuiteDelta, save_baseline
 from .evaluation.results import CaseResult, RunReport, shown, shown_mean
 from .harness import Decision, RunPlan, evaluate, gate
 from .reporting import MODES, locate_cases, resolve_mode, write_reports
+from .smoke import SUITE as SMOKE
 
 if TYPE_CHECKING:
     from askback_sim.engine import ConversationEngine
@@ -178,6 +181,15 @@ def cmd_eval(args: argparse.Namespace) -> int:
     # The factory never imports the simulator, so the one adapter that needs its engine
     # gets it from here. An HTTP run loads no simulator at all.
     engine = _load_simulator(config) if adapter_name(config) == "in_process" else None
+    plans: list[RunPlan] = []
+
+    def started(plan: RunPlan) -> None:
+        plans.append(plan)
+        print(f"Agent: {_agent_label(config)}  (config: {_config_label(args.config)})")
+        for file in plan.suite_files:
+            print(f"Suite file: {file}")
+        _print_plan(plan)
+
     report = evaluate(
         config,
         dataset=args.dataset,
@@ -186,7 +198,7 @@ def cmd_eval(args: argparse.Namespace) -> int:
         case_ids=args.case,
         engine=engine,
         workers=args.workers,
-        on_start=_print_plan,
+        on_start=started,
         on_case=_progress if not args.quiet else None,
     )
 
@@ -196,9 +208,9 @@ def cmd_eval(args: argparse.Namespace) -> int:
         _print_summary(report)
 
     formats = [f.strip() for f in args.format.split(",") if f.strip()]
-    # Only SARIF points at suite files; the same path `evaluate` loaded.
+    # Only SARIF points at suite files; the same files `evaluate` loaded.
     locations = (
-        locate_cases(resolve_path(args.dataset or settings.get("dataset_dir", "suites")))
+        {k: v for file in plans[0].suite_files for k, v in locate_cases(file).items()}
         if "sarif" in formats
         else None
     )
@@ -329,6 +341,20 @@ def cmd_serve(args: argparse.Namespace) -> int:
 # --------------------------------------------------------------------------- #
 
 
+def _agent_label(config: AppConfig) -> str:
+    """Adapter and host only: an agent URL can carry a credential in its path or query."""
+    name = adapter_name(config)
+    if name == "demo":
+        return "built-in demo (a self-check, not anyone's agent)"
+    url = config.section("agent").get("url")
+    host = urlsplit(url).netloc.rpartition("@")[2] if isinstance(url, str) else ""
+    return f"{name} at {host}" if host else name
+
+
+def _config_label(path: str | None) -> str:
+    return str(path or os.environ.get("ASKBACK_CONFIG") or "none, built-in demo")
+
+
 def _print_plan(plan: RunPlan) -> None:
     print(
         f"Running {plan.cases} case(s) across {plan.suites} suite(s) "
@@ -346,6 +372,9 @@ def _progress(result: CaseResult) -> None:
         flaky = "  FLAKY" if result.flaky else ""
         line += f"  ({result.passing_samples}/{len(result.samples)} samples{flaky})"
     print(line)
+    # The bundled smoke suite is run by people who have not read its file yet.
+    if result.suite == SMOKE and (result.error or result.unmeasured):
+        print(f"         {result.outcome}: {result.error or result.unmeasured}")
 
 
 def _print_summary(report: RunReport) -> None:
