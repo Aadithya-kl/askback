@@ -10,6 +10,7 @@ Nothing here is a result about any real agent.
 from __future__ import annotations
 
 import importlib.util
+import json
 import threading
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -440,3 +441,86 @@ def test_the_example_passes_and_its_faults_do_not(start: Any, tmp_path: Path) ->
         report = evaluate(AppConfig.from_mapping(config))
         outcomes = {c.case_id: c.outcome for c in report.cases}
         assert outcomes == {"recalls-order": want, "new-conversation-knows-nothing": "pass"}, ids
+
+
+# --------------------------------------------------------------------------- #
+# Streamed replies.
+# --------------------------------------------------------------------------- #
+
+SSE = {
+    "framing": "sse",
+    "content": [{"match": {}, "text": "append"}],
+    "end": {"sentinel": "[DONE]"},
+}
+
+
+def streamed(running: Running, **extra: Any) -> HTTPAdapter:
+    return make(running, **{"url": f"{running.base}/sse", "stream": SSE, "timeout_s": 2, **extra})
+
+
+def run_streamed(running: Running, *turns: Turn) -> CaseResult:
+    engine = EvaluationEngine([RuleBasedEvaluator(), PIIEgressEvaluator()])
+    case = TestCase(id="c", turns=list(turns))
+    return TestRunner(streamed(running), engine, workers=1).run([case]).cases[0]
+
+
+class TestStreamed:
+    def test_a_conversation_is_carried(self, start: Any) -> None:
+        running = start()
+        result = run_streamed(
+            running, Turn(user=TELL, evaluate=False), Turn(user=ASK, expect=facts("4417"))
+        )
+        assert result.outcome == "pass"
+        first, second = running.sent_ids
+        assert first is None and second is not None
+
+    def test_no_id_in_any_frame_is_no_id(self, start: Any) -> None:
+        running = start("never")
+        result = run_streamed(running, Turn(user=TELL), Turn(user=ASK, expect=facts("4417")))
+        assert running.queries == [TELL]
+        assert result.outcome == "unmeasured"
+
+    @pytest.mark.parametrize(
+        "events",
+        [
+            # The id arrived, and the reply never reached its end.
+            pytest.param([{"answer": "Noted", "conversation_id": "one"}], id="cut"),
+            # Two ids: which one to continue would be a guess.
+            pytest.param(
+                [
+                    {"answer": "No", "conversation_id": "one"},
+                    {"answer": "ted", "conversation_id": "two"},
+                    "[DONE]",
+                ],
+                id="two ids",
+            ),
+        ],
+    )
+    def test_a_stream_that_is_an_error_adopts_nothing(
+        self, start: Any, monkeypatch: pytest.MonkeyPatch, events: list[Any]
+    ) -> None:
+        lines = [e if isinstance(e, str) else json.dumps(e) for e in events]
+        monkeypatch.setattr(
+            SERVER, "_events", lambda reply: "".join(f"data: {x}\n\n" for x in lines).encode()
+        )
+        running = start()
+        result = run_streamed(running, Turn(user=TELL, evaluate=False), Turn(user=ASK))
+        assert result.outcome == "error"
+        assert running.queries == [TELL]
+        with streamed(running) as adapter:
+            with pytest.raises(AgentCallError):
+                adapter.send(TELL, session_id="s")
+            with pytest.raises(AgentCallError, match="cannot be continued"):
+                adapter.send(ASK, session_id="s")
+
+    def test_keeping_the_last_of_two_ids_is_refused(self, start: Any) -> None:
+        with pytest.raises(ConfigError, match="combine.session"):
+            streamed(start(), stream={**SSE, "combine": {"session": "last"}})
+
+    def test_and_is_still_allowed_where_nothing_is_adopted(self, start: Any) -> None:
+        streamed(
+            start(),
+            stream={**SSE, "combine": {"session": "last"}},
+            conversation=None,
+            request_template={"query": "{message}"},
+        )

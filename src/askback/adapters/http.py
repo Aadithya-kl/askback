@@ -191,6 +191,11 @@ class HTTPAdapter(AdapterLifecycle):
         #: check finds its input absent: the gap is the config's, not the reply's (F47).
         self.unmapped = _unmapped(self._mapping)
         self._stream = stream_from(stream, self._mapping, timeout_s=timeout_s)
+        if self._issued and self._stream is not None and "session" in dict(self._stream.combine):
+            raise ConfigError(
+                "agent.stream.combine.session cannot be used with agent.conversation: {state: "
+                "server_issued}: a stream that names two sessions does not say which to continue"
+            )
         self._headers = _validated_headers(headers or {}, "agent.headers")
         # Copied, validated, and deep enough that a caller mutating its own
         # dicts mid-run cannot change who a later turn is sent as.
