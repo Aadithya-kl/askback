@@ -149,8 +149,10 @@ it leaves a file you commit, so a change to what "good" means is a diff someone 
 ## Writing a config with `askback init`
 
 `examples/toy-agent/config.yaml` was written by hand. `askback init <url>` writes a first draft
-of such a file by asking the agent a few questions. It has been tried only on the example servers
-in this repository, **not on a real agent**.
+of such a file by asking the agent a few questions. Besides the example servers in this repository,
+it has been tried on one real agent, Dify, in two runs. Run 1 could not choose the answer field (F71,
+since fixed). Run 2, after the fix, chose `answer`; two of the optional guesses it left off were wrong or
+probably wrong ([notes](../examples/validation/dify/init-scan/NOTES-run2.md)).
 
 It is not in a release yet (0.2.2 does not have it), so install your clone. From the `askback`
 directory, in a virtualenv:
@@ -259,8 +261,11 @@ with 2 cases passing, 3 failing a critical check and 2 unmeasured.
 ## A first look with `askback scan`
 
 `askback scan <url>` does the steps above in one command. It needs no config and no suite file, and
-it writes nothing. It is not in a release yet, and it has been tried only on our example servers,
-**not on a real agent**.
+it writes nothing. It is not in a release yet. Besides our example servers, it has been tried on one
+real agent, Dify, in two runs. Run 1 could not tell which field held the answer (F71) and graded nothing.
+Run 2, after the fix, exited `1`: 2 of 7 cases passed, none failed and 5 could not be measured, so the
+pass rate was too low ([notes](../examples/validation/dify/init-scan/NOTES-run2.md)). **Its results on
+Dify rest on guesses nobody has confirmed.**
 
 ```bash
 askback scan http://127.0.0.1:8123/chat

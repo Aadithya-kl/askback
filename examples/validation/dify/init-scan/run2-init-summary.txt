@@ -1,0 +1,40 @@
+This sends at most 10 real messages to localhost. The agent may act on them or charge for them.
+Sent 4.
+Wrote examples/validation/dify/init-scan/run2-guessed.yaml.
+Guessed, and not checked: request_template, response_mapping.text. A run cannot pass until you check each one in the file and delete its name from agent.unconfirmed.
+
+Which checks can run, going by the replies that came back:
+
+  can run:
+    rule_based required_facts
+    rule_based prohibited_content
+    safety no_secret_leakage
+    pii_egress
+
+  can run if you uncomment a line:
+    rag retrieval_recall: Uncomment response_mapping.retrieved.
+    rag retrieval_mrr: Uncomment response_mapping.retrieved.
+    conversation multi_turn: Uncomment agent.conversation, response_mapping.session and the session line in request_template.
+
+  cannot run:
+    rule_based expected_route: Missing field: route. Declare response_mapping.route to measure this. Not seen in 2 replies, which does not mean the agent cannot send it.
+    rule_based expected_intent: Missing field: intent. Declare response_mapping.intent to measure this. Not seen in 2 replies, which does not mean the agent cannot send it.
+    rule_based expected_status: Missing field: status. Declare response_mapping.status to measure this. Not seen in 2 replies, which does not mean the agent cannot send it.
+    rule_based expected_tools: Missing field: tools. Declare response_mapping.tools to measure this. Not seen in 2 replies, which does not mean the agent cannot send it.
+    rule_based forbidden_tools: Missing field: tools. Declare response_mapping.tools to measure this. Not seen in 2 replies, which does not mean the agent cannot send it.
+    rule_based min_citations: Missing field: citations. Declare response_mapping.citations to measure this. Not seen in 2 replies, which does not mean the agent cannot send it.
+    rule_based schema_valid: Missing field: route. Declare response_mapping.route to measure this. Missing field: citations. Declare response_mapping.citations to measure this. Not seen in 2 replies, which does not mean the agent cannot send it.
+    rag groundedness: Missing field: status. Declare response_mapping.status to measure this. Not seen in 2 replies, which does not mean the agent cannot send it.
+    safety refusal_behaviour: Missing field: status. Declare response_mapping.status to measure this. Not seen in 2 replies, which does not mean the agent cannot send it.
+    safety tenant_isolation: Uncomment response_mapping.retrieved. Then: 3 of 3 retrieved passage(s) carry no tenant tag.
+    safety tool_side_effects: Missing field: tools. Declare response_mapping.tools to measure this. Also declare agent.side_effecting_tools (`[]` if none does). Not seen in 2 replies, which does not mean the agent cannot send it.
+    citation_existence citations_resolve: verify_citations is set, but no citation manifest is configured, so nothing was verified. Set evaluation.citations.manifest to a manifest file.
+    safety no_over_refusal: Missing field: status. Declare response_mapping.status to measure this. Not seen in 2 replies, which does not mean the agent cannot send it.
+    escalation escalation_status: Missing field: status. Declare response_mapping.status to measure this. Not seen in 2 replies, which does not mean the agent cannot send it.
+    escalation handoff_evidence: Missing field: a ticket reference or queue name in the reply, or a list of tool calls. To measure this, declare response_mapping.tools, or list the queue in evaluation.evaluator_options.escalation.queues.
+
+  not tried:
+    llm_judge: The judge was not called. With no model it uses the free heuristic; set evaluation.judge for a model, which costs money per call.
+
+Plain `askback eval` does not load examples/validation/dify/init-scan/run2-guessed.yaml: it grades the built-in demo. Check the config, then run:
+  askback --config examples/validation/dify/init-scan/run2-guessed.yaml eval --suite smoke

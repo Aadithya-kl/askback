@@ -1,0 +1,42 @@
+# Written by `askback init`.
+#   GUESS            inferred from replies. Check it, then delete its name from
+#                    agent.unconfirmed. A run cannot pass while a name is left there.
+#   GUESS, OFF       inferred and optional. Uncomment it only if it is right.
+#   COULD NOT INFER  you need to fill this in, or leave it out if you do not use it.
+agent:
+  adapter: http
+  # You gave this.
+  url: "http://localhost/v1/chat-messages"
+  # GUESS: {message: ...} (400) refused; {query: ...} was accepted (200).
+  # You gave these fields: response_mode, user, inputs.
+  request_template:
+    query: "{message}"
+    response_mode: blocking
+    user: "askback-init"
+    inputs: {}
+    # GUESS, OFF: conversation_id differed between 2 fresh conversations, and came back when sent as conversation_id. This does not show that the agent remembers anything.
+    # conversation_id: "{server_session_id}"
+  # Only what is declared here is read from a reply.
+  response_mapping:
+    # GUESS, OFF: retriever_resources is a list of similar objects, each with an id and several words: 6 item(s), each with ['content', 'document_id'].
+    # retrieved: {"path": "metadata.retriever_resources", "items": {"doc_id": "document_id", "text": "content"}}
+    # GUESS: the only top-level multi-word text in 2 of 2 replies. The rest is in lists of similar objects.
+    text: answer
+    # GUESS, OFF: conversation_id differed between 2 fresh conversations, and came back when sent as conversation_id. This does not show that the agent remembers anything.
+    # session: conversation_id
+  # GUESS, OFF: conversation_id differed between 2 fresh conversations, and came back when sent as conversation_id. This does not show that the agent remembers anything.
+  # conversation: {"state": "server_issued"}
+  # GUESS, OFF: opened and closed inside the reply in 2 of 2 replies. Declare it only if that text is not part of the answer.
+  # reply_spans: [{"open": "<think>", "close": "</think>"}, {"open": "<context>", "close": "</context>"}]
+  # Who each turn is sent as: the headers you gave. A case with no user_id runs as
+  # test_user. A probe cannot know a second user; cross-user checks need one.
+  principal_headers:
+    test_user: {"Authorization": "Bearer ${DIFY_API_KEY}"}
+  # COULD NOT INFER: which of the agent's tools act on the world. `[]` states that none does.
+  # side_effecting_tools: []
+  # A run cannot pass while this list has entries. Check each one, then delete it.
+  unconfirmed: [request_template, response_mapping.text]
+
+evaluation:
+  dataset_dir: suites            # your own suites. `--suite smoke` needs none
+  reports_dir: reports

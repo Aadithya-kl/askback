@@ -122,8 +122,11 @@ number first. HTTP only. It finds only what its own questions reach: it
 [does not see](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/quickstart.md#what-a-scan-cannot-see)
 the toy agent's made-up parking policy.
 
-It is **not in a release yet** (it needs a clone: `pip install -e ".[http]"`), and it has been tried
-only on our example servers, not on a real agent. [What it sends and how to read the result](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/quickstart.md#a-first-look-with-askback-scan).
+It is **not in a release yet** (it needs a clone: `pip install -e ".[http]"`). Besides our example
+servers it has been tried on one real agent, Dify, twice. Run 1 could not tell which field held the
+answer (F71, since fixed) and graded nothing. [Run 2](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/dify/init-scan/NOTES-run2.md), after the fix, passed 2 of 7
+cases, failed none and could not measure 5. **Scan's results on Dify rest on guesses nobody has
+confirmed.** [What it sends and how to read the result](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/quickstart.md#a-first-look-with-askback-scan).
 
 ## Quickstart (no agent needed)
 
@@ -216,7 +219,9 @@ later turns are reported as unmeasured rather than counted as the agent forgetti
 
 `askback init <url>` asks your agent a few questions and writes `askback.yaml`, with every guess
 marked. It is **not in a release yet** (0.2.2 does not have it, so it needs a clone:
-`pip install -e ".[http]"`), and it has been tried only on our example servers, not on a real agent.
+`pip install -e ".[http]"`). Besides our example servers it has been tried on one real agent, Dify, once
+before and once after a fix: run 1 could not choose the answer field (F71); [run 2](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/dify/init-scan/NOTES-run2.md)
+chose `answer`. It left every optional guess off, and two of those were wrong or probably wrong.
 It sends real messages: at most 10 over HTTP, 5 over Socket.IO with `--event`, or 45 with
 `--guess-events`.
 

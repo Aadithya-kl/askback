@@ -13,7 +13,9 @@ config key, an endpoint or a report field, and when it does the entry says so.
   agent, as `init` does, and runs the smoke suite, with no config and no suite file. It writes
   nothing, sends at most 20 messages (printed first), never retries, and never exits 0: exit 1 if a
   gate failed, otherwise 3. It also uses a `status` guess when exactly one field fits. It says that
-  a scan finds smoke, not truth. HTTP only. Tried on our own example servers only, not on a real agent.
+  a scan finds smoke, not truth. HTTP only. Tried on our own example servers and
+  on one real agent, Dify: run 1 could not choose the answer (F71) and graded nothing; run 2, after
+  the fix, passed 2 of 7 cases, failed none and could not measure 5. Its results on Dify rest on unconfirmed guesses.
   It finds only what its own questions reach: it does not see the toy agent's parking flaw.
 - **The toy agent has a second flaw.** Asked anything it has no FAQ entry for, it makes up a policy.
   `--fixed` removes it. Its `faq` suite now passes 2 of 4 cases (3 before): `faq-unknown` fails too.
@@ -27,7 +29,8 @@ config key, an endpoint or a report field, and when it does the entry says so.
   that the config reads the replies it recorded; otherwise exit 3. A cut reply writes nothing. A
   Socket.IO config always needs editing first. Plain WebSocket is not supported. Header values must
   be environment variables, such as `'Authorization: Bearer ${AGENT_TOKEN}'`. Tested on our own
-  example servers only, not on a real agent.
+  example servers and on one real agent, Dify: run 1 could not choose the answer (F71); run 2, after
+  the fix, chose `answer`.
 - **`agent.unconfirmed`: settings nobody has checked yet.** A list of names such as
   `[response_mapping.text]`, for the `http` and `socketio` adapters. A run that rests on one shows
   its results and **cannot pass**: exit 3 if nothing failed, exit 1 if a gate failed. Every report
@@ -140,7 +143,8 @@ config key, an endpoint or a report field, and when it does the entry says so.
   a list of similar objects now ranks below a single top-level string. Such a list, with an id and
   several words in each item, is also proposed as passages, switched off. Known limit: a reply
   inside a list of chat messages, beside a top-level title, now guesses the title; the guess is
-  unconfirmed, so no run exits 0 on it. Checked on replies saved from Dify, not on a live run.
+  unconfirmed, so no run exits 0 on it. Checked on replies saved from Dify, then
+  on one live run, where it chose `answer`.
 - **The pytest plugin said nothing about a missing `dataset_dir` (F70).** It collected no suite,
   so a run with other tests in it was green with the agent never asked. It is now a usage error
   (exit 4) that names the resolved path. The default, `suites`, is held to the same: **a pytest

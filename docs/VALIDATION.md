@@ -1593,7 +1593,11 @@ words, is also proposed as passages, switched off.
 **What was shown:** on the first two replies saved from Dify, `init` chooses `answer` and proposes
 the passage list and the `<think>` and `<context>` spans. It proposes `document_id` as the passage's
 document, where the hand-written config uses `document_name`, and that config declares no
-`<context>` span. The fix has **not been run against Dify live**. No grading code changed.
+`<context>` span. No grading code changed.
+
+**Live, later the same day:** one `init` run on Dify with the fix chose `answer`, and one `scan` run
+reached the smoke suite. Scan's results rest on unconfirmed guesses. Record:
+`examples/validation/dify/init-scan/NOTES-run2.md`.
 
 **Known limit:** when the reply sits inside a list of chat messages and the only top-level text is
 something like a title, `init` now guesses the title; before, it listed both. The guess is written to
