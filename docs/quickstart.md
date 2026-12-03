@@ -248,9 +248,10 @@ which is still commented out) and 1 is unmeasured.
 
 **While `agent.unconfirmed` names anything, a run cannot exit `0`.** If nothing failed it exits `3`,
 not judged; if another gate failed it exits `1` and says a wrong guess may be why. A pytest run is
-not green either, and `baseline save` refuses the run. The summary line says it beside the pass
-rate (`1/1 passed (100%), not judged: rests on 2 unconfirmed guesses`), as do the Markdown and HTML
-summaries. Check each setting against your agent, then
+not green either, and `baseline save` refuses the run. The console says it beside each pass rate,
+each suite's too, as do the Markdown and HTML reports: on exit `3`,
+`1/1 passed (100%), not judged: rests on 2 unconfirmed guesses`; on a run that failed,
+`rests on 2 unconfirmed guesses: a wrong guess may be why`. Check each setting against your agent, then
 delete its name; with the list empty (`unconfirmed: []`) the normal exit codes apply. That does not
 make anything pass: with `status` uncommented and the list emptied, the toy agent still exits `1`,
 with 3 cases passing, 1 failing a critical check and 3 unmeasured.

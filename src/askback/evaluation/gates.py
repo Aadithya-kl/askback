@@ -440,6 +440,29 @@ def unconfirmed_gate(names: Sequence[str], *, failing: bool) -> GateVerdict:
     )
 
 
+def not_judged(verdicts: Sequence[GateVerdict] | None) -> bool:
+    """Whether these verdicts come to exit 3. Without verdicts nobody can say they do."""
+    return RunVerdict(gates=tuple(verdicts or ())).exit_code == EXIT_ERROR
+
+
+def shown_unconfirmed(names: Sequence[str] | None, verdicts: Sequence[GateVerdict] | None) -> str:
+    """What to put beside a pass rate that rests on guessed config values; empty if none does.
+
+    The gate says it too, but a pass rate gets copied without the lines under it. What to say
+    follows the exit code: "not judged" only for 3, and for a run that failed, that a guess may
+    be why. A caller with no verdicts has no exit code, so it gets the count and neither.
+    """
+    if not names:
+        return ""
+    rests = f"rests on {len(names)} unconfirmed guess{'' if len(names) == 1 else 'es'}"
+    if not_judged(verdicts):
+        return f"not judged: {rests}"
+    code = RunVerdict(gates=tuple(verdicts or ())).exit_code
+    if code in (EXIT_FAILED, EXIT_REGRESSION):
+        return f"{rests}: a wrong guess may be why"
+    return rests
+
+
 def evaluate_gates(
     report: RunReport, settings: Mapping[str, Any], *, selection_filtered: bool = False
 ) -> RunVerdict:

@@ -14,6 +14,7 @@ from typing import Any
 
 from ..core.logging import get_logger
 from ..evaluation.base import EvalResult
+from ..evaluation.gates import GateVerdict, not_judged, shown_unconfirmed
 from ..evaluation.results import (
     ERROR,
     FAIL,
@@ -28,7 +29,6 @@ from ..evaluation.results import (
     shown,
     shown_failed,
     shown_mean,
-    shown_unconfirmed,
 )
 from .redaction import DEFAULT_MODE, redacted
 
@@ -98,22 +98,34 @@ def write_html(
     *,
     title: str = "Evaluation Report",
     redaction: str = DEFAULT_MODE,
+    gates: Sequence[GateVerdict] | None = None,
 ) -> Path:
     """Render the report, redacted to `redaction`, to a standalone HTML file."""
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(render_html(redacted(report, redaction), title=title), encoding="utf-8")
+    view = redacted(report, redaction)
+    target.write_text(render_html(view, title=title, gates=gates), encoding="utf-8")
     log.info("HTML report written to %s", target)
     return target
 
 
-def render_html(report: RunReport, *, title: str = "Evaluation Report") -> str:
+def render_html(
+    report: RunReport,
+    *,
+    title: str = "Evaluation Report",
+    gates: Sequence[GateVerdict] | None = None,
+) -> str:
     """Render the report exactly as given. Redacting it is `write_html`'s job."""
     summary = report.summary()
     # Not `failed == 0`: an error or an unmeasured case did not pass either, and nor did no case.
     verdict = "pass" if summary["total"] and summary["passed"] == summary["total"] else "fail"
-    if report.unconfirmed and verdict == "pass":
-        verdict = ""  # a guess can make a check pass, so this is not a pass to colour as one
+    green = "pass"
+    if report.unconfirmed:
+        # A guess can make a check pass, so nothing here is a pass to colour as one.
+        green = ""
+        verdict = "" if verdict == "pass" else verdict
+    guessed = shown_unconfirmed(report.unconfirmed, gates)
+    note = f", {guessed}" if guessed else ""
 
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
@@ -125,11 +137,11 @@ def render_html(report: RunReport, *, title: str = "Evaluation Report") -> str:
  &middot; {report.duration_s:.1f}s &middot; {escape(str(report.context.get('llm_provider', 'n/a')))} provider
  &middot; redaction <b>{escape(report.redaction)}</b></p>
 
-{_unconfirmed_notice(report)}<div class="cards">
+{_unconfirmed_notice(report, gates)}<div class="cards">
   {_card("Cases", summary["total"])}
-  {_card("Passed", summary["passed"], "pass")}
+  {_card("Passed", summary["passed"], green)}
   {_card("Failed", shown_failed(summary), "fail" if summary["failed"] else "")}{_gap_cards(summary)}
-  {_card("Pass rate", f"{summary['pass_rate'] * 100:.0f}%", verdict, shown_unconfirmed(report.unconfirmed))}
+  {_card("Pass rate", f"{summary['pass_rate'] * 100:.0f}%", verdict, guessed)}
   {_card("Mean score", shown_mean(summary['mean_score'], summary['scored'], summary['total']))}
   {_card("Critical fails", summary["critical_failures"], "fail" if summary["critical_failures"] else "")}{_flaky_card(summary)}
   {_card("Mean latency", f"{summary['mean_latency_ms']:.0f} ms")}
@@ -138,7 +150,7 @@ def render_html(report: RunReport, *, title: str = "Evaluation Report") -> str:
 <h2>By suite</h2>
 <div class="scroll">{_table(
     ["Suite", "Cases", "Passed", "Pass rate", "Mean score"],
-    [[s, d["total"], d["passed"], f"{d['pass_rate'] * 100:.0f}%", shown_mean(d['mean_score'], d['scored'], d['total'])]
+    [[s, d["total"], d["passed"], f"{d['pass_rate'] * 100:.0f}%{note}", shown_mean(d['mean_score'], d['scored'], d['total'])]
      for s, d in report.by_suite().items()])}</div>
 
 <h2>By evaluator</h2>
@@ -162,11 +174,12 @@ context: {escape(_context_line(report.context))}</footer>
 # --------------------------------------------------------------------------- #
 
 
-def _unconfirmed_notice(report: RunReport) -> str:
+def _unconfirmed_notice(report: RunReport, gates: Sequence[GateVerdict] | None) -> str:
     if not report.unconfirmed:
         return ""
     names = ", ".join(f"<code>{escape(name)}</code>" for name in report.unconfirmed)
-    return f"<p><b>Not judged: unconfirmed config values.</b> This run rests on guesses: {names}.</p>\n\n"
+    title = "Not judged: unconfirmed" if not_judged(gates) else "Unconfirmed"
+    return f"<p><b>{title} config values.</b> This run rests on guesses: {names}.</p>\n\n"
 
 
 def _card(label: str, value: Any, tone: str = "", note: str = "") -> str:

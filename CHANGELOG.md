@@ -22,9 +22,11 @@ config key, an endpoint or a report field, and when it does the entry says so.
 - **`agent.unconfirmed`: settings nobody has checked yet.** A list of names such as
   `[response_mapping.text]`, for the `http` and `socketio` adapters. A run that rests on one shows
   its results and **cannot pass**: exit 3 if nothing failed, exit 1 if a gate failed. Every report
-  format says so, pytest is not green, and the run cannot become a baseline. The pass rate itself
-  says so too, in the console (with `--quiet` as well), Markdown and HTML, as in
-  `1/1 passed (100%), not judged: rests on 2 unconfirmed guesses`, and in HTML it is never green.
+  format says so, pytest is not green, and the run cannot become a baseline. Every pass rate,
+  each suite's too, says so in the console (with `--quiet` as well), Markdown and HTML, as in
+  `1/1 passed (100%), not judged: rests on 2 unconfirmed guesses` for exit 3, or
+  `rests on 2 unconfirmed guesses: a wrong guess may be why` for a run that failed. No HTML card
+  is green. `write_reports` needs `gates=` for either wording; without it, only the count is said.
   Check a setting, then delete its name. A name that is not set in the config is an error.
 - **`tools/probe_agent.py --field NAME=VALUE` (F8).** Adds a body field to every request, such as
   `--field model=llama3` or `--field stream=false`. Repeatable. It cannot replace the question.

@@ -37,7 +37,8 @@ def write_reports(
     """Write the requested formats, redacted to `redaction`, and return {format: path}.
 
     `gates` is `askback.gate(...).verdicts`; `junit` and `sarif` read it, and without it
-    those files say they have no verdict. `locations` is `locate_cases(dataset)`, which
+    those files say they have no verdict. `html` and `md` read it for what to say beside a
+    pass rate that rests on guessed config values. `locations` is `locate_cases(dataset)`, which
     `sarif` needs to point at a case's suite file.
 
     A format that is unavailable (openpyxl missing, say) is logged and skipped
@@ -55,9 +56,13 @@ def write_reports(
             if fmt == "json":
                 written["json"] = write_json(view, base / f"{name}.json", redaction=redaction)
             elif fmt == "html":
-                written["html"] = write_html(view, base / f"{name}.html", redaction=redaction)
+                written["html"] = write_html(
+                    view, base / f"{name}.html", redaction=redaction, gates=gates
+                )
             elif fmt == "md":
-                written["md"] = write_markdown(view, base / f"{name}.md", redaction=redaction)
+                written["md"] = write_markdown(
+                    view, base / f"{name}.md", redaction=redaction, gates=gates
+                )
             elif fmt == "junit":
                 # `.junit.xml`, so a CI glob for test results cannot pick up other XML.
                 written["junit"] = write_junit(

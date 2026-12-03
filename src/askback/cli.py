@@ -45,7 +45,15 @@ from .evaluation.calibration import (
     calibration_verdict,
     load_calibration,
 )
-from .evaluation.gates import EXIT_ERROR, EXIT_FAILED, EXIT_OK, EXIT_REGRESSION, RunVerdict
+from .evaluation.gates import (
+    EXIT_ERROR,
+    EXIT_FAILED,
+    EXIT_OK,
+    EXIT_REGRESSION,
+    GateVerdict,
+    RunVerdict,
+    shown_unconfirmed,
+)
 from .evaluation.llm_judge import DEFAULT_PASS_THRESHOLD, build_judge
 from .evaluation.regression import CaseDelta, SuiteDelta, save_baseline
 from .evaluation.results import (
@@ -54,7 +62,6 @@ from .evaluation.results import (
     shown,
     shown_mean,
     shown_not_passed,
-    shown_unconfirmed,
 )
 from .harness import Decision, RunPlan, evaluate, gate
 from .init.infer import Inference, infer
@@ -226,11 +233,6 @@ def cmd_eval(args: argparse.Namespace) -> int:
         on_case=_progress if not args.quiet else None,
     )
 
-    # An incomplete run has no pass rate worth printing: the cases that ran are
-    # not a sample of the suite. The verdict below says why it stopped.
-    if report.incomplete is None:
-        _print_summary(report)
-
     formats = [f.strip() for f in args.format.split(",") if f.strip()]
     # Only SARIF points at suite files; the same files `evaluate` loaded.
     locations = (
@@ -239,9 +241,10 @@ def cmd_eval(args: argparse.Namespace) -> int:
         else None
     )
 
-    # Decided before the reports are written, because JUnit and SARIF carry the gates.
-    # Written whatever happens in there: a gate that raises must not cost the run its
-    # report, and those files then say they have no verdict.
+    # Decided before anything is shown: JUnit and SARIF carry the gates, and what is said
+    # beside a pass rate that rests on guesses follows the exit code. Shown and written
+    # whatever happens in there: a gate that raises must not cost the run its report, and
+    # those files then say they have no verdict.
     decision = None
     try:
         decision = gate(
@@ -253,6 +256,10 @@ def cmd_eval(args: argparse.Namespace) -> int:
             fail_on_unmeasured=args.fail_on_unmeasured,
         )
     finally:
+        # An incomplete run has no pass rate worth printing: the cases that ran are
+        # not a sample of the suite. The verdict below says why it stopped.
+        if report.incomplete is None:
+            _print_summary(report, decision.verdicts if decision is not None else None)
         written = write_reports(
             report,
             resolve_path(args.reports_dir or settings.get("reports_dir", "reports")),
@@ -269,7 +276,7 @@ def cmd_eval(args: argparse.Namespace) -> int:
 
     _print_verdict(decision.gates)
     if args.compare_baseline and report.incomplete is None:
-        _print_regression(decision)
+        _print_regression(decision, shown_unconfirmed(report.unconfirmed, decision.verdicts))
 
     return decision.exit_code
 
@@ -521,7 +528,7 @@ def _progress(result: CaseResult) -> None:
         print(f"         {result.outcome}: {result.error or result.unmeasured}")
 
 
-def _print_summary(report: RunReport) -> None:
+def _print_summary(report: RunReport, verdicts: Sequence[GateVerdict] | None = None) -> None:
     summary = report.summary()
     # Named only when something was sampled: for a run of single draws there is
     # nothing to be flaky about, and a bare "0" would claim it had been checked.
@@ -536,7 +543,7 @@ def _print_summary(report: RunReport) -> None:
             f"  judge calls {summary['judge_calls']}{cached} "
             f"est. ${summary['judge_cost_usd']:.4f}{degraded}"
         )
-    guessed = shown_unconfirmed(report.unconfirmed)
+    guessed = shown_unconfirmed(report.unconfirmed, verdicts)
     print(
         f"\n{summary['passed']}/{summary['total']} passed "
         f"({summary['pass_rate'] * 100:.0f}%){', ' + guessed if guessed else ''}  "
@@ -556,6 +563,7 @@ def _print_summary(report: RunReport) -> None:
             f"  {suite:<16} {data['total']:>5} {data['passed']:>5} "
             f"{data['pass_rate'] * 100:>4.0f}%   "
             f"{shown_mean(data['mean_score'], data['scored'], data['total'])}"
+            f"{'   ' + guessed if guessed else ''}"
         )
 
     failing = report.failing_checks()
@@ -623,7 +631,7 @@ def _print_verdict(verdict: RunVerdict) -> None:
             print(f"    {offender.label}  {offender.check}: {offender.detail}")
 
 
-def _print_regression(decision: Decision) -> None:
+def _print_regression(decision: Decision, guessed: str) -> None:
     result = decision.regression
     if result is None:
         print(
@@ -644,15 +652,16 @@ def _print_regression(decision: Decision) -> None:
         if result.mean_delta is not None and result.baseline_scored and result.candidate_scored
         else ""
     )
+    note = f"   {guessed}" if guessed else ""
     print(
         f"  mean {base} -> {cand}{change}   "
-        f"pass rate {result.baseline_pass_rate:.0%} -> {result.candidate_pass_rate:.0%}"
+        f"pass rate {result.baseline_pass_rate:.0%} -> {result.candidate_pass_rate:.0%}{note}"
     )
     for warning in result.context_warnings:
         print(f"  warning: {warning}")
     for suite in result.suites:
         if suite.moved:
-            print(f"  {_suite_line(suite)}")
+            print(f"  {_suite_line(suite)}{note}")
     # Every flipped verdict is named, uncapped: this is the diff a red build is read for.
     dropped = [d for d in result.regressed if d.candidate_passed == d.baseline_passed]
     for label, deltas in (

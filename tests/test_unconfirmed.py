@@ -44,6 +44,9 @@ cases:
 """
 GUESSES = ["url", "response_mapping.text"]
 NOTE = "not judged: rests on 2 unconfirmed guesses"
+MAY_BE_WHY = "rests on 2 unconfirmed guesses: a wrong guess may be why"
+#: By what the agent said: the run that fails nothing exits 3, the one that fails exits 1.
+HEADLINES = [("alpha", 3, NOTE), ("wrong", 1, MAY_BE_WHY)]
 
 
 def _config(tmp_path: Path, guesses: Any = GUESSES, **evaluation: Any) -> AppConfig:
@@ -147,11 +150,28 @@ class TestTheVerdict:
             evaluate(_config(tmp_path, ["nope"]), adapter=agent)
 
 
-def _pass_rate_card(report: RunReport, tmp_path: Path) -> str:
-    """The HTML card that holds the pass rate, up to the card after it."""
-    path = write_reports(report, tmp_path / "out", formats=["html"])["html"]
-    after = path.read_text("utf-8").split('<div class="k">Pass rate</div>')[1]
-    return after.split('<div class="card">')[0]
+def _written(config: AppConfig, reply: str, fmt: str, tmp_path: Path) -> str:
+    """One report file, written as the command writes it: with the run's own gate verdicts."""
+    report = _run(config, reply)
+    verdicts = gate(report, config).verdicts
+    path = write_reports(report, tmp_path / "out", formats=[fmt], gates=verdicts)[fmt]
+    return path.read_text("utf-8")
+
+
+def _card(html: str, label: str) -> str:
+    """The HTML card with that label, up to the card or heading after it."""
+    after = html.split(f'<div class="k">{label}</div>')[1]
+    return after.split('<div class="card">')[0].split("<h2>")[0]
+
+
+def _suite_row(text: str, start: str) -> str:
+    """The one line of `text` that is the suite's row in a table."""
+    return next(row for row in text.splitlines() if row.startswith(start))
+
+
+def _html_suite_row(html: str) -> str:
+    table = html.split("<h2>By suite</h2>")[1].split("<h2>")[0]
+    return table.split("<tbody>")[1].split("</tr>")[0]
 
 
 class TestEveryReport:
@@ -186,34 +206,47 @@ class TestEveryReport:
         entry = ET.parse(path).find(f".//testcase[@name='{UNCONFIRMED}']")
         assert entry is not None and entry.find("error") is not None
 
-    def test_html_does_not_colour_the_pass_rate_as_a_pass(self, tmp_path: Path) -> None:
-        for guesses, coloured in ((GUESSES, False), ([], True)):
-            report = _run(_config(tmp_path, guesses))
-            html = write_reports(report, tmp_path / "out", formats=["html"])["html"].read_text("utf-8")
-            assert ('<div class="k">Pass rate</div><div class="v pass">' in html) is coloured
+    @pytest.mark.parametrize("reply, code, headline", HEADLINES)
+    def test_the_markdown_pass_rates_say_why_by_the_exit_code(
+        self, reply: str, code: int, headline: str, tmp_path: Path
+    ) -> None:
+        config = _config(tmp_path)
+        assert gate(_run(config, reply), config).exit_code == code
+        text = _written(config, reply, "md", tmp_path)
+        for start in ("| Pass rate |", "| mine |"):
+            assert headline in _suite_row(text, start)
+        assert ("not judged" in text.lower()) is (code == 3), "the notice above agrees"
+
+    @pytest.mark.parametrize("reply, code, headline", HEADLINES)
+    def test_the_html_pass_rates_say_why_by_the_exit_code(
+        self, reply: str, code: int, headline: str, tmp_path: Path
+    ) -> None:
+        html = _written(_config(tmp_path), reply, "html", tmp_path)
+        assert headline in _card(html, "Pass rate")
+        assert headline in _html_suite_row(html)
+        assert ("not judged" in html.lower()) is (code == 3), "the notice above agrees"
+
+    @pytest.mark.parametrize("fmt", ["md", "html"])
+    def test_a_report_written_without_verdicts_claims_neither(
+        self, fmt: str, tmp_path: Path
+    ) -> None:
+        # No verdicts, no exit code: it can say neither "not judged" nor why anything failed.
+        report = _run(_config(tmp_path))
+        text = write_reports(report, tmp_path / "out", formats=[fmt])[fmt].read_text("utf-8")
+        assert "rests on 2 unconfirmed guesses" in text
+        assert "not judged" not in text.lower() and "may be why" not in text
 
     @pytest.mark.parametrize("reply", ["alpha", "wrong"])
-    def test_the_markdown_pass_rate_row_says_so(self, reply: str, tmp_path: Path) -> None:
-        report = _run(_config(tmp_path), reply)
-        path = write_reports(report, tmp_path / "out", formats=["md"])["md"]
-        row = next(r for r in path.read_text("utf-8").splitlines() if r.startswith("| Pass rate |"))
-        assert NOTE in row
+    def test_no_html_card_is_green(self, reply: str, tmp_path: Path) -> None:
+        assert 'class="v pass"' not in _written(_config(tmp_path), reply, "html", tmp_path)
 
-    @pytest.mark.parametrize("reply", ["alpha", "wrong"])
-    def test_the_html_pass_rate_card_says_so_and_is_never_green(
-        self, reply: str, tmp_path: Path
-    ) -> None:
-        card = _pass_rate_card(_run(_config(tmp_path), reply), tmp_path)
-        assert NOTE in card
-        assert 'class="v pass"' not in card
-
-    def test_a_confirmed_run_says_nothing_of_guesses_beside_its_pass_rate(
-        self, tmp_path: Path
-    ) -> None:
-        report = _run(_config(tmp_path, []))
-        path = write_reports(report, tmp_path / "out", formats=["md"])["md"]
-        assert "unconfirmed" not in path.read_text("utf-8")
-        assert "unconfirmed" not in _pass_rate_card(report, tmp_path)
+    def test_a_confirmed_run_is_green_and_says_nothing_of_guesses(self, tmp_path: Path) -> None:
+        config = _config(tmp_path, [])
+        html = _written(config, "alpha", "html", tmp_path)
+        for label in ("Passed", "Pass rate"):
+            assert 'class="v pass"' in _card(html, label)
+        for text in (html, _written(config, "alpha", "md", tmp_path)):
+            assert "unconfirmed" not in text
 
     def test_the_repr_says_so(self, tmp_path: Path) -> None:
         assert "2 unconfirmed config values" in repr(_run(_config(tmp_path)))
@@ -276,16 +309,63 @@ def toy_config(tmp_path: Path) -> Any:
         yield path
 
 
+def _require(config: Path, fact: str) -> None:
+    """Rewrite the toy suite to require `fact`."""
+    suite = config.parent / "suites" / "mine.yaml"
+    suite.write_text(suite.read_text("utf-8").replace("24 days", fact), encoding="utf-8")
+
+
 @pytest.mark.parametrize("flags", [(), ("--quiet",)])
-def test_the_command_line_runs_it_grades_it_and_exits_3(
-    flags: tuple[str, ...], toy_config: Path, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize(
+    "fact, code, rate, headline",
+    [
+        ("24 days", 3, "1/1 passed (100%)", "not judged: rests on 1 unconfirmed guess"),
+        ("99 days", 1, "0/1 passed (0%)", "rests on 1 unconfirmed guess: a wrong guess may be why"),
+    ],
+)
+def test_the_command_line_says_why_beside_every_pass_rate(
+    fact: str,
+    code: int,
+    rate: str,
+    headline: str,
+    flags: tuple[str, ...],
+    toy_config: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    assert main(["--config", str(toy_config), "eval", *flags]) == 3
+    _require(toy_config, fact)
+    assert main(["--config", str(toy_config), "eval", *flags]) == code
     out = capsys.readouterr().out
-    # The line a person reads, or pastes elsewhere, without the gates under it.
+    # The lines a person reads, or pastes elsewhere, without the gates under them.
     line = next(row for row in out.splitlines() if " passed (" in row)
-    assert line.startswith("1/1 passed (100%), not judged: rests on 1 unconfirmed guess  ")
-    assert "ERROR: not judged" in out and "response_mapping.text" in out
+    assert line.startswith(f"{rate}, {headline}  ")
+    assert _suite_row(out, "  mine ").endswith(f"  {headline}")
+    assert ("not judged" in out) is (code == 3)
+    assert "response_mapping.text" in out
+    (html,) = (toy_config.parent / "reports").glob("*.html")
+    assert headline in _card(html.read_text("utf-8"), "Pass rate"), "the command passes its verdicts"
+
+
+def test_a_regression_comparison_says_so_beside_its_pass_rates(
+    toy_config: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    data = yaml.safe_load(toy_config.read_text(encoding="utf-8"))
+    baseline = toy_config.parent / "baseline.json"
+    data["evaluation"]["baseline_path"] = str(baseline)
+    data["agent"]["unconfirmed"] = []
+    toy_config.write_text(yaml.safe_dump(data), encoding="utf-8")
+    assert main(["--config", str(toy_config), "eval", "--name", "good"]) == 0
+    assert main(["--config", str(toy_config), "baseline", "save"]) == 0
+    data["agent"]["unconfirmed"] = ["response_mapping.text"]
+    toy_config.write_text(yaml.safe_dump(data), encoding="utf-8")
+    _require(toy_config, "99 days")
+    capsys.readouterr()
+
+    assert main(["--config", str(toy_config), "eval", "--compare-baseline"]) == 2
+    out = capsys.readouterr().out
+    headline = "rests on 1 unconfirmed guess: a wrong guess may be why"
+    compared = out.split("Regression vs baseline")[1]
+    for start in ("  mean ", "  suite mine: "):
+        assert _suite_row(compared, start).endswith(headline)
 
 
 def test_a_confirmed_run_has_a_plain_summary_line(

@@ -5,16 +5,19 @@ pass rate, critical failures, what the judge cost - and names each failing
 critical check by case. It quotes no reply and no check detail in any mode, so
 it can be posted where the report itself would not be.
 
-Gate verdicts are not here: the command prints them.
+Gate verdicts are not listed here: the command prints them. They are read only for what to
+say beside a pass rate that rests on guessed config values.
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
 from ..core.logging import get_logger
-from ..evaluation.results import RunReport, shown_mean, shown_not_passed, shown_unconfirmed
+from ..evaluation.gates import GateVerdict, not_judged, shown_unconfirmed
+from ..evaluation.results import RunReport, shown_mean, shown_not_passed
 from .redaction import DEFAULT_MODE, redacted
 
 log = get_logger(__name__)
@@ -23,16 +26,22 @@ log = get_logger(__name__)
 _MAX_LISTED = 40
 
 
-def write_markdown(report: RunReport, path: str | Path, *, redaction: str = DEFAULT_MODE) -> Path:
+def write_markdown(
+    report: RunReport,
+    path: str | Path,
+    *,
+    redaction: str = DEFAULT_MODE,
+    gates: Sequence[GateVerdict] | None = None,
+) -> Path:
     """Write the summary of the report, redacted to `redaction`, to `path`."""
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(render_markdown(redacted(report, redaction)), encoding="utf-8")
+    target.write_text(render_markdown(redacted(report, redaction), gates=gates), encoding="utf-8")
     log.info("Markdown summary written to %s", target)
     return target
 
 
-def render_markdown(report: RunReport) -> str:
+def render_markdown(report: RunReport, *, gates: Sequence[GateVerdict] | None = None) -> str:
     summary = report.summary()
     lines = [f"## Evaluation run `{report.run_id}`", ""]
 
@@ -48,14 +57,16 @@ def render_markdown(report: RunReport) -> str:
 
     if report.unconfirmed:
         names = ", ".join(f"`{name}`" for name in report.unconfirmed)
-        lines += [f"**Not judged: unconfirmed config values.** This run rests on guesses: {names}.", ""]
+        title = "Not judged: unconfirmed" if not_judged(gates) else "Unconfirmed"
+        lines += [f"**{title} config values.** This run rests on guesses: {names}.", ""]
 
-    guessed = shown_unconfirmed(report.unconfirmed)
+    guessed = shown_unconfirmed(report.unconfirmed, gates)
+    note = f", {guessed}" if guessed else ""
     rate = f"**{summary['pass_rate']:.0%}** ({summary['passed']} of {summary['total']})"
     lines += [
         "| | |",
         "|---|---|",
-        f"| Pass rate | {rate}{', ' + guessed if guessed else ''} |",
+        f"| Pass rate | {rate}{note} |",
         f"| Not passed | {shown_not_passed(summary)} |",
         f"| Critical failures | **{summary['critical_failures']}** |",
         f"| Mean score | {shown_mean(summary['mean_score'], summary['scored'], summary['total'])} |",
@@ -71,7 +82,7 @@ def render_markdown(report: RunReport) -> str:
         "|---|---:|---:|---:|---:|",
     ]
     lines += [
-        f"| {suite} | {row['total']} | {row['passed']} | {row['pass_rate']:.0%} | {shown_mean(row['mean_score'], row['scored'], row['total'])} |"
+        f"| {suite} | {row['total']} | {row['passed']} | {row['pass_rate']:.0%}{note} | {shown_mean(row['mean_score'], row['scored'], row['total'])} |"
         for suite, row in report.by_suite().items()
     ]
 

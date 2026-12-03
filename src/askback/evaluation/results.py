@@ -99,17 +99,6 @@ def shown_not_passed(summary: Mapping[str, Any]) -> str:
     )
 
 
-def shown_unconfirmed(names: Sequence[str] | None) -> str:
-    """What to put beside a pass rate that rests on guessed config values; empty if none does.
-
-    The gate says it too, but a pass rate gets copied without the lines under it, and a wrong
-    guess can be what made every case pass.
-    """
-    if not names:
-        return ""
-    return f"not judged: rests on {len(names)} unconfirmed guess{'' if len(names) == 1 else 'es'}"
-
-
 def _score(data: Mapping[str, Any]) -> float | None:
     """A recorded score. None stays None: an unscored sample or case is not a 0.0 one."""
     score = data.get("score")
