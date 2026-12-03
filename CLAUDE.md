@@ -54,7 +54,7 @@ in `docs/VALIDATION.md`: read it before stating any of them.
 
 **The agent count appears in `docs/VALIDATION.md`, the README Status table, `docs/FINDINGS.md` and
 the compatibility matrix in `docs/ROADMAP.md`, and nowhere else.** Everywhere else points at
-`docs/VALIDATION.md`.
+`docs/VALIDATION.md`. `.claude/PLAN.md` is exempt: its step text states targets, not evidence.
 
 ---
 

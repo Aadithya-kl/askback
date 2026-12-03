@@ -19,6 +19,8 @@ response, not on what the text says.
 evidence for what it got wrong. **Run 2** (section 9) is after step 1.3b and is the one
 comparable with the other agents' records.
 
+*Correction, 2026-12-02:* three runs. Run 3 is section 10.
+
 ## Deviations from the shortlist
 
 1. **Native install, not the pinned container.** `docs/VALIDATION.md` specifies the Docker image.
