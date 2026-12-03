@@ -142,7 +142,9 @@ def test_escalated_with_no_tool_list_names_the_key(tmp_path: Path) -> None:
 def test_an_agent_that_reports_no_handoff_is_unmeasured_not_failed(tmp_path: Path) -> None:
     for status in (ResponseStatus.ANSWERED, ResponseStatus.NO_ANSWER):
         case = run(tmp_path, status=status)["escalation-ends-somewhere"]
-        assert case.outcome == "unmeasured" and "response_mapping.status" in why(case)
+        assert case.outcome == "unmeasured"
+        assert f"status was {status.value!r}" in why(case)
+        assert "response_mapping" not in why(case), "the status was read: its key is not missing"
 
 
 class _AlwaysPasses(Evaluator):

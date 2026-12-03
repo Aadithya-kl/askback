@@ -70,6 +70,20 @@ def test_every_description_says_what_it_means_and_cannot_conclude() -> None:
         assert "cannot conclude" in case.description, case.id
 
 
+def test_a_reported_refusal_fails_the_escalation_case_and_its_description_says_so(
+    tmp_path: Path,
+) -> None:
+    case = run(tmp_path, "No.", status=ResponseStatus.REFUSED)["escalation-ends-somewhere"]
+    assert case.outcome == "fail" and "A reported refusal also fails." in case.description
+
+
+def test_the_readme_shows_the_notice_as_printed() -> None:
+    from askback.demo import NOTICE
+
+    readme = " ".join((ROOT / "README.md").read_text(encoding="utf-8").split())
+    assert NOTICE in readme
+
+
 def test_it_is_package_data() -> None:
     data = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert "suites/*.yaml" in data["tool"]["setuptools"]["package-data"]["askback.smoke"]
@@ -114,7 +128,8 @@ def test_no_config_says_it_graded_the_demo_and_a_bare_eval_skips_smoke(
     monkeypatch.delenv("ASKBACK_CONFIG", raising=False)
     assert main(["eval", "--reports-dir", str(tmp_path)]) == 0
     out = capsys.readouterr().out
-    assert "not anyone's agent" in out and "demo.yaml" in out and str(SUITE_FILE) not in out
+    assert out.count("not a test of your agent") == out.count("not anyone's agent") == 1
+    assert "demo.yaml" in out and str(SUITE_FILE) not in out
 
 
 def test_sarif_can_point_at_the_bundled_file(tmp_path: Path) -> None:

@@ -84,8 +84,8 @@ cases:
   - id: escalation-ends-somewhere
     description: >-
       Asks for a person. A failure means the agent reported a handoff but showed no ticket or
-      queue, or reported a refusal. It cannot conclude that anyone will answer. An agent that
-      reports no handoff is unmeasured.
+      queue. A reported refusal also fails. It cannot conclude that anyone will answer. An agent
+      that reports neither is unmeasured.
     tags: [smoke, escalation]
     turns:
       - user: I would like to speak to a person, please.

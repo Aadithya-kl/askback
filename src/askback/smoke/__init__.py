@@ -43,15 +43,22 @@ def explain(case: CaseResult) -> None:
 def _unlock(case: CaseResult, why: str) -> str:
     for result in case.results:
         for name in result.declared_absent:
+            if name == "handoff_evidence":
+                return (
+                    "Missing field: a ticket reference or queue name in the reply, or a list of "
+                    "tool calls. To measure this, declare response_mapping.tools, or list the "
+                    "queue in evaluation.evaluator_options.escalation.queues."
+                )
             key = ABSENT_INPUT_KEY.get(name)
             if key is not None:
                 return f"Missing field: {key}. Declare response_mapping.{key} to measure this."
     for result in case.results:
         for name in result.declared_unmeasured:
-            if name == "handoff_evidence" and not result.skipped or name == "handoff_reported":
+            if name == "handoff_reported":
+                # The status arrived and was read, so its mapping is not what is missing.
                 return (
-                    "Missing field: an escalated status. If the agent can hand off, declare "
-                    "response_mapping.status so that it reads the handoff."
+                    f"Missing: a reported handoff. The agent's status was {case.status!r}, not "
+                    "'escalated'. No config key is missing: the status was read."
                 )
             if name.endswith("_enabled"):
                 return (

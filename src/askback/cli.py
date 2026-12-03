@@ -345,14 +345,14 @@ def _agent_label(config: AppConfig) -> str:
     """Adapter and host only: an agent URL can carry a credential in its path or query."""
     name = adapter_name(config)
     if name == "demo":
-        return "built-in demo (a self-check, not anyone's agent)"
+        return "built-in demo"
     url = config.section("agent").get("url")
     host = urlsplit(url).netloc.rpartition("@")[2] if isinstance(url, str) else ""
     return f"{name} at {host}" if host else name
 
 
 def _config_label(path: str | None) -> str:
-    return str(path or os.environ.get("ASKBACK_CONFIG") or "none, built-in demo")
+    return str(path or os.environ.get("ASKBACK_CONFIG") or "none")
 
 
 def _print_plan(plan: RunPlan) -> None:
