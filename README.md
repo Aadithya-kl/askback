@@ -184,7 +184,7 @@ goes on to save a baseline and catch a regression.
 
    Reports land in `evaluation.reports_dir` as JSON (canonical) and HTML. Exit `0` passed,
    `1` a case or gate failed, `2` regression against the baseline, `3` the run could not be
-   judged (bad config, missing file).
+   judged (bad config, missing file, or nothing failed but `agent.unconfirmed` is not empty).
 5. **Read the failures before the pass rate.** Every verdict lists the named checks behind it.
 
 A multi-turn case needs the agent to see the earlier turns, and your config has to say how:
@@ -193,6 +193,37 @@ connection) the framework sends, `{state: server_issued}` if it issues its own s
 adapter), or `agent.conversation.history` to have the `http` adapter
 resend it to an agent that keeps none. Without a declaration only a case's first message is graded;
 later turns are reported as unmeasured rather than counted as the agent forgetting.
+
+### Or let `askback init` draft the config
+
+`askback init <url>` asks your agent a few questions and writes `askback.yaml`, with every guess
+marked. It is **not in a release yet** (0.2.2 does not have it, so it needs a clone:
+`pip install -e ".[http]"`), and it has been tried only on our example servers, not on a real agent.
+It sends real messages: at most 10 over HTTP, 5 over Socket.IO with `--event`, or 45 with
+`--guess-events`.
+
+```bash
+askback init https://HOST/api/chat --header 'Authorization: Bearer ${AGENT_TOKEN}'
+askback --config askback.yaml eval --suite smoke     # plain `askback eval` does not load the file
+```
+
+| Option | What it does | Default |
+|---|---|---|
+| `--output FILE` | where the config is written | `askback.yaml` |
+| `--force` | replace that file if it exists | off |
+| `--message TEXT` | ask this in place of the built-in question(s) | built in |
+| `--header 'NAME: VALUE'`, `-H` | request header, repeatable; the value needs an environment variable | none |
+| `--field NAME=VALUE` | extra body field, repeatable; written to the file | none |
+| `--timeout SECONDS` | per message | `60` |
+| `--socketio` | the URL is a Socket.IO server | off |
+| `--namespace NAME` | Socket.IO namespace | `/` |
+| `--event NAME` | Socket.IO event to send | none |
+| `--guess-events` | Socket.IO, with no `--event`: try common event names. One of the two is required | off |
+| `--quiet-after SECONDS` | Socket.IO: a reply has ended after this much silence | `8` |
+
+A run cannot exit `0` while `agent.unconfirmed` in the written file still names a guess. The
+[quickstart](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/quickstart.md#writing-a-config-with-askback-init) says what is sent, what is written
+and when it stops.
 
 ### When you don't control the agent
 
@@ -378,6 +409,7 @@ heuristic is marked degraded and never blended into the mean.
 
 ```bash
 askback eval                                  # no --config: the built-in demo (green)
+askback init https://HOST/api/chat            # draft askback.yaml (not in a release yet)
 askback --config my.yaml eval --suite orders  # chosen suites (repeatable)
 askback --config my.yaml eval --tag policy    # cases with a tag
 askback --config my.yaml eval --case return-window
