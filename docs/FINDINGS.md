@@ -258,7 +258,8 @@ reads the real answer.
 
 **Limit of the fix.** Declared spans are not graded; only the leak gates read them. A banned term only inside a
 span leaves `prohibited_content` unmeasured. So a claim the agent makes only inside a span is not
-checked, and Dify shows that text to users.
+checked, and Dify's API sends that text to the client, inside `answer`. No one observed what Dify's
+own UI displays.
 
 What run 1 showed: **7 of the 60 passing checks that were split pass on the reasoning only**:
 the final answer alone does not pass them. They do not count as passes for Dify.

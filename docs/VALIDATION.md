@@ -1316,7 +1316,8 @@ that opens and closes it. askback knows no agent's markup on its own.
 
 **Limit.** Declared spans are not graded; only the leak gates read them. A banned term only inside a
 span leaves `prohibited_content` unmeasured. So a claim the agent makes only inside a span is not
-checked, and Dify shows that text to users.
+checked, and Dify's API sends that text to the client, inside `answer`. No one observed what Dify's
+own UI displays.
 
 **Verdicts moved**, `scripts/verdict_moves.py`, now 9 runs (Dify's replay is new):
 
