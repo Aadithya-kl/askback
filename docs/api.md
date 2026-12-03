@@ -84,6 +84,10 @@ sample of a passing case did. A run already failing keeps its exit code, and an 
 is not given the gate. It is off by default, because what an agent's API never sends is often
 expected.
 
+A run whose config still lists names under `agent.unconfirmed` cannot pass. It gets an
+`unconfirmed_config` gate: exit `3` when nothing else failed, exit `1` when another gate failed.
+`RunReport.unconfirmed` holds the names.
+
 One thing a passing `Decision` does **not** mean:
 
 - **Check `partial`.** A filtered run can pass; suite floors for suites you left out are

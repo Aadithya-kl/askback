@@ -9,6 +9,11 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Added
 
+- **`agent.unconfirmed`: settings nobody has checked yet.** A list of names such as
+  `[response_mapping.text]`, for the `http` and `socketio` adapters. A run that rests on one shows
+  its results and **cannot pass**: exit 3 if nothing failed, exit 1 if a gate failed. Every report
+  format says so, pytest is not green, and the run cannot become a baseline. Check a setting, then
+  delete its name. A name that is not set in the config is an error.
 - **`tools/probe_agent.py --field NAME=VALUE` (F8).** Adds a body field to every request, such as
   `--field model=llama3` or `--field stream=false`. Repeatable. It cannot replace the question.
 - **Multi-turn with an agent that issues its own session id (F44).** `agent.conversation:
