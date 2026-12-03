@@ -209,8 +209,34 @@ function outcomePill(item) {
   return el('span', { class: `pill ${tone}` }, `${label} ${fmt.score(item.score)}`);
 }
 
+/** Whether `failed` counts failures only. Mirrors results.is_split: an older report's does not. */
+function isSplit(s) {
+  const counts = [s.total, s.passed, s.failed, s.errors, s.unmeasured];
+  return counts.every(Number.isInteger)
+    && s.total === s.passed + s.failed + s.errors + s.unmeasured;
+}
+
+/** Every case passed, and there was one. Not `!failed`: an error is not a pass either. */
+function allPassed(s) {
+  return s.total > 0 && s.passed === s.total;
+}
+
+/** The cards for the cases that did not pass. A count an older report did not split says so. */
+function notPassedCards(s) {
+  if (!isSplit(s)) {
+    return [statCard('Failed', s.failed === undefined ? 'not recorded' : `${s.failed} (not split)`,
+      s.failed ? 'fail' : '')];
+  }
+  return [
+    statCard('Failed', s.failed, s.failed ? 'fail' : ''),
+    statCard('Errors', s.errors, s.errors ? 'warn' : ''),
+    statCard('Unmeasured', s.unmeasured, s.unmeasured ? 'warn' : ''),
+  ];
+}
+
 /* Exported onto window for panels.js and app.js. */
 Object.assign(window, {
   el, mount, $, api, fmt, toast, guard, withBusy,
   statCard, scoreBar, kvRow, dataTable, emptyState, passPill, outcomePill,
+  isSplit, allPassed, notPassedCards,
 });

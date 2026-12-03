@@ -1,19 +1,31 @@
-"""F66: a case is labelled with its outcome. Unmeasured and error are not findings about the agent."""
+"""F66, F67: a case is labelled and counted by its outcome. Unmeasured and error are not findings
+about the agent."""
 
 from __future__ import annotations
 
+import json
 import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
 
-from askback.cli import _progress
+from askback.cli import _print_summary, _progress
 from askback.evaluation.base import Check, EvalResult
-from askback.evaluation.results import CaseResult, RunReport, SampleResult, TurnResult
+from askback.evaluation.gates import pass_rate_gate, suite_floor_gates
+from askback.evaluation.regression import Baseline
+from askback.evaluation.results import (
+    CaseResult,
+    RunReport,
+    SampleResult,
+    TurnResult,
+    is_split,
+    merge_reports,
+)
 from askback.pytest_plugin import outcome
 from askback.reporting import render_junit, write_reports
 from askback.reporting.html_report import render_html
+from askback.reporting.markdown_report import render_markdown
 from optional_deps import requires
 
 LABELS = [
@@ -103,3 +115,125 @@ def test_a_pass_held_unmeasured_is_not_a_junit_or_pytest_failure() -> None:
     entry = next(e for e in ET.fromstring(render_junit(_run(held))).iter("testcase") if e.get("name") == "c")
     assert [child.tag for child in entry if child.tag in ("failure", "error", "skipped")] == ["skipped"]
     assert outcome(held).kind == "skipped"
+
+
+# --- F67: the summary's counts ----------------------------------------------------------- #
+
+COUNTS = ("total", "passed", "failed", "errors", "unmeasured")
+
+
+def _each() -> RunReport:
+    """One case of every outcome."""
+    return _run(*(_case(**fields) for fields, _ in LABELS))
+
+
+def _old(report: RunReport, unmeasured: int | None) -> dict[str, object]:
+    """`report` as it was written before the split: `failed` is every case that did not pass."""
+    data = report.to_dict()
+    summary = data["summary"]
+    summary["failed"] = summary["total"] - summary["passed"]
+    del summary["unmeasured"]
+    if unmeasured is not None:
+        summary["unmeasured"] = unmeasured
+    return data
+
+
+def _cards(html: str) -> dict[str, tuple[str, str]]:
+    found = re.findall(r'<div class="k">([^<]+)</div><div class="v (\w*)">([^<]*)</div>', html)
+    return {label: (tone, value) for label, tone, value in found}
+
+
+def _loaded() -> list[tuple[str, RunReport]]:
+    """Reports written before the split: no `unmeasured`, some, and no summary at all."""
+    plain = _run(_case(passed=True, score=1.0), _case(score=0.1))
+    bare = _each().to_dict()
+    del bare["summary"]
+    return [
+        ("unmeasured-not-written", RunReport.from_dict(_old(plain, None))),
+        ("unmeasured-written", RunReport.from_dict(_old(_each(), 1))),
+        ("no-summary", RunReport.from_dict(bare)),
+    ]
+
+
+@pytest.mark.parametrize(("name", "report"), _loaded(), ids=[n for n, _ in _loaded()])
+def test_an_old_report_is_never_given_a_split(
+    name: str, report: RunReport, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    summary = report.summary()
+    missed = summary["total"] - summary["passed"]
+    assert not is_split(summary) and summary["failed"] == missed
+    # Written again, and promoted to a baseline, it is still an old one.
+    again = RunReport.from_dict(json.loads(json.dumps(report.to_dict())))
+    assert again.summary() == summary
+    assert not is_split(Baseline.from_report(report).totals)
+
+    cards = _cards(render_html(report))
+    assert cards["Failed"] == ("fail", f"{missed} (not split)")
+    assert "Errors" not in cards and "Unmeasured" not in cards
+    assert f"| Not passed | {missed} failed (not split) |" in render_markdown(report)
+    _print_summary(report)
+    assert f"{missed} failed (not split)" in capsys.readouterr().out
+    openpyxl = requires("openpyxl", extra="excel", test_module="tests/test_case_labels.py")
+    paths = write_reports(report, tmp_path, formats=("xlsx",))
+    rows = dict(r[:2] for r in openpyxl.load_workbook(paths["xlsx"])["Summary"].iter_rows(values_only=True))
+    assert rows["failed"] == f"{missed} (not split)"
+
+
+def test_a_run_merged_with_an_old_one_is_not_split() -> None:
+    old = RunReport.from_dict(_old(_each(), 1))
+    assert is_split(merge_reports([_each(), _each()], "m").summary())
+    assert not is_split(merge_reports([_each(), old], "m").summary())
+
+
+@pytest.mark.parametrize("mode", ["full", "ci", "metrics_only"])
+def test_every_case_is_counted_once_in_every_redaction(mode: str, tmp_path: Path) -> None:
+    path = write_reports(_each(), tmp_path, formats=("json",), redaction=mode)["json"]
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    for summary in (_each().summary(), data["summary"], RunReport.from_dict(data).summary()):
+        assert [summary[k] for k in COUNTS] == [4, 1, 1, 1, 1]
+        assert is_split(summary)
+
+
+def test_a_case_with_an_error_and_a_gap_is_counted_once_as_an_error() -> None:
+    summary = _run(_case(error="HTTP 500", unmeasured="no history")).summary()
+    assert [summary[k] for k in COUNTS] == [1, 0, 0, 1, 0]
+
+
+def test_every_format_shows_the_three_counts(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cards = _cards(render_html(_each()))
+    assert [cards[k] for k in ("Failed", "Errors", "Unmeasured")] == [("fail", "1"), ("warn", "1"), ("warn", "1")]
+    shown = "1 failed, 1 error, 1 unmeasured"
+    assert f"| Not passed | {shown} |" in render_markdown(_each())
+    _print_summary(_each())
+    assert shown in capsys.readouterr().out
+    openpyxl = requires("openpyxl", extra="excel", test_module="tests/test_case_labels.py")
+    paths = write_reports(_each(), tmp_path, formats=("xlsx",))
+    rows = dict(r[:2] for r in openpyxl.load_workbook(paths["xlsx"])["Summary"].iter_rows(values_only=True))
+    assert [rows[k] for k in COUNTS] == [4, 1, 1, 1, 1]
+
+
+@pytest.mark.parametrize(
+    ("cases", "tone"),
+    [
+        ([{"passed": True, "score": 1.0}], "pass"),
+        ([{"passed": True, "score": 1.0}, {"unmeasured": "no history"}], "fail"),
+        ([{"passed": True, "score": 1.0}, {"error": "HTTP 404"}], "fail"),
+        ([], "fail"),
+    ],
+    ids=["all-passed", "unmeasured", "error", "empty"],
+)
+def test_the_html_pass_rate_is_green_only_when_every_case_passed(
+    cases: list[dict[str, object]], tone: str
+) -> None:
+    assert _cards(render_html(_run(*(_case(**c) for c in cases))))["Pass rate"][0] == tone
+
+
+def test_an_error_or_gap_still_lowers_the_pass_rate_the_gates_read() -> None:
+    report = _each()
+    assert report.summary()["pass_rate"] == 0.25
+    assert not pass_rate_gate(report, {"suite_pass_rate": 0.5}).passed
+    assert pass_rate_gate(report, {"suite_pass_rate": 0.25}).passed
+    floors = suite_floor_gates(report, {"suite_must_pass": {"s": 0.5}})
+    assert [f.passed for f in floors] == [False]

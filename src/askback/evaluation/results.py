@@ -72,6 +72,33 @@ def shown_mean(
     return f"{format(mean, spec)} ({scored} of {of} scored)"
 
 
+def is_split(summary: Mapping[str, Any]) -> bool:
+    """Whether a summary's `failed` counts failures only: its four counts add up to `total`.
+
+    A summary written before F67 cannot: its `failed` was every case that did not pass, and it
+    left `unmeasured` out at zero, so with the key present its counts come to more than `total`.
+    """
+    found = [summary.get(k) for k in ("total", "passed", "failed", "errors", "unmeasured")]
+    counts = [n for n in found if isinstance(n, int)]
+    return len(counts) == len(found) and counts[0] == sum(counts[1:])
+
+
+def shown_failed(summary: Mapping[str, Any]) -> str:
+    """`failed` for a reader. Not split, it may hold errors and gaps, and says so (F67)."""
+    return f"{summary['failed']}" if is_split(summary) else f"{summary['failed']} (not split)"
+
+
+def shown_not_passed(summary: Mapping[str, Any]) -> str:
+    """What the cases that did not pass came to, in one line."""
+    if not is_split(summary):
+        return f"{summary['failed']} failed (not split)"
+    errors = summary["errors"]
+    return (
+        f"{summary['failed']} failed, {errors} error{'' if errors == 1 else 's'}, "
+        f"{summary['unmeasured']} unmeasured"
+    )
+
+
 def _score(data: Mapping[str, Any]) -> float | None:
     """A recorded score. None stays None: an unscored sample or case is not a 0.0 one."""
     score = data.get("score")
@@ -472,6 +499,10 @@ class RunReport:
     #: What the run was narrowed to, as {"suites"|"tags"|"cases": [...]}; empty for a run
     #: of everything loaded. None means nobody said, which is not the same as empty.
     selection: dict[str, list[str]] | None = None
+    #: False for a report read from a file whose summary did not split the cases that did not
+    #: pass (F67). An absent `unmeasured` there may mean the field did not exist yet, so the
+    #: split is not worked out from its cases (invariant 8). Not serialised: the summary says it.
+    counts_split: bool = True
 
     def __bool__(self) -> bool:
         # An object is true by default, so `if report:` would read as a pass.
@@ -539,12 +570,24 @@ class RunReport:
     def summary(self) -> dict[str, Any]:
         total = len(self.cases)
         passed = sum(1 for c in self.cases if c.passed)
-        errors = sum(1 for c in self.cases if c.error)
+        if self.counts_split:
+            # Over the cases that did not pass, each of which is exactly one of the three, so
+            # with `passed` they come to `total`. Stated at zero: they are a whole.
+            missed = [c.outcome for c in self.cases if not c.passed]
+            counts = {
+                "failed": missed.count(FAIL),
+                "errors": missed.count(ERROR),
+                "unmeasured": missed.count(UNMEASURED),
+            }
+        else:
+            # As it was written, so it is read as not split wherever it goes next.
+            counts = {"failed": total - passed, "errors": sum(1 for c in self.cases if c.error)}
+            if unmeasured := self.unmeasured_cases:
+                counts["unmeasured"] = unmeasured
         summary: dict[str, Any] = {
             "total": total,
             "passed": passed,
-            "failed": total - passed,
-            "errors": errors,
+            **counts,
             "pass_rate": round(passed / total, 4) if total else 0.0,
             "mean_score": mean_of(_decided(self.cases)),
             # The number of cases `mean_score` averaged. Never one without the other (F53).
@@ -556,9 +599,6 @@ class RunReport:
                 sum(c.latency_ms for c in self.cases) / total, 2
             ) if total else 0.0,
         }
-        # Absent, not zero: "0 unmeasured" would claim clarification was looked for.
-        if unmeasured := self.unmeasured_cases:
-            summary["unmeasured"] = unmeasured
         if (persona := self.persona_usage) is not None:
             summary.update(
                 persona_calls=persona.calls,
@@ -646,7 +686,8 @@ class RunReport:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> RunReport:
-        """Read a report back whole. The summaries are recomputed from its cases.
+        """Read a report back whole. The summaries are recomputed from its cases, except the
+        split of those that did not pass, which a file that did not record it is not given.
 
         A verdict, a severity or a case id that is not there is refused, not
         defaulted: a baseline that read as passing because a key was missing
@@ -675,6 +716,7 @@ class RunReport:
                 }
                 if data.get("selection") is not None
                 else None,
+                counts_split=is_split(data.get("summary") or {}),
             )
         except (KeyError, TypeError, ValueError, AttributeError) as exc:
             raise DatasetError(
@@ -719,7 +761,7 @@ def response_snapshot(response: ChatResponse, *, max_chunks: int = 5) -> dict[st
 
 def merge_reports(reports: Sequence[RunReport], run_id: str) -> RunReport:
     """Combine several runs into one report. Used when suites run separately."""
-    merged = RunReport(run_id=run_id)
+    merged = RunReport(run_id=run_id, counts_split=all(r.counts_split for r in reports))
     # Whole only if every part was; anything else leaves the combination unrecorded.
     if reports and all(r.selection == {} for r in reports):
         merged.selection = {}

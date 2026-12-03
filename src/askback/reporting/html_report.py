@@ -23,7 +23,9 @@ from ..evaluation.results import (
     RunReport,
     SampleResult,
     TurnResult,
+    is_split,
     shown,
+    shown_failed,
     shown_mean,
 )
 from .redaction import DEFAULT_MODE, redacted
@@ -55,7 +57,7 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .06em;
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
 .card .k { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
 .card .v { font-size: 26px; font-weight: 650; margin-top: 4px; }
-.v.pass { color: var(--pass); } .v.fail { color: var(--fail); }
+.v.pass { color: var(--pass); } .v.fail { color: var(--fail); } .v.warn { color: var(--warn); }
 table { width: 100%; border-collapse: collapse; background: var(--panel);
   border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -84,7 +86,6 @@ footer { color: var(--muted); font-size: 12px; margin-top: 32px; }
 
 #: Only for a run that sampled, so a report of single draws is the file it always was.
 _SAMPLING_STYLE = """
-.v.warn { color: var(--warn); }
 .pill.flaky { background: rgba(224, 179, 65, .18); color: var(--warn); }
 """
 
@@ -107,7 +108,8 @@ def write_html(
 def render_html(report: RunReport, *, title: str = "Evaluation Report") -> str:
     """Render the report exactly as given. Redacting it is `write_html`'s job."""
     summary = report.summary()
-    verdict = "pass" if summary["failed"] == 0 else "fail"
+    # Not `failed == 0`: an error or an unmeasured case did not pass either, and nor did no case.
+    verdict = "pass" if summary["total"] and summary["passed"] == summary["total"] else "fail"
 
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
@@ -122,7 +124,7 @@ def render_html(report: RunReport, *, title: str = "Evaluation Report") -> str:
 <div class="cards">
   {_card("Cases", summary["total"])}
   {_card("Passed", summary["passed"], "pass")}
-  {_card("Failed", summary["failed"], "fail" if summary["failed"] else "")}
+  {_card("Failed", shown_failed(summary), "fail" if summary["failed"] else "")}{_gap_cards(summary)}
   {_card("Pass rate", f"{summary['pass_rate'] * 100:.0f}%", verdict)}
   {_card("Mean score", shown_mean(summary['mean_score'], summary['scored'], summary['total']))}
   {_card("Critical fails", summary["critical_failures"], "fail" if summary["critical_failures"] else "")}{_flaky_card(summary)}
@@ -160,6 +162,16 @@ def _card(label: str, value: Any, tone: str = "") -> str:
     return (
         f'<div class="card"><div class="k">{escape(label)}</div>'
         f'<div class="v {tone}">{escape(str(value))}</div></div>'
+    )
+
+
+def _gap_cards(summary: dict[str, Any]) -> str:
+    """Errors and unmeasured cases, when `failed` does not hold them too (F67)."""
+    if not is_split(summary):
+        return ""
+    return "".join(
+        "\n  " + _card(label, summary[key], "warn" if summary[key] else "")
+        for label, key in (("Errors", "errors"), ("Unmeasured", "unmeasured"))
     )
 
 

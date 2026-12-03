@@ -13,7 +13,7 @@ from typing import Any
 
 from ..core.errors import AskbackError
 from ..core.logging import get_logger
-from ..evaluation.results import FAIL, NOT_MEASURED, RunReport, rounded
+from ..evaluation.results import FAIL, NOT_MEASURED, RunReport, is_split, rounded, shown_failed
 from .redaction import DEFAULT_MODE, redacted
 
 log = get_logger(__name__)
@@ -65,7 +65,10 @@ def write_excel(report: RunReport, path: str | Path, *, redaction: str = DEFAULT
 
     # `scored` sits on the row under `mean_score`: the count a mean was computed over (F53).
     # An empty cell would read as a blank someone forgot, or sum as 0, so None is spelled out.
-    for key, value in report.summary().items():
+    summary = report.summary()
+    if not is_split(summary):
+        summary["failed"] = shown_failed(summary)
+    for key, value in summary.items():
         summary_sheet.append([key, NOT_MEASURED if value is None else value])
     summary_sheet.append([])
     summary_sheet.append(["Suite", "Total", "Passed", "Pass rate", "Mean score", "Scored"])

@@ -284,7 +284,7 @@ const EvaluationPanel = {
           },
             el('div', { class: 'name' }, run.name),
             el('div', { class: 'sub' },
-              el('span', { class: s.failed ? 'pill fail' : 'pill pass' },
+              el('span', { class: allPassed(s) ? 'pill pass' : 'pill fail' },
                 `${s.passed ?? 0}/${s.total ?? 0}`),
               el('span', {}, fmt.when(run.finished_at).split(',')[0] || '')));
           return item;
@@ -301,7 +301,7 @@ const EvaluationPanel = {
     });
     const summary = report.summary;
     toast(`${summary.passed}/${summary.total} passed (${fmt.pct(summary.pass_rate)})`,
-      summary.failed ? 'info' : 'success');
+      allPassed(summary) ? 'success' : 'info');
 
     this.report = report;
     this.activeRun = report.run_id;
@@ -390,8 +390,8 @@ const EvaluationPanel = {
       el('div', { class: 'cards' },
         statCard('Cases', s.total),
         statCard('Passed', s.passed, 'pass'),
-        statCard('Failed', s.failed, s.failed ? 'fail' : ''),
-        statCard('Pass rate', fmt.pct(s.pass_rate), s.failed ? 'fail' : 'pass'),
+        ...notPassedCards(s),
+        statCard('Pass rate', fmt.pct(s.pass_rate), allPassed(s) ? 'pass' : 'fail'),
         statCard('Mean score', fmt.mean(s.mean_score, s.scored, s.total)),
         statCard('Critical', s.critical_failures, s.critical_failures ? 'fail' : ''),
         statCard('Latency', fmt.ms(s.mean_latency_ms))),
@@ -410,7 +410,7 @@ const EvaluationPanel = {
   },
 
   caseFilterBar() {
-    const options = [['failed', 'Failures'], ['all', 'All'], ['passed', 'Passing']];
+    const options = [['failed', 'Not passed'], ['all', 'All'], ['passed', 'Passing']];
     return el('div', { class: 'filter-bar' },
       el('h3', {}, 'Cases'),
       el('div', { class: 'view-switch' }, options.map(([value, label]) =>

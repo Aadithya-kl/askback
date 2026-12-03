@@ -75,6 +75,12 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Changed
 
+- **Breaking: the summary's `failed` counts only failures (F67).** It counted every case that did
+  not pass, so unmeasured and error cases read as failures of the agent. `failed`, `errors` and
+  `unmeasured` are now separate, always written, and add up with `passed` to `total`. A script that
+  read `failed` as "did not pass" should use `total - passed`. The console and the Markdown summary
+  now show the three. A report written before this shows its count as `N (not split)`. No gate
+  reads `failed`.
 - **Breaking: `response_mapping` reads only the keys a config declares (F47).** Every key used
   to default to a name from askback's own reply (`reply`, `status`, `route`, `intent.name`,
   `citations`, `retrieved`, `tool_calls`, `conversation_id`). A config that never mentioned tools
@@ -101,8 +107,8 @@ config key, an endpoint or a report field, and when it does the entry says so.
   dashboard now say PASS, FAIL, UNMEASURED or ERROR. Excel's Cases sheet gains an `outcome` column
   after `passed`, so **later columns move one to the right**, and only a fail is red. In JUnit and
   the pytest plugin, an unmeasured case with a failed non-critical check is now skipped, not a
-  failure; **a pytest run that was red only on that can now pass**. No verdict or exit code of
-  `askback eval` moved in the 9 runs measured.
+  failure; **a pytest run, or a CI job that fails on the JUnit file, that was red only on that can
+  now pass**. No verdict or exit code of `askback eval` moved in the 9 runs measured.
 - **A declined chapter title was dropped without saying so, and the turn passed (F33, in part).**
   Text in a title's place after "Chapter N" that is not title-cased is not read as a title. It
   now makes `citation_title` unmeasured, with a reason that names the chapter and the text, and

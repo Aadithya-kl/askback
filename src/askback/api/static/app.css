@@ -323,6 +323,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .card .v { font-size: 24px; font-weight: 660; margin-top: 3px; letter-spacing: -.02em; }
 .card .v.pass { color: var(--pass); }
 .card .v.fail { color: var(--fail); }
+.card .v.warn { color: var(--warn); }
 
 table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; margin-bottom: 18px; }
 th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 13px; vertical-align: top; }

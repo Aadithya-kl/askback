@@ -493,7 +493,8 @@ class TestLoop:
 
         turn = data["cases"][0]["turns"][0]
         assert not {"rounds", "detection", "unmeasured"} & set(turn)
-        assert "unmeasured" not in data["summary"] and "persona_calls" not in data["summary"]
+        # Counted with the other outcomes, so stated at zero (F67).
+        assert data["summary"]["unmeasured"] == 0 and "persona_calls" not in data["summary"]
 
 
 class TestRepliesNobodyGrades:

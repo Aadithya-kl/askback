@@ -97,9 +97,10 @@ unmeasured counts and selection beside the pass count.
 Stable to read: `run_id`, `cases` (each with `case_id`, `suite`, `passed`, `score`, `error`,
 `unmeasured`), `selection`, `incomplete`, `critical_failures`, `unmeasured_cases`,
 `unmeasured_checks`, `summary()` and its keys `total`, `passed`, `failed`, `errors`,
-`pass_rate`, `mean_score`, `scored` (the number of cases `mean_score` averaged; never read one
-without the other), `critical_failures`, `unmeasured_checks`, and `to_dict()` /
-`RunReport.from_dict()`.
+`unmeasured` (the last four add up to `total`; in a report written before F67 they do not, and
+`failed` is every case that did not pass), `pass_rate`, `mean_score`, `scored` (the number of
+cases `mean_score` averaged; never read one without the other), `critical_failures`,
+`unmeasured_checks`, and `to_dict()` / `RunReport.from_dict()`.
 
 ## What is stable, and what is not
 

@@ -45,7 +45,7 @@ from .evaluation.calibration import (
 from .evaluation.gates import EXIT_ERROR, EXIT_FAILED, EXIT_OK, EXIT_REGRESSION, RunVerdict
 from .evaluation.llm_judge import DEFAULT_PASS_THRESHOLD, build_judge
 from .evaluation.regression import CaseDelta, SuiteDelta, save_baseline
-from .evaluation.results import CaseResult, RunReport, shown, shown_mean
+from .evaluation.results import CaseResult, RunReport, shown, shown_mean, shown_not_passed
 from .harness import Decision, RunPlan, evaluate, gate
 from .reporting import MODES, locate_cases, resolve_mode, write_reports
 from .smoke import SUITE as SMOKE
@@ -394,7 +394,7 @@ def _print_summary(report: RunReport) -> None:
         )
     print(
         f"\n{summary['passed']}/{summary['total']} passed "
-        f"({summary['pass_rate'] * 100:.0f}%)  "
+        f"({summary['pass_rate'] * 100:.0f}%)  {shown_not_passed(summary)}  "
         f"mean score {shown_mean(summary['mean_score'], summary['scored'], summary['total'])}  "
         f"critical failures {summary['critical_failures']}{flaky}{judge}  in {report.duration_s:.1f}s"
     )
