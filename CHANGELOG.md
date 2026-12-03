@@ -135,6 +135,12 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Fixed
 
+- **`askback init` could not choose the reply field when passages came with it (F71).** On Dify,
+  the first real agent it was run against, the passages' text looked like more replies. Text inside
+  a list of similar objects now ranks below a single top-level string. Such a list, with an id and
+  several words in each item, is also proposed as passages, switched off. Known limit: a reply
+  inside a list of chat messages, beside a top-level title, now guesses the title; the guess is
+  unconfirmed, so no run exits 0 on it. Checked on replies saved from Dify, not on a live run.
 - **The pytest plugin said nothing about a missing `dataset_dir` (F70).** It collected no suite,
   so a run with other tests in it was green with the agent never asked. It is now a usage error
   (exit 4) that names the resolved path. The default, `suites`, is held to the same: **a pytest

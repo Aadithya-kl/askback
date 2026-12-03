@@ -1579,6 +1579,27 @@ asked. It is now a pytest usage error (exit 4) that names the resolved path.
 received by the agent; and a test that a `dataset_dir` naming one file still collects its case.
 No grading code changed. Test-verified: no run against a real agent.
 
+### F71 (2026-12-03): `init` could not choose Dify's answer field
+
+On the first real agent `askback init` was run against (Dify, one run at `6a83023`), it could not
+choose the answer field: the retrieved passages are multi-word text too, in a list whose name `init`
+does not know. So the config could not run, and `<think>` tags were not looked for.
+
+Fixed in `1485af1`, by shape and not by field name. A string inside a list of similar objects now
+ranks below a single top-level string; if exactly one top-level candidate remains it is the guess,
+otherwise every candidate is still listed. A list of similar objects, each with an id and several
+words, is also proposed as passages, switched off.
+
+**What was shown:** on the first two replies saved from Dify, `init` chooses `answer` and proposes
+the passage list and the `<think>` and `<context>` spans. It proposes `document_id` as the passage's
+document, where the hand-written config uses `document_name`, and that config declares no
+`<context>` span. The fix has **not been run against Dify live**. No grading code changed.
+
+**Known limit:** when the reply sits inside a list of chat messages and the only top-level text is
+something like a title, `init` now guesses the title; before, it listed both. The guess is written to
+`agent.unconfirmed`, so no run exits 0 until a person has checked it. A list of one object is not
+ranked down, so a reply that returns a single passage still lists every candidate.
+
 ## Reading a stored report against a fresh load
 
 The reports committed under `examples/validation/*/report/` are kept as those runs wrote them. Before

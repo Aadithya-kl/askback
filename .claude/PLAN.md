@@ -661,7 +661,7 @@ proposes the order, and records three decisions taken 2026-11-30 (absent input, 
 unreported list fields, F42's markup). Do not re-open them here.
 
 **Frozen order, 2026-11-30.** Work the numbered items in sequence. Stages, groups and reasons are
-in `docs/FINDINGS-TRIAGE.md` (sections 3, 6 and 7). Every finding ID (F1–F70, S1–S6, A1–A13, P1)
+in `docs/FINDINGS-TRIAGE.md` (sections 3, 6 and 7). Every finding ID (F1–F71, S1–S6, A1–A13, P1)
 appears in exactly one place below, either a numbered item or one of the unstaged lists. A finding
 raised later is added visibly, with a date.
 
@@ -888,6 +888,11 @@ the step resumes: F42 first, then F40 (which needs F42 before its 0.55 is judged
   word, when the configured `dataset_dir` did not exist, so a run with other passing tests was
   green. It is now a usage error naming the resolved path. Test-verified. `docs/VALIDATION.md`,
   "F70".
+- **F71** — *added 2026-12-03. Fixed 2026-12-03, `1485af1`.* On the first real agent `init` was run
+  against (Dify), it could not choose the answer field: passages are multi-word text too. Fixed by
+  shape, not by field name. Known limit: a reply inside a list of chat messages, beside a top-level
+  title, now guesses the title (unconfirmed, so no run exits 0). Checked on saved replies, not live.
+  `docs/VALIDATION.md`, "F71".
 - **F43** — in the `askback-action` repository, outside this step's Touches. OPEN, 2026-12-02;
   deferred in `docs/BACKLOG.md`.
 - Tooling, not a plan step — *added 2026-12-02: measurement script, so every later 1.8 count is
