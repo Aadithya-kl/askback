@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import re
+import textwrap
 import threading
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -43,13 +44,15 @@ TEMPLATES = ["config/askback.example.yaml", "examples/validation/TEMPLATE/config
 class _Agent:
     def __init__(self) -> None:
         self.requests = 0
+        self.authorization: list[str | None] = []
         outer = self
 
         class Handler(BaseHTTPRequestHandler):
             def do_POST(self) -> None:  # noqa: N802 - the name http.server looks for
                 outer.requests += 1
+                outer.authorization.append(self.headers["Authorization"])
                 self.rfile.read(int(self.headers["Content-Length"]))
-                body = json.dumps({"reply": "hello there"}).encode()
+                body = json.dumps({"reply": "hello there", "answer": "hello there"}).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(body)))
@@ -148,6 +151,27 @@ def test_a_template_runs_a_case_with_no_user_id(
 
     assert report.cases[0].passed, report.cases[0]
     assert agent.requests == 1
+
+
+def test_the_readme_example_runs_a_case_with_no_user_id(
+    agent: _Agent, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The example as printed; only its URL is changed, to point at the local server."""
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    blocks = re.findall(r"^( *)```ya?ml\n(.*?)^\1```", readme, re.S | re.M)
+    found = [textwrap.dedent(body) for _, body in blocks if re.search(r"adapter: http\b", body)]
+    assert len(found) == 1, f"expected one http config in the README, found {len(found)}"
+    body, changed = re.subn(r"^( +url: ).*$", rf"\g<1>{agent.url}", found[0], flags=re.M)
+    assert changed == 1
+    monkeypatch.setenv("AGENT_TOKEN", "set-for-the-test")
+    path = tmp_path / "readme.yaml"
+    path.write_text(body, encoding="utf-8")
+
+    case = _run(path, tmp_path).cases[0]
+
+    assert not case.error, case.error
+    assert case.passed, case
+    assert agent.authorization == ["Bearer set-for-the-test"]
 
 
 @pytest.mark.parametrize("declared", ["test_user", "default"])

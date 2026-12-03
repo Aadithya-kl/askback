@@ -121,15 +121,15 @@ table, `docs/FINDINGS.md` and the matrix below, and nowhere else. Change them to
 sentence points at `docs/VALIDATION.md` and states no number.
 
 "Verified" means only that graded replies, or recorded errors, came back this way. It does not mean
-the agent, or askback on that agent, is correct.
+the agent, or askback on that agent, is correct. Step 1.8 is closed; what is open is deferred, with reasons, in [BACKLOG.md](BACKLOG.md) or the plan.
 
 | Agent / stack | Transport | Verified | Findings |
 |---|---|---|---|
 | [Ollama](../examples/validation/ollama/RECORD.md) `v0.40.17` | HTTP, plain JSON (`stream: false`) | Before 1.8. 18 cases, 0 passed. Multi-turn needs askback to resend the history | 67 of 110 passing checks had missing or partial input: F1 to F4, fixed. Open: F8, F25 |
 | [Open WebUI](../examples/validation/open-webui/RECORD.md) `v0.13.4` | HTTP, plain JSON. **Not** SSE, its web UI's Socket.IO replies or the `socketio` adapter: each is an error | Before 1.8. 18 cases, 11 passed, all on reply text alone | F26 and F27 fixed; F28 fixed, failing control not yet seen. Open: F29, F30 |
-| [PrivateGPT](../examples/validation/privategpt/RECORD.md) `v1.0.1` | HTTP, plain JSON | Before 1.8. 17 cases, 0 passed, 2 errored. Passages and citations could not be mapped in the run | F32, F34, F36, F38, F41, F42 fixed; F33 in part; F37 in tests only. Open: F35, F39, F40 |
+| [PrivateGPT](../examples/validation/privategpt/RECORD.md) `v1.0.1` | HTTP, plain JSON | Before 1.8. 17 cases, 0 passed, 2 errored. Passages and citations could not be mapped in the run | F32, F34, F36, F38, F41, F42 fixed; F33 in part; F37 and F39 in tests only. Open: F35, F40 |
 | [Onyx](../examples/validation/onyx/RECORD.md) `v5.1.3` | HTTP, plain JSON (`stream: false`) | Before 1.8. **Partial:** 16 cases, no verdict about Onyx. Fixed config never run live | F47, F48, F52, F38, F54 fixed, checked on a replay only. Open: F44, F45, F46 |
-| [Dify](../examples/validation/dify/RECORD.md) `1.20.0` | HTTP, plain JSON (`blocking` mode) | **After 1.8**, so not comparable. 17 cases: 7 passed, 4 failed, 4 errored, 2 unmeasured | Reasoning graded as the answer: F59, F60, fixed, checked on a replay only. Open: F61 |
+| [Dify](../examples/validation/dify/RECORD.md) `1.20.0` | HTTP, plain JSON (`blocking` mode) | **After 1.8**, so not comparable. 17 cases: 7 passed, 4 failed, 4 errored, 2 unmeasured | Reasoning graded as the answer: F59, F60, fixed, checked on a replay only; F61 fixed, in tests only. Open: F44 |
 
 **Not covered:** deployed production agents, models above 4B, an isolation verdict, side effects, or
 outside reproduction. The full list is [FINDINGS.md section 4](FINDINGS.md#4-limitations).
@@ -148,7 +148,10 @@ First, the transport gap, because it is the one that makes the tool unusable rat
 inconvenient. Raw WebSocket, Server-Sent Events and streamed HTTP replies are all listed as
 unsupported, and **most deployed chat agents stream**. Phase 1 ran its agents over
 plain JSON and tried streaming on Open WebUI only, so how many agents need one of these is not
-measured. The work still comes before any convenience feature, since a convenience that cannot connect is worth nothing. The hard part is
+measured. On the API that was graded, Ollama and Onyx stream by default, and Open WebUI and PrivateGPT do
+not; Dify's default was not recorded. Every one also offered plain JSON, and none needed plain WebSocket. So
+streamed HTTP (SSE and newline-delimited JSON) comes first, and WebSocket is deferred
+([BACKLOG.md](BACKLOG.md)). The work still comes before any convenience feature, since a convenience that cannot connect is worth nothing. The hard part is
 not the protocol, it is deciding what "the reply" is when it arrives in pieces, and saying so
 in writing.
 

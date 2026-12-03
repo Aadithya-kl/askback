@@ -844,7 +844,7 @@ the step resumes: F42 first, then F40 (which needs F42 before its 0.55 is judged
 - **F39** — *Fixed 2026-12-02.* The adapters' messages and the template offered `default: {}`, but a
   case with no `user_id` runs as `test_user`. Nothing in the code makes `default` a fallback, so the
   documented minimum is now `test_user: {}` and no lookup changed. Tests run the minimum.
-  Moved over 9 runs: 0 cases, 0 checks. `docs/VALIDATION.md`, "F39". Left: the README example.
+  Moved over 9 runs: 0 cases, 0 checks. `docs/VALIDATION.md`, "F39". The README example followed, with a test that runs it.
 - **F55** — *added 2026-12-02. Fixed 2026-12-02.* The heuristic judge copied its `correctness`
   score into `reasoning` when the reference answer holds no figures. `reasoning` is now unmeasured
   there and leaves the judge's mean. Moved over 9 runs: 0 cases; 16 checks, all HR (10 fail, 6 pass,

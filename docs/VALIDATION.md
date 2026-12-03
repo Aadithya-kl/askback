@@ -1453,7 +1453,8 @@ entry is still an error that names it, and no request is sent.
 `tests/test_documented_principals.py` takes the minimum from the message and from both templates,
 builds the adapter through the factory, and runs a case with no `user_id` against a real HTTP server.
 For `socketio` it checks only that the message offers the same minimum. `tests/test_doc_configs.py`
-loads both templates. The README's example still lists only `default`; it is not fixed here.
+loads both templates. The README's example was fixed in a later commit the same day,
+and the same test file now runs it.
 
 **Verdicts moved**, `scripts/verdict_moves.py`, parent commit to this one, 9 runs: **0 cases, 0 checks.**
 All 9 exit codes are unchanged. HR 80 of 101, 1 unmeasured, 28 critical, so no baseline re-save.

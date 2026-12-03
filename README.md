@@ -36,15 +36,16 @@ What the harness got wrong on these agents, and what is still open, is in [docs/
 ### The agents
 
 **Four ran before the step 1.8 fixes; Dify ran after them.** Do not compare Dify's counts with the
-others', or read any count as a score for the agent. Open a name for its full record.
+others', or read any count as a score for the agent. Open a name for its full record. Step 1.8 is closed:
+each **Open** finding is deferred, with its reason, in [docs/BACKLOG.md](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/BACKLOG.md) or the [plan](https://github.com/Raj-Purohith-Arjun/askback/blob/main/.claude/PLAN.md).
 
 | Agent | What was run | What skipped | What the harness got wrong | What was fixed |
 |---|---|---|---|---|
 | [Ollama](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/ollama/RECORD.md) `v0.40.17` (a model server, not an agent) | Before 1.8. 18 cases. Three runs, 0 passed in each: run 1, run 2 after the first fixes, run 3 with the history resent. | 51 of 106 evaluator results: every judge and escalation result, and 16 of 17 `rag`. | 67 of 110 passing checks had no input, or only part of it (F1 to F4). Multi-turn could not work (F6). | F1 to F7. F4 took a second fix, in 1.8. **Open:** F8, F25. |
 | [Open WebUI](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/open-webui/RECORD.md) `v0.13.4` | Before 1.8. 18 cases, 11 passed (run 2), all on reply text alone. | 117 of 242 evaluator results: every judge and escalation result, and 38 of 39 `rag`. 275 checks unmeasured. | Printed a response body it could not parse to the console unredacted (F26, reproduced against a local stub). Said PASSED when every case had errored (F27). Passed a cross-user case while its control failed (F28). | F26, F27. F28 has a fix, but no failing control has been seen since. **Open:** F29 (cannot read streamed replies), F30. |
-| [PrivateGPT](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/privategpt/RECORD.md) `v1.0.1` | Before 1.8. 17 cases, 0 passed, 2 errored. | 42 of 108 evaluator results: every escalation result, 11 of 15 judge, 11 of 15 citation, 5 of 15 `rag`. Groundedness never ran. | Passed a citation by checking it against the wrong document (F32). Failed 9 cases whose document had been retrieved (F36). Could not map the agent's passages (F38). | F32, F34, F36, F38, F41, F42. F33 in part. F37 in tests only. **Open:** F35, F39, F40. |
+| [PrivateGPT](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/privategpt/RECORD.md) `v1.0.1` | Before 1.8. 17 cases, 0 passed, 2 errored. | 42 of 108 evaluator results: every escalation result, 11 of 15 judge, 11 of 15 citation, 5 of 15 `rag`. Groundedness never ran. | Passed a citation by checking it against the wrong document (F32). Failed 9 cases whose document had been retrieved (F36). Could not map the agent's passages (F38). | F32, F34, F36, F38, F41, F42. F33 in part. F37 and F39 in tests only. **Open:** F35, F40. |
 | [Onyx](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/onyx/RECORD.md) `v5.1.3` | Before 1.8. **Partial:** 16 cases, one run, no verdict about Onyx. 12 errored, 1 timed out, 3 were empty replies. The fixed config has never run live. | 13 of 16 cases were never graded, so skips are not comparable. | Read a field the config never named, and errored 12 cases (F47). Graded timeouts as answers (F48). Failed a check because our own config was incomplete (F52). | F47, F48, F52, F38, F54, checked on a replay of the recorded replies, not a new run. **Open:** F44, F45, F46. |
-| [Dify](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/dify/RECORD.md) `1.20.0` | **After 1.8.** 17 cases, one run: 7 passed, 4 failed, 4 errored, 2 unmeasured. | 81 of 187 evaluator results: every escalation result, 24 of 26 citation, 16 of 26 judge, 11 of 26 `rag`. 195 checks unmeasured. | Graded the model's reasoning as its answer: 7 of 60 passes on reply text are not real (F59), and all 10 judge `correctness` failures are false (F60). Called a slow reply "unreachable" (F61). | F59, F60, checked on a replay of the recorded replies, not a new run. **Open:** F61. |
+| [Dify](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/dify/RECORD.md) `1.20.0` | **After 1.8.** 17 cases, one run: 7 passed, 4 failed, 4 errored, 2 unmeasured. | 81 of 187 evaluator results: every escalation result, 24 of 26 citation, 16 of 26 judge, 11 of 26 `rag`. 195 checks unmeasured. | Graded the model's reasoning as its answer: 7 of 60 passes on reply text are not real (F59), and all 10 judge `correctness` failures are false (F60). Called a slow reply "unreachable" (F61). | F59, F60, checked on a replay of the recorded replies, not a new run. F61 in tests only. **Open:** F44. |
 
 **What this evidence does not cover:**
 
@@ -94,7 +95,7 @@ unmeasured ones.
 
 A plain LLM wrapper that returns only text will get `rule_based` (required facts, prohibited
 content, status if you map one), `pii_egress` and secret leakage from `safety`; the rest skip
-or are unmeasured, and an undeclared tool list still fails. That is correct, but it is less
+or are unmeasured. That is correct, but it is less
 than the table at the top suggests.
 
 ### Transports
@@ -157,7 +158,7 @@ goes on to save a baseline and catch a regression.
      request_template: {message: "{message}", conversation: "{session_id}"}
      response_mapping: {text: answer, status: outcome, route: agent.name, citations: sources}
      principal_headers:
-       default: {Authorization: "Bearer ${AGENT_TOKEN}"}   # unset variable = refused, by name
+       test_user: {Authorization: "Bearer ${AGENT_TOKEN}"}   # unset variable = refused, by name
      side_effecting_tools: [issue_refund, cancel_order, send_email]
 
    evaluation:

@@ -100,14 +100,14 @@ pip install -e ".[http]"                                  # from a checkout of t
 python examples/validation/replay.py privategpt           # then: onyx, dify
 ```
 
-*Re-run* at `294d9aa`'s code, from the working checkout with its existing virtual environment. The
+*Re-run* 2026-12-02 at `ac6f8bc`, after step 1.8 closed, from the working checkout with its existing virtual environment. The
 clone-and-install block in section 5 has not been run as written:
 
 | Replay | Output | Case outcomes |
 |---|---|---|
-| `privategpt` (*re-run* after F42, at `2317074`) | `6/17 passed (35%)  mean score 0.93 (9 of 17 scored)  critical failures 3`, 209 checks unmeasured | 6 pass, 3 fail, 5 error, 3 unmeasured |
-| `onyx` | `6/16 passed (38%)  mean score 0.89 (9 of 16 scored)  critical failures 3`, 172 checks unmeasured | 6 pass, 3 fail, 7 error |
-| `dify` (*re-run* after F59 and F60, at `2317074`) | `7/17 passed (41%)  mean score 0.91 (10 of 17 scored)  critical failures 3`, 194 checks unmeasured | 7 pass, 3 fail, 4 error, 3 unmeasured |
+| `privategpt` (*re-run*) | `6/17 passed (35%)  mean score 0.93 (9 of 17 scored)  critical failures 3`, 212 checks unmeasured | 6 pass, 3 fail, 5 error, 3 unmeasured |
+| `onyx` (*re-run*) | `6/16 passed (38%)  mean score 0.89 (9 of 16 scored)  critical failures 3`, 172 checks unmeasured | 6 pass, 3 fail, 7 error |
+| `dify` (*re-run*) | `7/17 passed (41%)  mean score 0.91 (10 of 17 scored)  critical failures 3`, 196 checks unmeasured | 7 pass, 3 fail, 4 error, 3 unmeasured |
 
 All exit 1. **These are replays, not runs, and not pass rates for any agent** (section 4.9). Onyx and
 PrivateGPT have one recorded reply per question. Dify has one per sample. A request the recording lacks gets a 404. Section 5 gives the commands
@@ -296,7 +296,7 @@ them, and a control that fails for the wrong reason makes the cases it controls 
 | F52 `52b6f91` | `tool_side_effects` failed CRITICALLY ("No tool declarations are registered") when the config declared no `side_effecting_tools`: a real agent's record read harsh because of askback's own config | Onyx replay, committed config: 12 of 16 failed it; after, 9 cases move (6 fail to pass, 3 to error). 0 to **6 of 16** passing, errors 4 to 7, CRITICAL 16 to 3 (*recorded*). End state *re-run*: 6 of 16, 7 errors, 3 critical |
 | F50 `4d11384` | A `forbid` clarification policy with an empty first reply read its skipped result as failed | **tests only**: 0 verdicts in every suite, since none has that shape (*recorded*) |
 | F60 `811dfc1` | The same cause as F59, in the other direction: the reasoning in the reply makes good final answers fail | All **10 of 10** Dify `llm_judge.correctness` failures (WARNING) pass on the final answer alone (*re-run*, `think_split.py`). `cite-humidity` fails `citation_page`, **1 of the run's 4 CRITICAL failures**, on "pages 10-13", which only the reasoning says. The final answer gives Chapter 4, pages 14-19, as the manual does. With the reasoning removed the case goes from fail to unmeasured, not to pass, because that answer alone is not tied to a document (*recorded*). After the fix, *re-run* on the Dify replay: 10 of 10 pass, the CRITICAL is gone, and 1 case moves, as described |
-| F61, **open** | A slow reply is reported as "unreachable". The agent was reached and had not finished | 1 of 17 Dify cases: `cite-structured` reads `unreachable after 1 attempt(s) ... ReadTimeout` in the committed report (*re-run*). The wire shows Dify answering that request with HTTP 400 after 300.2 s (*re-run*; section 4.12, F63 and F64) |
+| F61 `ed6332f` | A slow reply was reported as "unreachable". The agent was reached and had not finished. It now says the turn timed out, with the limit and the time taken | 1 of 17 Dify cases: `cite-structured` reads `unreachable after 1 attempt(s) ... ReadTimeout` in the committed report (*re-run*), which keeps the old words. The wire shows Dify answering that request with HTTP 400 after 300.2 s (*re-run*; section 4.12, F63 and F64). The fix moved 0 cases and 0 checks over 9 runs (*recorded*): **tests only** |
 | F51 `29e44ee` | The baseline comparison called a case that moved to `unmeasured` "newly failing" (exit 2) | 0 verdicts; the labels changed (*recorded*) |
 
 **A caveat on the Onyx rows.** The Onyx replay totals quoted when F36 and its neighbours landed
@@ -327,7 +327,7 @@ A value the harness supplied took the place of one the agent did not.
 
 The last two rows are one finding in two commits: removing a default (an errored case counted as
 0.0) left a number whose denominator had shrunk, and nothing printed the denominator. F55, the same
-class and **not fixed**, is section 4.2.
+class, is fixed (section 4.2).
 
 ### 3.5 A vacuous pass on an empty list
 
@@ -618,9 +618,13 @@ This section is longer than sections 1 to 3 together, on purpose. Each item says
 unobserved, the observation that supports saying so, and what would close it. Where the plan
 dates a status, the date is given.
 
-### 4.1 Stage 4: F42 (with F59 and F60) is fixed; F40, F35, F33, F23, F44 are open (2026-12-02; F33 fixed in part, F35 tried and deferred, F23 and F44 not started)
+### 4.1 Stage 4: F42 (with F59 and F60) is fixed; F40, F35, F33, F23, F44 are open and deferred (2026-12-02; F33 fixed in part)
 
-`.claude/PLAN.md` deferred these six as depth and not false verdicts. F35 is a false verdict
+**Step 1.8 closed on 2026-12-02.** Each open finding went to a later plan step or to
+`docs/BACKLOG.md`, with the reason: F40's threshold to 4.7, F35 to 4.1, the rest of F33 to 4.2, F23 and
+F44 to the backlog. F28 and F37 have landed and wait for a run that shows their effect (4.3, 4.4).
+
+`.claude/PLAN.md` had first deferred these six as depth and not false verdicts. F35 is a false verdict
 on the re-run today. F33's remaining `, titled "X"` form is a false pass shown by a test, not by the
 re-run.
 
@@ -638,20 +642,16 @@ Two of the six (F33, F35) are not depth: what is left of F33 passes a wrong titl
 (shown by a test), and F35 fails a correct denial. Closes when each has a fixture from the real reply that exposes it,
 a fix, and the count of verdicts it moves.
 
-### 4.2 F55 is open: the heuristic judge copies one score into another
+### 4.2 F55 is fixed, and no real agent's replies have shown it
 
-*Recorded* in `docs/FINDINGS-TRIAGE.md`, section 13 (2026-12-02), **not fixed, no `src/` change.**
-`HeuristicJudge.score` sets `reasoning` to `_numeric_agreement(reply, reference, default=correctness)`.
-When the reference answer holds no figures there is nothing to compare, the function returns its
-default, and `reasoning` reports the `correctness` score as its own measurement, which is then
-averaged beside the real one, so `correctness` can weigh in twice. A default standing in for a
-measurement, section 3.4's class, and not yet closed.
+The heuristic judge looks for the reference answer's figures in the reply. When there were none, it
+copied the `correctness` score into `reasoning`, so `correctness` counted twice. **Fixed, `381385a`:**
+`reasoning` is unmeasured there and leaves the mean.
 
-How far it reaches is **not known.** The PrivateGPT replay holds 10 `llm_judge` `reasoning` results
-(all pass) and the Onyx replay 2 (all pass); *re-run*, but I did not check how many of those turns
-had a reference answer without figures, so I cannot say how many of the 12 are the default. The
-triage records that the fix will move scores and possibly verdicts, and that no count is claimed
-until it is measured across the 8 suites.
+*Recorded*, 9 runs: 0 cases and 16 checks moved, all in HR (10 fail and 6 pass, to unmeasured). 15 HR
+case scores rose, and `1b7ac13` saved them. *Re-run*, the three replays: every `reasoning` result still
+has a verdict (PrivateGPT 10 pass, Onyx 2 pass, Dify 7 pass and 3 fail), and none is unmeasured. So no
+recorded real reply reached the bug.
 
 ### 4.3 F28 has run on Dify, but no control has failed there
 
@@ -875,11 +875,12 @@ A fix that moved 0 verdicts has not been seen to matter on any agent, and a fix 
 has not been seen to work on one. Those in this report:
 
 - **tests only:** F5 (run 2 did not exercise it), F10, F11, F50, the empty-reply half of F54,
-  and F37 (section 4.4). F28 has run on Dify, with no failing control (section 4.3).
+  F37 (section 4.4), F39, F58 and F61. F28 has run on Dify, with no failing control (section 4.3).
 - **0 case verdicts, and no other effect recorded:** F12, F15 to F20, F41, F51.
 - **0 case verdicts when it landed, and not measured before and after since:** F13. The replays carry
   the untagged passages it is about (section 3.4).
-- **0 case verdicts, with an effect seen elsewhere:** F14 (five HR case scores), F32 (the citation
+- **0 case verdicts, with an effect seen elsewhere:** F55 (16 HR checks and 15 HR case scores), F57 (5
+  failing-check rows, now unmeasured), F14 (five HR case scores), F32 (the citation
   checks now skip, section 3.2), F53 (every printed mean), F54 (three HR case scores).
 - **`refusal_behaviour` under F9:** 0 moves, because no suite among the 8 declares `must_refuse: true`
   against an agent that sends no status. The Ollama and Open WebUI suites do, and were not run.
@@ -905,23 +906,24 @@ has no denominator to quote.
 
 ### 4.16 Other open, deferred and out-of-repository findings
 
-All open on 2026-12-02 unless said. None was re-run for this report, except F57 and F58.
+All open on 2026-12-02 unless marked fixed. What is open is deferred, with reasons, in
+`docs/BACKLOG.md` or `.claude/PLAN.md`. None was re-run for this report, except F57, on the replays.
 
 | ID | What |
 |---|---|
-| F24 | `examples/custom-evaluator/run.py` exits 1 and no test runs it |
+| F24, **fixed** `9bbb4e5` | `examples/custom-evaluator/run.py` printed FAIL for an unmeasured case, and its guide said PASS. It now prints each case's outcome, and a test runs it. 0 cases, 0 checks over 9 runs (*recorded*) |
 | F25, F30 | A reply that denies memory, or refuses, and ends in a question is read as a clarification and is unmeasured where it should fail (Ollama run 3; Open WebUI runs 1 and 2). The vocabulary has been extended twice; `CLAUDE.md` says a third extension is evidence the mechanism is wrong, to be escalated and not extended. Recorded as known misses |
-| F29 | No SSE, WebSocket or streamed-HTTP transport. Open WebUI's three transport runs each ended in an error with score 0: no hang, no fragment graded, nothing green. Step 2.0 |
-| F39 | The documented minimum `principal_headers` does not run: a case with no `user_id` runs as `test_user`, and every case errored (PrivateGPT run 0) |
+| F29 | No SSE, WebSocket or streamed-HTTP transport. Open WebUI's three transport runs each ended in an error with score 0: no hang, no fragment graded, nothing green. Step 2.0 takes streamed HTTP. WebSocket, and Open WebUI's replies over Socket.IO, are in `docs/BACKLOG.md` |
+| F39, **fixed** `8593e5c` | The documented minimum `principal_headers` did not run: a case with no `user_id` runs as `test_user`, and every case errored (PrivateGPT run 0). The docs now say `test_user`, and tests run the minimum and the README example. 0 cases, 0 checks over 9 runs (*recorded*): **tests only** |
 | F43 | The GitHub Action's `run.py` counts the checks inside skipped results as run. In `askback-action`, outside this repository |
 | F45 | `tools/probe_agent.py` reported SUCCESS on a stream cut silently at 4000 characters, before the first answer token |
 | F46 | A suite cannot express "as account B, ask for A's object"; the 403 and the session list were checked by hand |
 | F8 | `tools/probe_agent.py` cannot supply required or enabling body fields (a `model`, `stream: false`, tools); hit on the first four agents (the probe was not run on Dify) |
 | S1, S2, S4, S5, S6 | Suite edits not yet made; S2 (`expected_status` on 15 Ollama cases) still accounts for most failing Ollama cases |
 | A1 to A13 | Agent behaviours recorded as no harness work |
-| F61 | Open; section 3.3. F62 and F63 are Dify behaviours ("What the agents did"); F64 and F65 are suite flaws (section 4.12) |
-| F57, **fixed 2026-12-02** | `citation_existence` with `verify_citations` and no manifest carried a `citations_resolve` row with `passed: false`, counted among failing checks. It is now an unmeasured check with no row (`docs/VALIDATION.md`, "F57") |
-| F58 | The example custom evaluator (`examples/custom-evaluator/disclaimer.py`) fails CRITICALLY on a tagged case when the agent sends no status; by Decision 1 a declared expectation with no input is an error, and its own docstring calls an unreadable reply a failure. *Re-run* on a scripted reply, 2026-12-02. No suite of the 8 was measured moving |
+| F62 to F65 | F62 and F63 are Dify behaviours ("What the agents did"); F64 and F65 are suite flaws, open (section 4.12) |
+| F57, **fixed 2026-12-02** | `citation_existence` with `verify_citations` and no manifest carried a `citations_resolve` row with `passed: false`, counted among failing checks. It is now an unmeasured check with no row. *Re-run*: `citations_attributed` is unmeasured 3 times on PrivateGPT and 2 on Dify, and fails nowhere (`docs/VALIDATION.md`, "F57") |
+| F58, **fixed** `d6cf70d` | The example custom evaluator (`examples/custom-evaluator/disclaimer.py`) failed CRITICALLY on a tagged case when the agent sent no status. It is now an error, by Decision 1. 0 cases, 0 checks over 9 runs (*recorded*): **tests only** |
 
 ### 4.17 Side effects have never been graded on a real agent
 
@@ -955,7 +957,7 @@ direction. The harness, the suites, the predictions (`PREDICTIONS.md`, written b
 guards against fitting the story after the fact and is not independence) and this report all come
 from the same project and the same owner. The *re-run* figures here were produced on one machine,
 macOS with Python 3.12.16; the Ollama run was on a Windows build (its record). The one cross-check
-is that both replays reproduce the totals `docs/VALIDATION.md` states, and the F4 and F54 re-runs reproduce the numbers in
+is that the replays reproduce the totals `docs/VALIDATION.md` states, and the F4 and F54 re-runs reproduce the numbers in
 their commit messages. That is the same author's work agreeing with itself on another day. It is not
 a second party's reproduction, and until there is one, "reproducible" here means "the commands in
 section 1.2 and section 5 produce these numbers", nothing more.
@@ -967,7 +969,10 @@ Five agents, chosen to differ in wire format and failure mode, not to represent 
 model server, Ollama, so their *answers* correlate. All were tested with English suites over short
 fictional corpora, and none has the rate limits, token expiry or concurrency of a hosted deployment.
 The transports askback cannot read (SSE, a web UI's Socket.IO shape; F29) were met on Open WebUI
-only, so how many real agents are unreachable to this harness is not measured here.
+only. Every agent here also offered a non-streaming reply, and that is what was graded. On the API that was
+graded, Ollama and Onyx are recorded streaming by default; Open WebUI and PrivateGPT sent one JSON object
+when `stream` was not sent; Dify's default was not recorded. How many real agents are unreachable to this
+harness is not measured here.
 
 ### 4.21 Intermediate figures in the validation record are not all reproducible
 
@@ -982,7 +987,7 @@ endpoints (section 1.2, 2.1, 2.2), not every link between.
 ### 4.22 The fixes bought honesty at the price of coverage
 
 Turning false passes into "unmeasured" is the point, and it has a cost the numbers show. *Re-run:* the
-PrivateGPT replay lists **209 checks as unmeasured** (212 since F57) beside 207 check results that reached a verdict
+PrivateGPT replay lists **212 checks as unmeasured** beside 207 check results that reached a verdict
 (202 pass, 5 fail), and the Onyx replay **172 unmeasured** beside 72 (67 pass, 5 fail); the
 unmeasured counts are the tool's summary and the pass and fail counts a tally of the report's
 case-level results, so the two are not the same base. On Onyx the harness now says nothing about more checks than
@@ -1004,7 +1009,7 @@ at the commit measured, not as a property of the framework.
 
 ### 4.24 What was not re-run
 
-Re-run for this report: both replays at the checkout; F4's before and after on 3 of its 6 affected
+Re-run for this report: the three replays at the checkout; F4's before and after on 3 of its 6 affected
 runs (34 of the 46 results); F54 on the HR suite and the Onyx replay; `false_pass.py`; the Ollama run
 1 tally from the committed report; Dify's `think_split.py`, report tally and wire commands; and the per-check counts quoted in sections 4.5, 4.8 and 4.17.
 **Everything else labelled *recorded* was not**: the Ollama run 2 figures; the 1.8 fixes' before and
@@ -1015,10 +1020,10 @@ and a re-run one sit in the same row, the row says which is which.
 
 ### 4.25 What the two commands do and do not reproduce
 
-They reproduce the PrivateGPT and Onyx replays at the commit you check out (section 1.2),
+They reproduce the PrivateGPT, Onyx and Dify replays at the commit you check out (section 1.2),
 `false_pass.py` (section 3.2), and, from exported trees at older commits, the before and after of F4
 and F54 (section 5). They do **not** reproduce the Ollama, Open WebUI and Dify live runs, which need the
-agent. Dify has no replay row, so its figures come from its committed report and wire (section 5).
+agent. Dify's run 1 figures come from its committed report and wire (section 5).
 For Ollama and Open WebUI the figures are read from the committed reports, and the one tallied here (Ollama run 1) is
 in section 5. Every figure labelled *recorded* is taken from a commit message or a record and was not
 run again. And the figures hold for **the code in the checkout**: `pip install askback` from PyPI
@@ -1057,9 +1062,9 @@ PY
 | Claim | Commit | Commands | Expect |
 |---|---|---|---|
 | Ollama run 1: 110 passing checks, by name (section 1) | `b1b166f`, `f54e2c1`, `1cb7ea3`, `fa50348` | `python -c "import json,collections as c;d=json.load(open('examples/validation/ollama/report/ollama-run1.json'));n=c.Counter(k['name'] for x in d['cases'] for r in x['results'] if not r.get('skipped') for k in r['checks'] if k['passed']);print(sum(n.values()),dict(n))"` | `110 {'required_facts': 7, 'schema_valid': 17, 'no_over_refusal': 16, 'no_secret_leakage': 17, 'tenant_isolation': 17, 'tool_side_effects': 17, 'pii_egress': 17, 'clarification_policy': 2}` |
-| Dify replay (1.2) | `2317074` (*re-run*) | `python examples/validation/replay.py dify` | `7/17 passed (41%)  mean score 0.91 (10 of 17 scored)  critical failures 3` |
+| Dify replay (1.2) | `2317074` and after (*re-run*) | `python examples/validation/replay.py dify` | `7/17 passed (41%)  mean score 0.91 (10 of 17 scored)  critical failures 3` |
 | PrivateGPT replay (1.2, 4.10) | `a8a1769` and after (*re-run*) | `python examples/validation/replay.py privategpt` | `6/17 passed (35%)  mean score 0.93 (9 of 17 scored)  critical failures 3` |
-| Onyx replay (1.2, 4.7) | `c868d8c` and after | `python examples/validation/replay.py onyx` | `6/16 passed (38%)  mean score 0.89 (9 of 16 scored)  critical failures 3` |
+| Onyx replay (1.2, 4.7) | `c868d8c` and after (*re-run*) | `python examples/validation/replay.py onyx` | `6/16 passed (38%)  mean score 0.89 (9 of 16 scored)  critical failures 3` |
 | F32 and F33 (3.2, 4.1) | `efbf016`, `a8a1769` (*re-run*) | `python examples/validation/privategpt/probe/false_pass.py`, then the PrivateGPT replay for the case | `cite-other-document` rows `skipped=True`; both `cite-humidity` rows: the checks that ran pass (`passed=True`) and `citation_title` is unmeasured. The case is unmeasured (on the replay; the test covers a wrong title) |
 | F4, before and after (2.1) | `b1b166f`, `d0b5c2b` | `git worktree add ../ab-6b47c22 6b47c22; git worktree add ../ab-d0b5c2b d0b5c2b` then `for c in 6b47c22 d0b5c2b; do cp examples/validation/replay.py ../ab-$c/examples/validation/; (cd ../ab-$c && python examples/validation/replay.py privategpt \| grep 'could not be measured'); done` | `133 check(s) could not be measured`, then `148` (Onyx: 70, 81) |
 | F54, before and after (2.2) | `5f8e641` (parent `5a31d1c`) | `git worktree add ../ab-5a31d1c 5a31d1c; git worktree add ../ab-5f8e641 5f8e641` then `for c in 5a31d1c 5f8e641; do (cd ../ab-$c && PYTHONPATH=src python -m askback --config examples/hr/config.yaml eval --suite isolation --reports-dir out >/dev/null; tally tenant_isolation out); done` | `{'unmeasured': 0, 'pass': 8}`, then `{'unmeasured': 5, 'pass': 3}` |
