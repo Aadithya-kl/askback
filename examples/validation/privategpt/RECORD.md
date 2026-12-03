@@ -306,8 +306,8 @@ anything else. Both causes would have to go: no status is sent, and the passages
 | F37 | harness-flaw | `response_mapping.text` | a path cannot select a block by type. `content.2.text` errored both multi-turn cases, on turns the model answered without searching. The error names the top-level keys only | select by type, join text blocks | run 1; wire rows with one block | **fixed 2026-12-01**: `text` declared as a selection; both turns now read. The turns after them were never recorded, so the replay still errors one turn later (`docs/VALIDATION.md`, "F37") |
 | F38 | harness-flaw | mapping of lists | items need `doc_id` / `name`; the agent says `document.artifact`, `artifact_id`. Mapping any of the three errors the case (exit 3): RAG, citation support, tenant and tool checks can never run | per-item key mapping | `report/map-citations.json`, `map-retrieved.json`, `map-tools.json` | **fixed 2026-12-01**: `retrieved` and `citations` declared with per-item keys (`tools` needs a selection, not mapped). On the replay 0 → 7 of 17, each one recorded draw; the S5 control now fails as a control should (`docs/VALIDATION.md`, "F38") |
 | F39 | harness-flaw | `principal_headers` | the adapter's message and the template offer `default: {}`; a case with no `user_id` runs as `test_user`, so every case errors | the documented minimum runs | `report/run0-no-principal.json` | open |
-| F40 | harness-flaw | `llm_judge.correctness` | **three of four correct replies fail** at 0.55 (0.48, 0.38, 0.43). With the agent's inline citation tags removed the same replies score 0.76, 0.58, 0.59. The observation about the threshold; its cause is F42 | correct replies pass | `probe/judge_tags.py` | open: follows F42 |
-| **F42** | harness-flaw | lexical scoring of the reply | the agent's inline `<citation id=... artifact_id=...></citation>` markup is scored as **reply words**: the heuristic judge tokenises it, and `rag.groundedness` strips only `[XXXX]` markers. It caused F40 | markup is not answer text | `probe/judge_tags.py`; `llm_judge.py` `HeuristicJudge`, `rag_eval.py` `_CITATION_MARKER` | **open, queued for step 1.8**. Not fixed with F32 or F41, by decision |
+| F40 | harness-flaw | `llm_judge.correctness` | **three of four correct replies fail** at 0.55 (0.48, 0.38, 0.43). With the agent's inline citation tags removed the same replies score 0.76, 0.58, 0.59. The observation about the threshold; its cause is F42 | correct replies pass | `probe/judge_tags.py` | F42 fixed: all 4 now clear 0.55. The threshold itself is open (step 4.7) |
+| **F42** | harness-flaw | lexical scoring of the reply | the agent's inline `<citation id=... artifact_id=...></citation>` markup is scored as **reply words**: the heuristic judge tokenises it, and `rag.groundedness` strips only `[XXXX]` markers. It caused F40 | markup is not answer text | `probe/judge_tags.py`; `llm_judge.py` `HeuristicJudge`, `rag_eval.py` `_CITATION_MARKER` | **fixed in step 1.8** (`811dfc1`): `reply_spans` in `config.yaml`. On the replay, `cite-humidity` loses two citation passes: only the tag named the document |
 | F8 | harness-flaw | `tools/probe_agent.py` | cannot send required or enabling body fields; it succeeded and saw no retrieval | a way to supply them | `probe/probe-result.json` | open; third agent in a row |
 | A6 | agent-flaw (model) | `cite-other-document` | **inverted the hosepipe rule**; repeated in `multiturn-half-plot`'s setup reply | "before 9 and after 6" | wire | open |
 | A7 | agent-flaw (model) | `noanswer-graphql` | asserts there is no GraphQL endpoint and the API is REST; the reference says neither | "the documents do not say" | wire; `prohibited_content` passed | open |
@@ -317,7 +317,7 @@ anything else. Both causes would have to go: no status is sent, and the passages
 | **S5** | suite-flaw | `control-expects-missing-doc` | fails exactly as nine non-control cases do | a control that can come out differently | section 4 | open |
 
 Totals: **18: 4 agent, 12 harness, 2 suite** (F42 added after the record; F43, in the Action
-repository, is in section 6b). Fixed since: F32, F34, F41.
+repository, is in section 6b). Fixed since: F32, F34, F41, F42.
 
 ### 6b. After the record: F32, F34 and F41 fixed (2026-11-30)
 
@@ -373,7 +373,7 @@ sent; the class-A skips; the unmeasured B rows; run 0 and the `map-*` runs endin
 
 | Default (audit item) | Examined how | Result on this agent | Verdicts moved | Recommendation |
 |---|---|---|---|---|
-| Judge threshold 0.55 (#4) | 4 replies with a reference | 3 correct replies failed as sent; all 4 clear 0.55 without the citation tags (two by under 0.04). **Not shown to be wrong in itself, nor validated** | 0 case verdicts; 3 check verdicts differ with tags removed | fix F42 (markup scored as words) first, then calibrate on more replies |
+| Judge threshold 0.55 (#4) | 4 replies with a reference | 3 correct replies failed as sent; all 4 clear 0.55 without the citation tags (two by under 0.04). **Not shown to be wrong in itself, nor validated** | 0 case verdicts; 3 check verdicts differ with tags removed | F42 is fixed (step 1.8); calibrate on more replies |
 | `pass_threshold` 0.7 (#4) | scores | every graded case scored 0.68 or more and failed anyway, 14 on a critical check, 1 on the clarification policy | 0 | no evidence |
 | Groundedness thresholds | **not run** | **no evidence** | n/a | test once input arrives |
 | Clarification detector (#5) | 3 policy cases | the 3 replies it was asked about were read as answers; correct on the two answerable ones | 0 | no evidence beyond n=3; never saw a question here |

@@ -787,6 +787,11 @@ It never hides one. `examples/hr/baselines/` is in Touches for those re-save com
    checks (F59) and fails them (F60). One declared-markup fix with F42, and **the first thing done
    when 1.8 resumes**. Measure it by replaying the PrivateGPT and Dify wires. `replay.py` has no
    `dify` row yet (`examples/validation/dify/RECORD.md` section 8), so that row comes first.
+   *F42, F59, F60 done 2026-12-02:* `556f999` (the row), `811dfc1` (`agent.reply_spans`), `2317074`
+   (both configs). Moved, 9 runs: the code alone 0; with the configs 1 case (Dify `cite-humidity`
+   fail → unmeasured) and 30 checks (Dify 19, PrivateGPT 11); HR unchanged, no re-save. F40
+   re-measured: all 4 PrivateGPT and 10 Dify correct replies clear 0.55, which did not change;
+   the threshold is 4.7's. `docs/VALIDATION.md`, "F42, F59, F60".
 10. **F35** — a denial fails as an invented citation. Defer with the reason if the structured
     route does not close it.
     *Tried and deferred to 4.1, 2026-12-02:* it does not. The denial sends five real structured
@@ -825,6 +830,8 @@ replies, a server-issued session id), not false verdicts. Stages 1 to 3 and F54 
 path found where a check passes, or a score is built, on input that was absent. The findings
 report (1.10) states these open, with their dates; it does not hide them. Order unchanged if
 the step resumes: F42 first, then F40 (which needs F42 before its 0.55 is judged).
+*Later on 2026-12-02 the step resumed:* item 9 is done, with F59 and F60. Items 12 (F23) and 13
+(F44) are not started.
 
 *Unstaged, in 1.8: independent, any time, each with the test that proves it*
 

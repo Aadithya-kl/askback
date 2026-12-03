@@ -9,6 +9,11 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Added
 
+- **`agent.reply_spans`: text in a reply that is not the answer (F42, F59, F60).** A list of
+  `{open, close}`, the exact text around each span, for the `http` and `socketio` adapters. Graders
+  read the reply without the spans; the leak checks still read everything. A broken span is an
+  error. Undeclared, nothing changes. **If you wrote a check for leaked text**, read
+  `askback.evaluation.base.sent_text(response)`: `response.reply` leaves out declared spans.
 - **`retrieved`, `citations` and `tools` can name the agent's own item keys (F38).** Declared as
   `{path, items}`, `items` mapping each field read to its dotted path inside one item
   (`{doc_id: document.artifact, text: text}`). The fields an item must carry (`doc_id` and

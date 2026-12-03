@@ -167,6 +167,9 @@ reading prose that carries structure.
 pattern. That is the same vocabulary-growth pattern invariant 9 warns about for the
 clarification detector, and it would bake two agents' markup into the core (invariant 6). See D3.
 
+**Fixed in 1.8 (2026-12-02), with F59 and F60:** `agent.reply_spans`, declared in config
+(`811dfc1`, `2317074`). No pattern was added. Counts in `docs/VALIDATION.md`, "F42, F59, F60".
+
 F40 has nothing to fix in itself. **Do not touch the 0.55 threshold in 1.8.** After F42, measure
 it again on PrivateGPT and Onyx replies. If it still misfires, that is 4.7's job, on real labels.
 
@@ -410,7 +413,7 @@ how those runs are measured.
 | F39 | J | independent |
 | F40 | E | follows F42; threshold to 4.7 |
 | F41 | C | closed, `b9e1f65` |
-| F42 | E | stage 4, per D3 |
+| F42 | E | fixed in stage 4, per D3 (`811dfc1`) |
 | F43 | C | independent, `askback-action` repository |
 | P1 | C | stage 1 |
 | S1 | M | suite edit; optional loader warning |
@@ -512,6 +515,9 @@ and it would put two agents' formats into the core (invariant 6). The 1.3c prece
 shape applies: one agent's wire format is configuration, not knowledge. Which of the two routes
 is used is left to 1.8. Both satisfy the decision. The adapter route depends on group D (F37
 and F38) landing first.
+
+**Chosen in 1.8 (2026-12-02): the config route.** The operator declares the exact opening and
+closing text, in `agent.reply_spans`, and the adapter separates it.
 
 ### Two process notes
 

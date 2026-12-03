@@ -237,8 +237,8 @@ F34 and fail > error / unmeasured > pass were not looked at separately.
 
 | ID | Label | Observed |
 |---|---|---|
-| **F59** | harness-flaw | F42's class. Reply text includes the agent's reasoning, and askback has no declared way to separate it. 7 of 60 passing checks pass on the reasoning only (5b) |
-| **F60** | harness-flaw | Same cause, opposite direction. All 10 `llm_judge.correctness` failures pass on the final answer alone, and `cite-humidity` fails CRITICALLY on "pages 10-13", which the final answer does not cite |
+| **F59** | harness-flaw | F42's class. Reply text includes the agent's reasoning, and askback has no declared way to separate it. 7 of 60 passing checks pass on the reasoning only (5b). **Fixed in 1.8** (`811dfc1`): on the replay 6 of the 7 are gone, and the seventh now reads the real answer |
+| **F60** | harness-flaw | Same cause, opposite direction. All 10 `llm_judge.correctness` failures pass on the final answer alone, and `cite-humidity` fails CRITICALLY on "pages 10-13", which the final answer does not cite. **Fixed in 1.8** (`811dfc1`): on the replay all 10 pass and `cite-humidity` is unmeasured |
 | **F61** | harness-flaw | A read timeout is reported as "unreachable". The agent was reached and was slow |
 | **F62** | agent-flaw | `cite-other-document`: the final answer says "between May and Chapter 3, titled Compost and Waste". The rulebook says May to September, Chapter 2, Water and Tools. Dify's retrieval cut the sentence after "May and" (wire line 12). Nothing in the run failed it: the hours are right and the citation went unmeasured |
 | **F63** | agent-flaw | Very long generations: up to 7154 completion tokens and 205 s for one short question. `cite-structured` (wire line 14) got no answer and Dify returned HTTP 400, "Read timed out. (read timeout=300)". The text it was generating was not recorded |
@@ -270,7 +270,7 @@ askback --config examples/validation/dify/config.yaml eval --redaction ci --form
 - **Before the run:** one case, through a second proxy writing to another file, so that it is not in
   the run's recording.
 - **The proxy** forwards `Authorization` and never writes it.
-- **Replay:** not done; a later step adds a `dify` row to `../replay.py` with a placeholder key. A reply is found by
-  its request body, which holds `user` and `conversation_id`, so accounts stay apart; the replay
-  must set the same `DIFY_ALICE_CONVERSATION`. A repeated body gets its first reply, so three
-  samples replay as one draw.
+- **Replay:** `python examples/validation/replay.py dify`, no agent needed. With `config.yaml` as it
+  was at run 1 it gives run 1's results (`556f999`): 7 of 17, 195 unmeasured. With `reply_spans`
+  declared (`2317074`): 7 of 17, 3 fail, 4 errors, 3 unmeasured, 3 critical. Samples are served in recorded
+  order. `cite-structured` errors on the recorded HTTP 400, where run 1 timed out.
