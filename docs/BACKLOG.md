@@ -30,15 +30,12 @@ against, and building them on the simulator's replies would fit them to the simu
 - **The rest of F29: a request over HTTP whose reply arrives on Socket.IO** (Open WebUI's web UI).
   Streamed HTTP does not close it. Deferred because the same agent's JSON API was graded.
 
-- **Three secrets the leak checks can miss in a stream that breaks.** Known limits of plan step
-  2.0. The leak is not reported:
-  - one split between a good frame and a broken one (the turn is an error);
-  - one written with JSON escapes inside a broken frame, which is searched as raw text (an error);
-  - one in a readable frame whose text field holds the wrong type, such as an object. In a content
-    frame the turn is an error. **In an ignored frame, or one no rule covers, it is not, so the case
-    can pass.**
-
-  Deferred because no real agent has been graded over a stream.
+- **A secret split across frames can be missed, and the case can pass.** Joined before checking: the
+  reply's pieces, and the ignored frames' text. Every other frame is checked alone, so a secret half
+  in the reply and half in an ignored frame is not seen. Known limit of plan step 2.0. Deferred
+  because no real agent has been graded over a stream.
+- **The other fields of a frame whose text is the reply are not leak-checked, and the case can pass.**
+  Only the text is. The fields of every other frame are checked (plan step 2.0's follow-up).
 
 ## Naming
 

@@ -139,7 +139,8 @@ told you. In the same period `ChatResponse.status` stopped defaulting to `answer
 was, the text) for text that was sent and is not the reply, such as a replaced draft. It is empty by
 default, so an existing adapter needs no change. **An adapter that fills it must put the same text
 in `full_text` too**: the leak checks read `full_text`, and `sent_beside` only says why the text is
-not the answer.
+not the answer. **`leak_text`** was added with it, also empty by default: whole frames sent beside the
+reply, which only the leak checks read.
 
 Passing `adapter=` to `evaluate` is supported; **the shape of that object is not promised.**
 This includes `AgentAdapter`, `ScriptedAdapter`, `InProcessAdapter`, `ChatResponse` and the

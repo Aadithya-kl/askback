@@ -254,6 +254,11 @@ def sent_text(response: ChatResponse) -> str:
     return response.reply if response.full_text is None else response.full_text
 
 
+def leakable_text(response: ChatResponse) -> str:
+    """`sent_text`, and the stream frames beside it. For the leak gates only."""
+    return "\n".join(text for text in (sent_text(response), response.leak_text) if text)
+
+
 #: Why a text check did not run.
 EMPTY_REPLY = "The reply is empty, so there is no text to check."
 #: The detail of the failure a self-contradicting reply earns.

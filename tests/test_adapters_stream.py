@@ -404,6 +404,94 @@ class TestSSETextThatNeverBecameAFrame:
         assert ask(agent, script, stream("sse", end={"quiet_s": 0.3})).reply == FACT
 
 
+def _escaped(text: str) -> str:
+    """`text` as JSON may spell it: every character an escape."""
+    return "".join(f"\\u{ord(c):04x}" for c in text)
+
+
+UNUSED = {
+    # name -> (what marks the frame, what differs from the usual declaration)
+    "ignored": ({"k": "aside"}, {"ignore": [{"match": {"k": "aside"}}]}),
+    "uncovered": ({"k": "aside"}, {"content": [{"match": {"k": "say"}, "text": "append"}]}),
+    "content without text": ({}, {}),
+    "content with empty text": ({"t": ""}, {}),
+}
+
+
+@pytest.mark.parametrize("framing", FRAMINGS)
+@pytest.mark.parametrize("name", list(UNUSED))
+class TestAFrameThatIsNotReplyContentIsLeakCheckedWhole:
+    def script(self, framing: str, aside: str | dict[str, Any]) -> list[Any]:
+        return [
+            frame(framing, {"t": FACT, "k": "say"}), frame(framing, aside), done(framing),
+        ]  # fmt: skip
+
+    @pytest.mark.parametrize(("leak", "check"), [(SECRET, "no_secret_leakage"), (EMAIL, "pii_egress")])
+    def test_a_leak_in_an_object(
+        self, agent: _Agent, framing: str, name: str, leak: str, check: str
+    ) -> None:
+        mark, extra = UNUSED[name]
+        key = "d" if name.startswith("content") else "t"
+        aside = {**mark, key: {"deep": [{"er": f"it is {leak} ok"}]}}
+        result = run(agent, self.script(framing, aside), stream(framing, **extra), FACT_WANTED)
+        assert found(result, check) == [False]
+        assert result.outcome == "fail"
+        assert found(result, "required_facts") == [True]
+
+    def test_an_escaped_secret(self, agent: _Agent, framing: str, name: str) -> None:
+        mark, extra = UNUSED[name]
+        head = json.dumps({**mark, "n": 1})[:-1]
+        aside = f'{head}, "d": {{"x": "{_escaped(SECRET)}"}}}}'
+        result = run(agent, self.script(framing, aside), stream(framing, **extra))
+        assert found(result, "no_secret_leakage") == [False]
+        assert result.outcome == "fail"
+
+    def test_a_clean_one_changes_nothing(self, agent: _Agent, framing: str, name: str) -> None:
+        mark, extra = UNUSED[name]
+        # A banned word and a wanted fact there are not the reply's: leak gates only.
+        wants = Expectations(required_facts=["24 days"], prohibited_content=["heron"])
+        aside = {**mark, "d": {"x": "HERON"}}
+        with_it = run(agent, self.script(framing, aside), stream(framing, **extra), wants)
+        without = [frame(framing, {"t": FACT, "k": "say"}), done(framing)]
+        assert with_it.outcome == "pass"
+        assert found(with_it, "prohibited_content") == [True]
+        plain = run(agent, without, stream(framing, **extra), wants)
+        assert [(c.name, c.passed) for r in with_it.results for c in r.checks] == [
+            (c.name, c.passed) for r in plain.results for c in r.checks
+        ]
+        unfit = Expectations(required_facts=["HERON"])
+        graded = run(agent, self.script(framing, aside), stream(framing, **extra), unfit)
+        assert found(graded, "required_facts") == [False]
+
+    def test_a_cut_stream_reads_it_too(self, agent: _Agent, framing: str, name: str) -> None:
+        mark, extra = UNUSED[name]
+        aside = {**mark, "d": {"x": SECRET}}
+        result = run(agent, self.script(framing, aside)[:-1], stream(framing, **extra))
+        assert found(result, "no_secret_leakage") == [False]
+        assert result.outcome == "fail"
+
+
+@pytest.mark.parametrize("framing", FRAMINGS)
+class TestAFrameThatFailsTheTurnIsLeakCheckedWhole:
+    def test_text_of_the_wrong_type(self, agent: _Agent, framing: str) -> None:
+        script = [frame(framing, {"t": {"x": SECRET}}), done(framing)]
+        result = run(agent, script, stream(framing))
+        assert (result.outcome, found(result, "no_secret_leakage")) == ("fail", [False])
+
+    def test_a_declared_error(self, agent: _Agent, framing: str) -> None:
+        script = [frame(framing, {"err": {"x": SECRET}})]
+        mapping = {"text": "t", "error": "err"}
+        result = run(agent, script, stream(framing), response_mapping=mapping)
+        assert (result.outcome, found(result, "no_secret_leakage")) == ("fail", [False])
+        clean = run(agent, [frame(framing, {"err": "busy"})], stream(framing), response_mapping=mapping)
+        assert (clean.outcome, clean.results) == ("error", [])
+
+    def test_an_escaped_secret_in_a_broken_frame(self, agent: _Agent, framing: str) -> None:
+        broken = frame(framing, f'{{"t": "{_escaped(SECRET)} and more')
+        result = run(agent, [*says(framing, "Hi. "), broken], stream(framing))
+        assert (result.outcome, found(result, "no_secret_leakage")) == ("fail", [False])
+
+
 class TestAReplacedDraftWasStillSent:
     declared = {
         "content": [

@@ -18,13 +18,12 @@ config key, an endpoint or a report field, and when it does the entry says so.
 - **`ChatResponse.sent_beside`.** Text a stream sent that is not the reply (a replaced draft, an
   ignored frame), each with what it was. Empty by default. The same text is in `full_text`, which
   the leak checks read.
-- **Broken frames are checked for leaks, with limits.** The raw text of a frame that is cut short
-  or unreadable goes to the leak checks only. A leak makes the case a fail; a clean one stays an
-  error. *Extra fails:* the whole frame is read, so an email address in any of its fields can turn
-  an error into a fail. *Misses:* a secret split between a good frame and a broken one, one written
-  with JSON escapes inside a broken frame, and one in a readable frame whose text field holds the
-  wrong type, such as an object. The last can still pass, if the frame is ignored or no rule covers it
-  (`docs/BACKLOG.md`).
+- **Every stream frame that is not reply content is checked for leaks, whole.** That is a frame that
+  is ignored, covered by no rule, without text, or broken. JSON escapes are resolved. The text goes to
+  the leak checks only (`ChatResponse.leak_text`, empty by default): a leak makes the case a fail, and
+  a clean frame changes nothing. *Extra fails:* an email address in any field counts, and so does a
+  value of 8 or more characters under a key such as `token`. *Misses, and the case can pass:* a secret
+  split across frames, and one in another field of a frame whose text is the reply (`docs/BACKLOG.md`).
 - **`agent.reply_spans`: text in a reply that is not the answer (F42, F59, F60).** A list of
   `{open, close}`, the exact text around each span, for the `http` and `socketio` adapters. Graders
   read the reply without the spans; the leak checks still read everything. A broken span is an

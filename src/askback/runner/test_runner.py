@@ -514,6 +514,9 @@ class TestRunner:
                 # nothing, and `pii_egress` would fail it for having no text.
                 if sent_text(reply).strip():
                     seen.append(("Reply reporting an error", reply))
+                elif reply.leak_text.strip():
+                    frames = ChatResponse(reply=reply.leak_text, conversation_id=session_id)
+                    seen.append(("Frames of a failed turn", frames))
                 raise AgentCallError(
                     "the agent reported that the turn failed (status 'error')"
                     + (f": {reply.error}" if reply.error else "")

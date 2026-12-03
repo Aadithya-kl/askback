@@ -145,12 +145,13 @@ story, and it is the one the records support.
 *Cost: 3–4 weeks. This is the adoption curve.*
 
 First, the transport gap, because it is the one that makes the tool unusable rather than
-inconvenient. Raw WebSocket, Server-Sent Events and streamed HTTP replies are all listed as
-unsupported, and **most deployed chat agents stream**. Phase 1 ran its agents over
+inconvenient: **most deployed chat agents stream**. Streamed HTTP (Server-Sent Events and
+newline-delimited JSON) is now read (plan step 2.0). Raw WebSocket is not, nor is a stream that ends
+only by closing. Phase 1 ran its agents over
 plain JSON and tried streaming on Open WebUI only, so how many agents need one of these is not
 measured. On the API that was graded, Ollama and Onyx stream by default, and Open WebUI and PrivateGPT do
 not; Dify's default was not recorded. Every one also offered plain JSON, and none needed plain WebSocket. So
-streamed HTTP (SSE and newline-delimited JSON) comes first, and WebSocket is deferred
+streamed HTTP came first, and WebSocket is deferred
 ([BACKLOG.md](BACKLOG.md)). The work still comes before any convenience feature, since a convenience that cannot connect is worth nothing. The hard part is
 not the protocol, it is deciding what "the reply" is when it arrives in pieces, and saying so
 in writing.

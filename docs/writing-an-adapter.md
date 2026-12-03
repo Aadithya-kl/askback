@@ -135,6 +135,8 @@ What to know before you point it at something real:
     leaked secrets and personal data still read the text that arrived, so a leak makes it a fail.
   - Those checks also read replaced drafts and ignored text. A `prohibited_content` term found
     only there is unmeasured.
+  - They also read every frame that is not reply content, whole: any field of it can make the case
+    a fail, such as an email address in a metadata frame. Nothing else reads those fields.
   - Text in a frame no rule covers is an error, as is a field with two different values and no
     `combine`.
   - `timeout_s` limits the whole turn. Once a 2xx reply begins, the turn is never sent again.

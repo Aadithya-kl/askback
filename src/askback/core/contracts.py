@@ -193,6 +193,9 @@ class ChatResponse:
     #: Text a stream sent that is not the reply, as (what it was, the text): a replaced draft, an
     #: ignored frame. All of it is in `full_text` too; this says why it is not the answer.
     sent_beside: tuple[tuple[str, str], ...] = ()
+    #: Stream frames sent beside the reply, whole, as text. For the leak gates only: unlike
+    #: `full_text`, nothing else reads it, since a frame's metadata is no part of an answer.
+    leak_text: str = ""
 
     # Convenience views used repeatedly by evaluators and reports. ------------ #
 

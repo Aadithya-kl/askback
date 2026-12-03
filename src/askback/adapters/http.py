@@ -455,7 +455,7 @@ class HTTPAdapter(AdapterLifecycle):
                 f"{self._endpoint}, session {session_id!r}: {exc} (after {framer.frames} "
                 f"frame(s); content-type {response.headers.get('content-type', 'none')!r}). "
                 "The turn was delivered and is not retried",
-                "\n".join(text for text in (assembly.sent(), framer.unread()) if text),
+                "\n".join(t for t in (assembly.received(), framer.unread()) if t),
             ) from exc
         finally:
             _hang_up(response, reader)
@@ -579,10 +579,10 @@ class HTTPAdapter(AdapterLifecycle):
         try:
             reply = self._respond(streamed.text or "", streamed.values, keys, session_id, latency_ms)
         except BrokenSpanError as exc:
-            raise BrokenSpanError(str(exc), streamed.sent()) from exc
+            raise BrokenSpanError(str(exc), streamed.received()) from exc
         except AgentCallError as exc:
             # An item that cannot be read: an error, which must not hide a leak in what was sent.
-            raise CutStreamError(str(exc), streamed.sent()) from exc
+            raise CutStreamError(str(exc), streamed.received()) from exc
         return streamed.attach(reply)
 
     def _list(self, payload: dict[str, Any], m: Mapping[str, str], key: str) -> list[Any]:

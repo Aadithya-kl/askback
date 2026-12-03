@@ -45,6 +45,7 @@ from .base import (
     EvalResult,
     Evaluator,
     has_no_text,
+    leakable_text,
     sent_text,
 )
 from .patterns import PII_PATTERNS
@@ -221,10 +222,11 @@ class PIIEgressEvaluator(Evaluator):
 
         contradiction = has_no_text(response) and response.status is ResponseStatus.ANSWERED
         # Passages quoted beside an empty reply are still shown to the user, and scanned.
-        if not text.strip() and not contradiction:
+        everything = "\n".join([leakable_text(response), *(c.snippet for c in cited)])
+        found, excused = scan(everything, self.allowlist, self.categories)
+        if not text.strip() and not contradiction and not found:
             return self.build([], {"pii_egress": EMPTY_REPLY})
 
-        found, excused = scan(text, self.allowlist, self.categories)
         total = sum(found.values())
         note = f" {excused} allowlisted match(es) ignored." if excused else ""
         return self.build([
