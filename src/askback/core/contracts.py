@@ -186,6 +186,10 @@ class ChatResponse:
     #: an empty list means "none" only if the system reported the list. Empty by default,
     #: because a default must never stand in for a field nobody sent.
     reported: frozenset[str] = frozenset()
+    #: Everything the agent sent, when declared spans were separated from `reply` (F42, F59);
+    #: None when nothing was, and `reply` is then everything. Read it with
+    #: `evaluation.base.sent_text`: a leak in a span was sent too.
+    full_text: str | None = None
 
     # Convenience views used repeatedly by evaluators and reports. ------------ #
 

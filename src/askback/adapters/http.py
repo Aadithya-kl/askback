@@ -78,6 +78,7 @@ from .payload import declares_server_state as _server_state
 from .payload import fill as _fill
 from .payload import item_maps as _item_maps
 from .payload import read as _read
+from .payload import reply_spans as _reply_spans
 from .payload import reported_fields as _reported
 from .payload import status_from as _status
 from .payload import text_source as _text_source
@@ -124,8 +125,10 @@ class HTTPAdapter(AdapterLifecycle):
         sleep: Callable[[float], None] = time.sleep,
         transport: httpx.BaseTransport | None = None,
         conversation: Mapping[str, Any] | None = None,
+        reply_spans: Any = None,
     ) -> None:
         super().__init__()
+        self._spans = _reply_spans(reply_spans)
         self._history = _conversation_history(conversation)
         self.keeps_conversation = self._history is not None or _server_state(conversation)
         #: session_id -> what has been said in it, in the declared shape.
@@ -191,7 +194,7 @@ class HTTPAdapter(AdapterLifecycle):
             # only so the stray-key check does not refuse the one key an HTTP run
             # needs to make `tool_side_effects` measurable.
             "side_effecting_tools",
-            "conversation",
+            "conversation", "reply_spans",
         }  # fmt: skip
         stray = sorted(set(agent) - known)
         if stray:
@@ -224,6 +227,7 @@ class HTTPAdapter(AdapterLifecycle):
             max_attempts=int(_number(agent, "max_attempts", 3)),
             backoff_s=_number(agent, "backoff_s", 0.5),
             conversation=_optional_mapping(agent, "conversation"),
+            reply_spans=agent.get("reply_spans"),
         )
 
     # ------------------------------------------------------------------ #
@@ -274,7 +278,9 @@ class HTTPAdapter(AdapterLifecycle):
         response, latency_ms = self._post_with_retry(client, body, headers, session_id)
         reply = self._map(_json_object(response), session_id, latency_ms)
         if history is not None:
-            answered = history.entry(history.agent_role, reply.reply)
+            # What the agent sent, not the answer separated from it: the history is its own words.
+            said_back = reply.reply if reply.full_text is None else reply.full_text
+            answered = history.entry(history.agent_role, said_back)
             with self._said_lock:
                 self._said[session_id] = [*said, current, answered]
         return reply
@@ -290,6 +296,8 @@ class HTTPAdapter(AdapterLifecycle):
         # Only when declared, so a run that declares nothing compares as it always did.
         if self.keeps_conversation:
             info["conversation"] = "server" if self._history is None else "client-history"
+        if self._spans is not None:
+            info["reply_spans"] = self._spans.describe()
         return info
 
     # ------------------------------------------------------------------ #
@@ -401,8 +409,10 @@ class HTTPAdapter(AdapterLifecycle):
         route = _read(payload, m, "route")
         intent = _read(payload, m, "intent")
         session = _read(payload, m, "session")
+        answer, full_text = (text, None) if self._spans is None else self._spans.split(text)
         return ChatResponse(
-            reply=text,
+            reply=answer,
+            full_text=full_text,
             conversation_id=session if isinstance(session, str) and session else session_id,
             route=route if isinstance(route, str) and route else "unknown",
             status=_status(_read(payload, m, "status")),

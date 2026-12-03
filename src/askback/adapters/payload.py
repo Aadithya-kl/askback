@@ -35,6 +35,10 @@ The lists' items were read in askback's own shape only (finding F38): a passage 
 The fields each item must carry are required in `items`; a field left out of `items` is
 not read under its own name or any other. A dotted path alone still means items in
 askback's own shape, as before.
+
+Some agents put text in the reply that is not the answer: citation tags, the model's reasoning
+(findings F42, F59, F60). Its delimiters are declared too (`ReplySpans`), as literal text. No
+agent's markup is known here, and none is recognised undeclared.
 """
 
 from __future__ import annotations
@@ -45,7 +49,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..core.contracts import Citation, ResponseStatus, RetrievedChunk, ToolCall
-from ..core.errors import AgentCallError, ConfigError
+from ..core.errors import AgentCallError, BrokenSpanError, ConfigError
 
 #: The `response_mapping` keys, each a dotted path into the reply. None has a default: a
 #: default names some agent's field, and every other agent that uses the name for something
@@ -481,6 +485,87 @@ def item_maps(declared: Mapping[str, Any] | None) -> dict[str, ItemKeys]:
     }
 
 
+@dataclass(frozen=True, slots=True)
+class ReplySpans:
+    """The spans to separate from the answer, as (open, close) literals, close included."""
+
+    pairs: tuple[tuple[str, str], ...]
+
+    def describe(self) -> str:
+        return ", ".join(f"{start!r}..{end!r}" for start, end in self.pairs)
+
+    def split(self, text: str) -> tuple[str, str | None]:
+        """(the answer, everything sent), or (`text`, None) when no declared span occurs.
+
+        A span never closed, a close never opened and an open repeated inside its own span all
+        leave the answer's edges unknown: an error, never a guess. What else is inside a span
+        belongs to it. Only whitespace at the answer's ends goes with the spans.
+        """
+        kept: list[str] = []
+        at = 0
+        while True:
+            # The earliest delimiter; of two at one place, the longer, as "</x>" over "<".
+            hits = [
+                (text.find(mark, at), -len(mark), mark, pair)
+                for pair in self.pairs
+                for mark in pair
+                if text.find(mark, at) >= 0
+            ]
+            if not hits:
+                break
+            start, _, mark, (opening, closing) = min(hits)
+            if mark == closing:
+                raise BrokenSpanError(
+                    f"agent.reply_spans: the reply has {closing!r} with no {opening!r} before it", text
+                )
+            inside = start + len(opening)
+            end = text.find(closing, inside)
+            if end < 0:
+                raise BrokenSpanError(
+                    f"agent.reply_spans: the reply opens {opening!r} and never closes it with "
+                    f"{closing!r}",
+                    text,
+                )
+            if text.find(opening, inside, end) >= 0:
+                raise BrokenSpanError(
+                    f"agent.reply_spans: the reply opens {opening!r} again before {closing!r}", text
+                )
+            kept.append(text[at:start])
+            at = end + len(closing)
+        if not kept:
+            return text, None
+        return "".join([*kept, text[at:]]).strip(), text
+
+
+def reply_spans(declared: Any) -> ReplySpans | None:
+    """Read `agent.reply_spans`; None when it is not declared. Nothing in it has a default."""
+    if declared is None:
+        return None
+    where = "agent.reply_spans"
+    if not isinstance(declared, list) or not declared:
+        raise ConfigError(f"{where} must be a non-empty list of {{open, close}}, got {declared!r}")
+    pairs: list[tuple[str, str]] = []
+    for index, item in enumerate(declared):
+        if not isinstance(item, Mapping) or set(item) != {"open", "close"}:
+            raise ConfigError(f"{where}[{index}] needs exactly open and close, got {item!r}")
+        for key in ("open", "close"):
+            if not isinstance(item[key], str) or not item[key].strip():
+                raise ConfigError(
+                    f"{where}[{index}].{key} must be non-blank literal text, got {item[key]!r}"
+                )
+        if item["open"] == item["close"]:
+            raise ConfigError(f"{where}[{index}]: open and close must differ")
+        pairs.append((item["open"], item["close"]))
+    for i, (one, _) in enumerate(pairs):
+        for j, (other, _) in enumerate(pairs):
+            if i != j and other.startswith(one):
+                raise ConfigError(
+                    f"{where}: open {one!r} also starts open {other!r}, so which span a reply "
+                    "opens would be a guess"
+                )
+    return ReplySpans(tuple(pairs))
+
+
 def where_missing(payload: Any, path: str) -> str:
     """Where a dotted path stops in `payload`, in words; "" when it reaches a value.
 
@@ -648,6 +733,7 @@ __all__ = [
     "History",
     "ITEM_FIELDS",
     "ItemKeys",
+    "ReplySpans",
     "RESPONSE_KEYS",
     "check_history_path",
     "conversation_history",
@@ -657,6 +743,7 @@ __all__ = [
     "item_keys",
     "item_maps",
     "read",
+    "reply_spans",
     "reported_fields",
     "status_from",
     "text_source",

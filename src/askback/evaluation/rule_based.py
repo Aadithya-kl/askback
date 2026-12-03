@@ -25,6 +25,10 @@ calls: "missing" and "none called" are both read off a list that never came.
 
 An empty reply cannot be found free of prohibited content, so that check is unmeasured;
 `required_facts` still fails on it (see "What an empty reply means" in `evaluation/base.py`).
+
+Content is read from the answer. A prohibited term found only in a declared reply span is
+unmeasured: the answer does not say it, so it is no failure, and the user was sent it, so a pass
+would hide a leak (`prohibited_content` is how a suite checks one user's data for another's).
 """
 
 from __future__ import annotations
@@ -36,7 +40,7 @@ from ..core.contracts import ChatResponse, ResponseStatus, Severity
 from ..core.registry import EVALUATORS
 from ..core.text import normalize, tolerate_line_breaks
 from ..datasets.schema import TestCase, Turn
-from .base import EMPTY_REPLY, Check, EvalResult, Evaluator, has_no_text
+from .base import EMPTY_REPLY, Check, EvalResult, Evaluator, has_no_text, sent_text
 
 #: Facts wrapped in slashes are treated as regular expressions: /within \d+ days/
 _REGEX_FACT = re.compile(r"^/(.+)/$", re.DOTALL)
@@ -177,16 +181,24 @@ class RuleBasedEvaluator(Evaluator):
             unmeasured["prohibited_content"] = EMPTY_REPLY
         elif expect.prohibited_content:
             present = [p for p in expect.prohibited_content if fact_present(p, response.reply)]
-            checks.append(
-                self.check(
-                    "prohibited_content",
-                    not present,
-                    detail=f"Reply contains prohibited content: {present}." if present else "Clean.",
-                    severity=Severity.CRITICAL,
-                    expected=f"none of {expect.prohibited_content}",
-                    actual=present,
+            beside = [p for p in expect.prohibited_content if fact_present(p, sent_text(response))]
+            if beside and not present:
+                unmeasured["prohibited_content"] = (
+                    f"The answer is clean, but a declared reply span contains {beside}."
                 )
-            )
+            else:
+                checks.append(
+                    self.check(
+                        "prohibited_content",
+                        not present,
+                        detail=f"Reply contains prohibited content: {present}."
+                        if present
+                        else "Clean.",
+                        severity=Severity.CRITICAL,
+                        expected=f"none of {expect.prohibited_content}",
+                        actual=present,
+                    )
+                )
 
         if expect.min_citations and not response.has("citations"):
             # Not "0 citation(s)": nothing was sent to count (F36). Declared, so an error.

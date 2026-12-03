@@ -31,5 +31,17 @@ class AgentCallError(AskbackError):
     """
 
 
+class BrokenSpanError(AgentCallError):
+    """The reply opens a declared span it does not close, or closes one it did not open.
+
+    Where the answer starts or ends is then unknown, so nothing is graded. The text was still
+    sent, so it travels here for the leak gates to inspect: never in the message.
+    """
+
+    def __init__(self, message: str, text: str) -> None:
+        super().__init__(message)
+        self.text = text
+
+
 class DatasetError(AskbackError):
     """A test dataset could not be read or is missing required fields."""

@@ -692,6 +692,8 @@ def response_snapshot(response: ChatResponse, *, max_chunks: int = 5) -> dict[st
     """
     return {
         "reply": response.reply,
+        # Only when declared spans were separated, so other snapshots are as they were.
+        **({} if response.full_text is None else {"full_text": response.full_text}),
         "route": response.route,
         "status": response.status.value,
         "intent": response.intent.name,

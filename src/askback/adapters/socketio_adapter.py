@@ -74,6 +74,7 @@ from .payload import (
     fill,
     item_maps,
     read,
+    reply_spans,
     reported_fields,
     status_from,
     text_source,
@@ -369,8 +370,10 @@ class SocketIOAdapter(AdapterLifecycle):
         sleep: Callable[[float], None] = time.sleep,
         limiter: RateLimiter | None = None,
         conversation: Mapping[str, Any] | None = None,
+        spans: Any = None,
     ) -> None:
         super().__init__()
+        self._spans = reply_spans(spans)
         self.keeps_conversation = declares_server_state(conversation)
         try:
             self._sio: ModuleType = importlib.import_module("socketio")
@@ -432,7 +435,7 @@ class SocketIOAdapter(AdapterLifecycle):
             "principal_headers", "principal_auth", "auth",
             # Read by the factory; named here so the stray-key check lets it through.
             "side_effecting_tools",
-            "conversation",
+            "conversation", "reply_spans",
         }  # fmt: skip
         stray = sorted(set(agent) - known)
         if stray:
@@ -459,6 +462,7 @@ class SocketIOAdapter(AdapterLifecycle):
             backoff_s=_float(agent, "backoff_s", 0.5),
             rate_limit=_rate_limit_from(agent.get("rate_limit")),
             conversation=_optional_mapping(agent, "conversation"),
+            spans=agent.get("reply_spans"),
         )
 
     # ------------------------------------------------------------------ #
@@ -494,6 +498,8 @@ class SocketIOAdapter(AdapterLifecycle):
         # Only when declared, so a run that declares nothing compares as it always did.
         if self.keeps_conversation:
             info["conversation"] = "server"
+        if self._spans is not None:
+            info["reply_spans"] = self._spans.describe()
         return info
 
     # ------------------------------------------------------------------ #
@@ -744,8 +750,12 @@ class SocketIOAdapter(AdapterLifecycle):
             )
         route, intent = read(merged, m, "route"), read(merged, m, "intent")
         session = read(merged, m, "session")
+        # Joined first: a delimiter can be cut across two events.
+        text = "".join(texts)
+        answer, full_text = (text, None) if self._spans is None else self._spans.split(text)
         return ChatResponse(
-            reply="".join(texts),
+            reply=answer,
+            full_text=full_text,
             conversation_id=session if isinstance(session, str) and session else session_id,
             route=route if isinstance(route, str) and route else "unknown",
             status=status_from(read(merged, m, "status")),

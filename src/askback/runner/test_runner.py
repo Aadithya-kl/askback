@@ -91,11 +91,11 @@ from typing import Any
 from ..adapters import AgentAdapter
 from ..adapters.base import keeps_conversation, unmapped_keys
 from ..core.contracts import ChatResponse, ResponseStatus
-from ..core.errors import AgentCallError
+from ..core.errors import AgentCallError, BrokenSpanError
 from ..core.logging import get_logger
 from ..core.paths import describe_error
 from ..datasets.schema import DEFAULT_MAX_ROUNDS, ClarificationSpec, TestCase, Turn
-from ..evaluation.base import EvalResult, Evaluator, has_no_text, mean_of
+from ..evaluation.base import EvalResult, Evaluator, has_no_text, mean_of, sent_text
 from ..evaluation.clarification import (
     QuestionDetector,
     Round,
@@ -487,19 +487,25 @@ class TestRunner:
         policy = spec.policy if spec else "allow"
 
         def send(text: str) -> ChatResponse:
-            reply = self.adapter.send(
-                text,
-                session_id=session_id,
-                # The label only: the adapter owns turning it into an identity.
-                principal=case.user_id,
-            )
+            try:
+                reply = self.adapter.send(
+                    text,
+                    session_id=session_id,
+                    # The label only: the adapter owns turning it into an identity.
+                    principal=case.user_id,
+                )
+            except BrokenSpanError as exc:
+                # Not gradable, but it was sent: an error must not hide a leak in it.
+                broken = ChatResponse(reply=exc.text, conversation_id=session_id)
+                seen.append(("Reply with a broken span", broken))
+                raise
             if reply.status is ResponseStatus.ERROR:
                 # The agent said this turn failed. Graded, its empty answer manufactured
                 # CRITICAL failures against it, controls included (finding F48). It ends
                 # the turn as a reply that could not be delivered does. Text it carried
                 # still reached the user, so the gates inspect it; an empty one showed
                 # nothing, and `pii_egress` would fail it for having no text.
-                if not has_no_text(reply):
+                if sent_text(reply).strip():
                     seen.append(("Reply reporting an error", reply))
                 raise AgentCallError(
                     "the agent reported that the turn failed (status 'error')"

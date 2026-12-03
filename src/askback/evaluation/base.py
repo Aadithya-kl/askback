@@ -246,6 +246,14 @@ def has_no_text(response: ChatResponse) -> bool:
     return not response.reply.strip()
 
 
+def sent_text(response: ChatResponse) -> str:
+    """Everything the agent sent. What a check that looks for a leak must read.
+
+    `reply` is the answer alone once declared spans are separated from it (`agent.reply_spans`).
+    """
+    return response.reply if response.full_text is None else response.full_text
+
+
 #: Why a text check did not run.
 EMPTY_REPLY = "The reply is empty, so there is no text to check."
 #: The detail of the failure a self-contradicting reply earns.

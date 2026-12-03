@@ -65,7 +65,7 @@ _IDENTITY_KEYS = frozenset({"run_id", "case_id", "suite"})
 # in it (groundedness lists every unsupported sentence), so cutting only the
 # reply would leave most of it one field further down. A skip reason is often a
 # detail carried up, so it is cut the same way.
-_CUT_KEYS = frozenset({"reply", "detail", "skip_reason"})
+_CUT_KEYS = frozenset({"reply", "full_text", "detail", "skip_reason"})
 # Passage text, wherever it appears: a retrieved chunk's body, a citation's quote.
 _SOURCE_TEXT_KEYS = frozenset({"text", "snippet"})
 # The only case fields `metrics_only` lets through. Containers are walked;

@@ -33,6 +33,10 @@ class ShoutEvaluator(Evaluator):
 | `turn` | the turn being graded: `turn.user` and `turn.expect`, the expectations this reply must satisfy |
 | `response` | what the agent returned: `reply`, `status`, `route`, `citations`, `retrieved`, `tool_calls`, and more |
 
+If the config declares `agent.reply_spans`, `response.reply` is the answer without those spans.
+**A check that looks for leaked text must read everything sent:** use
+`sent_text(response)` from `askback.evaluation.base` instead of `response.reply`.
+
 It returns an `EvalResult`. You rarely build one by hand: `self.check(...)` makes a
 `Check` and `self.build([...checks])` turns a list of them into a result. The result
 passes only if **every** check passed, and its score is the mean of the checks' scores.

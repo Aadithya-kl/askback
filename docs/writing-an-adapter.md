@@ -135,6 +135,16 @@ What to know before you point it at something real:
   framework will not pass a check on a list nobody wrote. Only you know your agent's tools.
   Declared, the check also needs each reply to carry the list of tools called
   (`response_mapping.tools`), empty or not; without it the check is reported as unmeasured.
+- **Text that is not the answer can be separated.** Some agents put reasoning or citation tags
+  inside the reply. Declare the exact text that opens and closes each one:
+  `reply_spans: [{open: "[[aside]]", close: "[[/aside]]"}]` (also for `socketio`). Then:
+  - Checks that grade the answer read the reply without those spans.
+  - The checks for leaked secrets and personal data still read everything.
+  - A reply with none of the spans is unchanged. A span that is opened and never closed, or
+    closed and never opened, makes the case an error.
+  - A `prohibited_content` term found only inside a span is unmeasured, so the case cannot pass.
+  - An adapter you write in Python does the same by setting `reply` to the answer and
+    `full_text` to everything sent.
 - **Reports never contain credentials.** The report records the endpoint without userinfo
   or query string, and never a header value.
 

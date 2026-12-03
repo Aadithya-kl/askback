@@ -52,6 +52,11 @@ agent:
     # error: error_msg           # where the agent says a turn failed. No default: declared,
     #                            # a non-empty value there makes the turn an error, not a
     #                            # graded (empty) answer
+  # Text the agent puts in its reply that is not its answer (markup, reasoning), by its literal
+  # delimiters. Graders read the rest; the leak gates still read everything. A span that is
+  # opened and never closed is an error. None is recognised unless declared here.
+  # reply_spans:
+  #   - {open: "[[aside]]", close: "[[/aside]]"}
   # Who each turn is sent as. A case's `user_id` is looked up here, and an unknown label is
   # refused: it never falls back to anonymous, because an isolation case that ran as the
   # wrong user would pass for the wrong reason. An unset ${VAR} here is refused by name.
