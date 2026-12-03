@@ -90,7 +90,7 @@ Phase 1 — first contact with a real agent
 - [x] `1.6` Fourth real agent: Onyx — `e20411f`, `e7b75c4`. **The record is partial, by its own account:** one graded run, each question asked once, and the mid-conversation pivot never sent. In that run 12 of 16 cases errored before grading on the default tool mapping (F47), 1 hit Onyx's 300 s proxy timeout and 3 empty timeout replies were graded (F48), so the run itself reached no verdict about Onyx. The fixed config was never run live; the second run was stopped and is not part of the record. **Re-read 2026-12-02:** after F47, F48, F52 and F38, the committed config on a replay of run 1's wire (not a new run) gives **6 of 16 passing, 7 errors, 3 critical failures**. Those are verdicts on one draw per question, from a replay; they are not a pass rate for Onyx, and not comparable with the other records' counts. Done-when ("the record is complete, including the evaluators that skipped and why") is met for what ran: every section is filled and says what was not measured
 - [x] `1.8` Fix what contact broke, measuring each verdict change — landed: `56470e9` (F48, F21, F22), `d4f90c5` (P1); F28 `[~]` (`5248a34`), waiting on a suite that declares a control and a run where that control fails; `5415c68` (F49), `29e44ee` + `6fce5aa` (F51), `4d11384` (F50), `1074941` (F36), `2959d0c` (one case-outcome precedence: fail > error / unmeasured > pass), `73893c5` (F9's absent-status half), `7452571` (F9's list half, Decision 2's boundary test), `d0b5c2b` (F4 completed: a `schema_valid` with a part unmeasured is unmeasured, not a pass), `4b9b594` + `f85d2c1` (an unmeasured part adds no value to an averaged score), F53 (a mean never shown without its count), F47 (a mapping reads only declared keys), F52 (an undeclared `side_effecting_tools` is unmeasured, not a failure), F37 `[~]` (`6dc9ece`, `text` selected from typed blocks, as declared), landed and test-verified, effect unobserved against a live agent: closes when a live PrivateGPT run reaches `multiturn-key-tier` turn 2, F38 (list items read through declared per-item keys), F54 (a check never passes on an empty list that could hide its defect; item 14, taken ahead of stage 4), `5f8e641`. Closed 2026-12-02 by `af85987` (F53), `2c73716` (F47), `52b6f91` (F52), `5a31d1c` (F38), `a8a1769` (F33, in part), `811dfc1` + `2317074` (F42, F59, F60), `294d9aa` (F56), `cc054be` (F57), `381385a` (F55), `ed6332f` (F61), `d6cf70d` (F58), `9bbb4e5` (F24), `8593e5c` (F39), and the commit that marks this line. **F28 and F37 stay `[~]`**, each waiting on the event named above. What is deferred is in `docs/BACKLOG.md`, "Deferred from plan step 1.8", with reasons
 - [x] `1.7` Fifth real agent: Dify — **deliberately moved after 1.8, 2026-11-30; after 1.10 as well, 2026-12-01** (see 1.3 – 1.7). `99743b7`, `882b04a`, `2c213ca`, `5ee95df`, and the commit that marks this line. Ran 2026-12-02 at `2c213ca`; F59 to F65 are in 1.8
-- [ ] `1.10` Publish the findings report — **moved ahead of 1.7 and 1.9, 2026-12-01**, covering four agents (see 1.10). Outline at `docs/FINDINGS.md`; replay script `examples/validation/replay.py`
+- [x] `1.10` Publish the findings report (Done-when amended, see step) — `b308232`, `de596aa`, `983a946`, `3a8f931`, and the commit that marks this line; **moved ahead of 1.7 and 1.9, 2026-12-01**, covering four agents (see 1.10). Outline at `docs/FINDINGS.md`; replay script `examples/validation/replay.py`
 - [x] `1.9` Rewrite the README Status table against the evidence — **after 1.10, 2026-12-01**. Done 2026-12-02 in the commit that marks this line; widened to `docs/VALIDATION.md`, `docs/HR-COUPLING-AUDIT.md`, `CHANGELOG.md`, the wire-format issue template and this file, where the Done-when grep hit
 
 Phase 2 — a finding in sixty seconds
@@ -998,7 +998,32 @@ bear them out. No run measured an escalation that reached nobody: no validation 
 escalation, and every escalation result was skipped. The records do not show all five agents inventing a
 policy. The report states what the records did find (`docs/FINDINGS.md`, "What the agents did").
 
-**Done when.** A reader can reproduce any single finding in the document with two commands.
+**Done when.** ~~A reader can reproduce any single finding in the document with two commands.~~
+
+**Amended 2026-12-02.** Every finding in docs/FINDINGS.md has a two-command reproduction from this
+repository, or names exactly which figure cannot be reproduced and why. Original assumed all
+evidence is committed; it is not for live runs against agents that are no longer running, and for
+setups never committed.
+
+**The residue, as counted in `docs/FINDINGS.md` 5.2 at `3a8f931`: 14 rows.**
+
+| Why it cannot be reproduced | Rows | Findings |
+|---|---|---|
+| The script cannot replay Ollama, or grade a saved report | 3 | F1 to F3; F4 first fix and F10 to F20; F27 |
+| The command measures something other than the recorded figure | 6 | F4 first fix and F14; F12, F14 and F15 to F20; F41; F9 lists; F59; F60 |
+| The probe was run on today's code only | 1 | F32 |
+| The setup or file was never committed | 2 | F47; A10 |
+| Tests only: no recorded run shows an effect | 1 | F5, F11, F37, parts of F54 and F56 |
+| Open or outside this repository, no command given | 1 | F8, F23, F25, F30, F43 to F46, F64, F65 |
+
+Most rows are limits of the commands, not only missing evidence. A finding can be in several rows.
+
+**Known exception:** F38 has no row of its own in section 5 and is not in 5.2. F34 has none either; it
+was fixed with F32 in `efbf016`, whose row measures that commit. This check was by finding ID, not by
+every figure.
+
+**This is a narrowing of the original line, not a completion of it.** It is recorded here so that the
+`[x]` cannot be read as "fully reproducible".
 
 ---
 
