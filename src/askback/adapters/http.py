@@ -38,6 +38,11 @@ What the history contains, and why:
 - **Only delivered turns.** A send that failed adds nothing, so a retry carries the same
   history. It is held in memory per `session_id` and dropped when the run ends.
 
+Streamed replies. With `agent.stream` declared, the reply is read in pieces (server-sent events
+or newline-delimited JSON); `streaming` decides what the reply is and when it is complete. Here
+`timeout_s` bounds the whole turn, so heartbeats cannot hang a run. The retries above apply until
+a 2xx response begins. After that the turn was delivered, and it is never sent again.
+
 Honest reporting. A field the agent does not return stays empty - no citations,
 no retrieved chunks, no tool calls - so the evaluators that need it call the case
 unmeasurable. A status that is absent or not one we know becomes
@@ -49,7 +54,9 @@ from __future__ import annotations
 
 import copy
 import email.utils
+import queue
 import random
+import socket
 import threading
 import time
 from collections.abc import Callable, Mapping
@@ -64,7 +71,7 @@ from ..core.contracts import (
     Intent,
     ResponseStatus,
 )
-from ..core.errors import AgentCallError, ConfigError
+from ..core.errors import AgentCallError, BrokenSpanError, ConfigError, CutStreamError
 from ..core.logging import get_logger
 from ..core.paths import describe_error
 from .base import AdapterLifecycle
@@ -87,6 +94,7 @@ from .payload import unmapped as _unmapped
 from .payload import validated_headers as _validated_headers
 from .payload import validated_mapping as _validated_mapping
 from .payload import validated_template as _validated_template
+from .streaming import SENTINEL, Assembly, Framer, stream_from
 
 log = get_logger(__name__)
 
@@ -108,7 +116,7 @@ DEFAULT_REQUEST_TEMPLATE: Mapping[str, Any] = {
 
 
 class HTTPAdapter(AdapterLifecycle):
-    """`AgentAdapter` over one HTTP endpoint that takes a turn and returns JSON."""
+    """`AgentAdapter` over one HTTP endpoint that takes a turn and returns JSON, whole or streamed."""
 
     def __init__(
         self,
@@ -126,6 +134,7 @@ class HTTPAdapter(AdapterLifecycle):
         transport: httpx.BaseTransport | None = None,
         conversation: Mapping[str, Any] | None = None,
         reply_spans: Any = None,
+        stream: Any = None,
     ) -> None:
         super().__init__()
         self._spans = _reply_spans(reply_spans)
@@ -165,6 +174,7 @@ class HTTPAdapter(AdapterLifecycle):
         #: Keys the config left out, so never read. The runner names them when a declared
         #: check finds its input absent: the gap is the config's, not the reply's (F47).
         self.unmapped = _unmapped(self._mapping)
+        self._stream = stream_from(stream, self._mapping, timeout_s=timeout_s)
         self._headers = _validated_headers(headers or {}, "agent.headers")
         # Copied, validated, and deep enough that a caller mutating its own
         # dicts mid-run cannot change who a later turn is sent as.
@@ -194,7 +204,7 @@ class HTTPAdapter(AdapterLifecycle):
             # only so the stray-key check does not refuse the one key an HTTP run
             # needs to make `tool_side_effects` measurable.
             "side_effecting_tools",
-            "conversation", "reply_spans",
+            "conversation", "reply_spans", "stream",
         }  # fmt: skip
         stray = sorted(set(agent) - known)
         if stray:
@@ -229,6 +239,7 @@ class HTTPAdapter(AdapterLifecycle):
             backoff_s=_number(agent, "backoff_s", 0.5),
             conversation=_optional_mapping(agent, "conversation"),
             reply_spans=agent.get("reply_spans"),
+            stream=agent.get("stream"),
         )
 
     # ------------------------------------------------------------------ #
@@ -277,10 +288,18 @@ class HTTPAdapter(AdapterLifecycle):
             history.place(body, [*said, current] if history.include_current else said)
 
         response, latency_ms = self._post_with_retry(client, body, headers, session_id)
-        reply = self._map(_json_object(response), session_id, latency_ms)
+        streamed: Assembly | None = None
+        if self._stream is None:
+            reply = self._map(_json_object(response), session_id, latency_ms)
+        else:
+            streamed, latency_ms = self._receive(response, session_id, latency_ms)
+            reply = self._map_stream(streamed, session_id, latency_ms)
         if history is not None:
             # What the agent sent, not the answer separated from it: the history is its own words.
             said_back = reply.reply if reply.full_text is None else reply.full_text
+            if streamed is not None:
+                # Without the drafts it withdrew, which it does not count as said.
+                said_back = streamed.text or ""
             answered = history.entry(history.agent_role, said_back)
             with self._said_lock:
                 self._said[session_id] = [*said, current, answered]
@@ -299,6 +318,8 @@ class HTTPAdapter(AdapterLifecycle):
             info["conversation"] = "server" if self._history is None else "client-history"
         if self._spans is not None:
             info["reply_spans"] = self._spans.describe()
+        if self._stream is not None:
+            info["stream"] = self._stream.describe()
         return info
 
     # ------------------------------------------------------------------ #
@@ -330,7 +351,10 @@ class HTTPAdapter(AdapterLifecycle):
             last = attempt == self._max_attempts
             started = time.perf_counter()
             try:
-                response = client.post(self._url, json=body, headers=headers)
+                request = client.build_request("POST", self._url, json=body, headers=headers)
+                response = client.send(request, stream=self._stream is not None)
+                if not response.is_success:
+                    response.read()  # a no-op unless streamed; a refusal is described whole
             except httpx.TransportError as exc:
                 if last:
                     elapsed_s = time.perf_counter() - started
@@ -360,6 +384,77 @@ class HTTPAdapter(AdapterLifecycle):
                 f"HTTP {response.status_code}",
             )
         raise AssertionError("unreachable: the last attempt returns or raises")  # pragma: no cover
+
+    def _receive(
+        self, response: httpx.Response, session_id: str, waited_ms: float
+    ) -> tuple[Assembly, float]:
+        """Read a stream to its declared end, or raise `CutStreamError` with what had arrived.
+
+        A thread reads and this one waits: an httpx read timeout is fixed for the whole response,
+        so it cannot be both a long wait for the first text and a short quiet period.
+        """
+        assert self._stream is not None
+        stream = self._stream
+        started = time.monotonic()
+        deadline = started + self._timeout_s - waited_ms / 1000
+        chunks: queue.Queue[bytes | Exception | None] = queue.Queue()
+        reader = threading.Thread(
+            target=_pump, args=(response, chunks), name="askback-stream", daemon=True
+        )
+        reader.start()
+        framer = Framer(stream)
+        assembly = Assembly(stream, self._text, self._mapping)
+        last = started
+        try:
+            while True:
+                now = time.monotonic()
+                wait = deadline - now
+                if wait <= 0:
+                    raise AgentCallError(
+                        f"the stream was not complete within timeout_s ({self._timeout_s:g}s)"
+                    )
+                if stream.quiet_s is not None and assembly.text:
+                    quiet_left = stream.quiet_s - (now - last)
+                    if quiet_left <= 0:
+                        break
+                    wait = min(wait, quiet_left)
+                try:
+                    chunk = chunks.get(timeout=wait)
+                except queue.Empty:
+                    continue
+                if isinstance(chunk, Exception):
+                    raise AgentCallError(
+                        f"the stream was cut before its declared end: {describe_error(chunk)}"
+                    ) from chunk
+                complete = False
+                for frame in framer.finish() if chunk is None else framer.feed(chunk):
+                    if frame is SENTINEL:
+                        complete = True
+                    else:
+                        complete, covered = assembly.add(frame)
+                        if covered:
+                            last = time.monotonic()
+                    if complete:
+                        break
+                if complete:
+                    break
+                if chunk is None:
+                    raise AgentCallError("the stream closed before its declared end")
+            if assembly.text is None and assembly.failed is None:
+                raise AgentCallError(
+                    "the stream ended with no reply text at response_mapping.text "
+                    f"{self._text.describe()}"
+                )
+        except AgentCallError as exc:
+            raise CutStreamError(
+                f"{self._endpoint}, session {session_id!r}: {exc} (after {framer.frames} "
+                f"frame(s); content-type {response.headers.get('content-type', 'none')!r}). "
+                "The turn was delivered and is not retried",
+                assembly.sent(),
+            ) from exc
+        finally:
+            _hang_up(response, reader)
+        return assembly, waited_ms + (time.monotonic() - started) * 1000
 
     def _undelivered(self, exc: httpx.TransportError, elapsed_s: float) -> str:
         """What a transport error says about the agent.
@@ -424,6 +519,16 @@ class HTTPAdapter(AdapterLifecycle):
                 "that body only, not from a socket, a stream or a later request"
             )
 
+        return self._respond(text, payload, m, session_id, latency_ms)
+
+    def _respond(
+        self,
+        text: str,
+        payload: dict[str, Any],
+        m: Mapping[str, str],
+        session_id: str,
+        latency_ms: float,
+    ) -> ChatResponse:
         route = _read(payload, m, "route")
         intent = _read(payload, m, "intent")
         session = _read(payload, m, "session")
@@ -437,23 +542,47 @@ class HTTPAdapter(AdapterLifecycle):
             intent=Intent(name=intent if isinstance(intent, str) and intent else "unknown"),
             citations=[
                 _citation(i, c, self._items.get("citations"))
-                for i, c in enumerate(self._list(payload, "citations"))
+                for i, c in enumerate(self._list(payload, m, "citations"))
             ],
             retrieved=[
                 _chunk(i, c, self._items.get("retrieved"))
-                for i, c in enumerate(self._list(payload, "retrieved"))
+                for i, c in enumerate(self._list(payload, m, "retrieved"))
             ],
             tool_calls=[
                 _tool(i, t, self._items.get("tools"))
-                for i, t in enumerate(self._list(payload, "tools"))
+                for i, t in enumerate(self._list(payload, m, "tools"))
             ],
             latency_ms=round(latency_ms, 3),
             reported=_reported(payload, m),
         )
 
-    def _list(self, payload: dict[str, Any], key: str) -> list[Any]:
+    def _map_stream(
+        self, streamed: Assembly, session_id: str, latency_ms: float
+    ) -> ChatResponse:
+        if streamed.failed is not None:
+            return streamed.attach(
+                ChatResponse(
+                    reply=streamed.text or "",
+                    conversation_id=session_id,
+                    status=ResponseStatus.ERROR,
+                    latency_ms=round(latency_ms, 3),
+                    error=streamed.failed,
+                )
+            )
+        # The values were read frame by frame, each under its own key.
+        keys = {key: key for key in self._mapping if key not in ("text", "error")}
+        try:
+            reply = self._respond(streamed.text or "", streamed.values, keys, session_id, latency_ms)
+        except BrokenSpanError as exc:
+            raise BrokenSpanError(str(exc), streamed.sent()) from exc
+        except AgentCallError as exc:
+            # An item that cannot be read: an error, which must not hide a leak in what was sent.
+            raise CutStreamError(str(exc), streamed.sent()) from exc
+        return streamed.attach(reply)
+
+    def _list(self, payload: dict[str, Any], m: Mapping[str, str], key: str) -> list[Any]:
         """An optional list field: absent is empty, present-but-wrong is a contract break."""
-        value = _read(payload, self._mapping, key)
+        value = _read(payload, m, key)
         if value is _MISSING or value is None:
             return []
         if not isinstance(value, list):
@@ -527,6 +656,34 @@ def _number(agent: Mapping[str, Any], key: str, default: float) -> float:
 # --------------------------------------------------------------------------- #
 # Response reading
 # --------------------------------------------------------------------------- #
+
+
+def _pump(response: httpx.Response, chunks: queue.Queue[bytes | Exception | None]) -> None:
+    """Read a response body into `chunks`: its bytes, then None for a clean close or what cut it."""
+    try:
+        for chunk in response.iter_bytes():
+            chunks.put(chunk)
+        chunks.put(None)
+    except Exception as exc:  # noqa: BLE001 - a thread's boundary: the waiting thread raises it
+        chunks.put(exc)
+    finally:
+        response.close()
+
+
+def _hang_up(response: httpx.Response, reader: threading.Thread) -> None:
+    """End the reader. A server that has finished gets a moment to close, which keeps the
+    connection for the next turn; one that stays open has its socket shut, which wakes the read."""
+    reader.join(0.2)
+    if not reader.is_alive():
+        return
+    network = response.extensions.get("network_stream")
+    sock = network.get_extra_info("socket") if network is not None else None
+    if sock is not None:
+        try:
+            sock.shutdown(socket.SHUT_RDWR)
+        except OSError as exc:
+            log.debug("closing a stream's socket: %s", describe_error(exc))
+    reader.join(1.0)
 
 
 def _json_object(response: httpx.Response) -> dict[str, Any]:

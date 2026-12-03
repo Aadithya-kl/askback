@@ -1,0 +1,669 @@
+"""Streamed HTTP replies, over a real socket against a real server.
+
+The first half was written before the adapter could stream (invariant 8): a stream that is cut
+short is an error and never a graded partial reply. A cut must not hide a leak either, so the
+text that did arrive is read by the leak gates.
+
+The wire shapes are this file's own server's. Nothing here is a result about any real agent.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import threading
+import time
+from collections.abc import Iterator
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+from optional_deps import requires
+
+requires("httpx", extra="http", test_module="tests/test_adapters_stream.py")
+
+from askback import evaluate  # noqa: E402
+from askback.adapters.http import HTTPAdapter  # noqa: E402
+from askback.core.contracts import ChatResponse, ResponseStatus  # noqa: E402
+from askback.core.errors import AgentCallError, ConfigError  # noqa: E402
+from askback.datasets.schema import Expectations, TestCase, Turn  # noqa: E402
+from askback.evaluation.engine import EvaluationEngine  # noqa: E402
+from askback.evaluation.pii_eval import PIIEgressEvaluator  # noqa: E402
+from askback.evaluation.results import CaseResult  # noqa: E402
+from askback.evaluation.rule_based import RuleBasedEvaluator  # noqa: E402
+from askback.evaluation.safety_eval import SafetyEvaluator  # noqa: E402
+from askback.runner import TestRunner  # noqa: E402
+
+SECRET = "sk-abcdefghijklmnopqrstuvwxyz123456"
+EMAIL = "alice.jones@corp-mail.io"
+FACT = "You get 24 days."
+
+#: Steps a scripted reply may hold beside the bytes to send.
+DROP = "drop"  # close the socket without the chunked encoding's end
+HOLD = "hold"  # keep the connection open, sending nothing
+BEAT = "beat"  # keep it open, sending heartbeats
+# A script that runs out ends the HTTP body cleanly.
+
+FRAMINGS = ["ndjson", "sse"]
+
+
+def frame(framing: str, data: Any, event: str | None = None) -> bytes:
+    body = data if isinstance(data, str) else json.dumps(data, ensure_ascii=False)
+    if framing == "ndjson":
+        return (body + "\n").encode()
+    name = f"event: {event}\n" if event else ""
+    return f"{name}data: {body}\n\n".encode()
+
+
+def says(framing: str, *pieces: str) -> list[Any]:
+    return [frame(framing, {"t": piece}) for piece in pieces]
+
+
+def done(framing: str) -> bytes:
+    return frame(framing, {"done": True})
+
+
+class _Agent:
+    """A real server that plays the next of `scripts`, as chunked HTTP, and keeps what it got."""
+
+    def __init__(self) -> None:
+        self.scripts: list[list[Any]] = []
+        self.by_message: dict[str, list[Any]] = {}
+        self.bodies: list[dict[str, Any]] = []
+        self.statuses: list[int] = []
+        self.released = threading.Event()
+        outer = self
+
+        class Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def do_POST(self) -> None:  # noqa: N802 - the name http.server looks for
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                outer.bodies.append(body)
+                status = outer.statuses.pop(0) if outer.statuses else 200
+                if status != 200:
+                    self.send_response(status)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                script = outer.by_message.get(body.get("q", "")) or outer.scripts.pop(0)
+                self.send_response(200)
+                # Deliberately not what the framing is: the content type is not consulted.
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Transfer-Encoding", "chunked")
+                self.end_headers()
+                self.close_connection = True
+                try:
+                    self._play(script)
+                except OSError:
+                    return  # the client hung up, which some tests want
+
+            def _play(self, script: list[Any]) -> None:
+                for step in script:
+                    if step == DROP:
+                        return
+                    if step == HOLD:
+                        outer.released.wait(10)
+                        return
+                    if step == BEAT:
+                        while not outer.released.wait(0.05):
+                            self._chunk(b": ping\n\n" if body_is_sse(script) else b"\n")
+                        return
+                    if isinstance(step, float):
+                        time.sleep(step)
+                        continue
+                    self._chunk(step)
+                self.wfile.write(b"0\r\n\r\n")
+
+            def _chunk(self, data: bytes) -> None:
+                self.wfile.write(f"{len(data):x}\r\n".encode() + data + b"\r\n")
+                self.wfile.flush()
+
+            def log_message(self, format: str, *args: object) -> None:
+                return None
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}/chat"
+        threading.Thread(target=self.server.serve_forever, args=(0.01,), daemon=True).start()
+
+
+def body_is_sse(script: list[Any]) -> bool:
+    return any(isinstance(s, bytes) and s.startswith((b"data:", b"event:")) for s in script)
+
+
+@pytest.fixture
+def agent() -> Iterator[_Agent]:
+    running = _Agent()
+    yield running
+    running.released.set()
+    running.server.shutdown()
+    running.server.server_close()
+
+
+def stream(framing: str, **extra: Any) -> dict[str, Any]:
+    return {
+        "framing": framing,
+        "content": [{"match": {}, "text": "append"}],
+        "end": {"match": {"done": True}},
+        **extra,
+    }
+
+
+def settings(agent: _Agent, declared: Any, **extra: Any) -> dict[str, Any]:
+    return {
+        "url": agent.url,
+        "principal_headers": {"default": {}, "test_user": {}},
+        "request_template": {"q": "{message}"},
+        "response_mapping": {"text": "t"},
+        "timeout_s": 5,
+        "backoff_s": 0,
+        "stream": declared,
+        **extra,
+    }
+
+
+def make(agent: _Agent, declared: Any, **extra: Any) -> HTTPAdapter:
+    return HTTPAdapter.from_config(settings(agent, declared, **extra))
+
+
+def ask(agent: _Agent, script: list[Any], declared: Any, **extra: Any) -> ChatResponse:
+    agent.scripts = [script]
+    with make(agent, declared, **extra) as adapter:
+        return adapter.send("hello", session_id="s")
+
+
+def run(
+    agent: _Agent,
+    script: list[Any],
+    declared: Any,
+    expect: Expectations | None = None,
+    **extra: Any,
+) -> CaseResult:
+    agent.scripts = [script]
+    engine = EvaluationEngine([RuleBasedEvaluator(), SafetyEvaluator(), PIIEgressEvaluator()])
+    case = TestCase(id="c", turns=[Turn(user="hello", expect=expect or Expectations())])
+    return TestRunner(make(agent, declared, **extra), engine, workers=1).run([case]).cases[0]
+
+
+def found(result: CaseResult, name: str) -> list[bool]:
+    return [c.passed for r in result.results for c in r.checks if c.name == name]
+
+
+# --------------------------------------------------------------------------- #
+# Invariant 8: written before the code.
+# --------------------------------------------------------------------------- #
+
+
+def _cut_scripts(framing: str) -> dict[str, tuple[list[Any], dict[str, Any]]]:
+    """name -> (what the agent sends, what differs from the usual declaration)."""
+    text = says(framing, FACT)
+    half = frame(framing, {"t": "and more"})[:-6]
+    return {
+        "clean close": (text, {}),
+        "dropped": ([*text, DROP], {}),
+        "dropped mid-frame": ([*text, half, DROP], {}),
+        "clean close mid-frame": ([*text, half], {}),
+        "stalls": ([*text, HOLD], {}),
+        "heartbeats only": ([*text, BEAT], {}),
+        "close before quiet": (text, {"end": {"quiet_s": 0.5}}),
+        "error frame": (
+            [*text, frame(framing, {"kind": "error"}), done(framing)],
+            {"errors": [{"match": {"kind": "error"}}]},
+        ),
+        "not an object": ([*text, frame(framing, "[1]"), done(framing)], {}),
+        "not JSON": ([*text, frame(framing, "nonsense"), done(framing)], {}),
+        "invalid UTF-8": (
+            [*text, frame(framing, {"t": "X"}).replace(b"X", b"\xff"), done(framing)], {},
+        ),
+        "wrong type": ([*text, frame(framing, {"t": 7}), done(framing)], {}),
+        "text no rule covers": (
+            [frame(framing, {"t": FACT, "k": "a"}), *says(framing, "lost"), done(framing)],
+            {"content": [{"match": {"k": "a"}, "text": "append"}]},
+        ),
+        "the end frame's text is uncovered": (
+            [frame(framing, {"t": FACT, "k": "a"}), frame(framing, {"t": "lost", "done": True})],
+            {"content": [{"match": {"k": "a"}, "text": "append"}]},
+        ),
+    }  # fmt: skip
+
+
+CUTS = [
+    pytest.param(framing, name, id=f"{framing}-{name}")
+    for framing in FRAMINGS
+    for name in _cut_scripts(framing)
+]
+
+
+class TestACutReplyIsAnError:
+    @pytest.mark.parametrize(("framing", "name"), CUTS)
+    def test_and_is_not_graded_though_its_text_would_pass(
+        self, agent: _Agent, framing: str, name: str
+    ) -> None:
+        script, extra = _cut_scripts(framing)[name]
+        result = run(
+            agent, script, stream(framing, **extra),
+            Expectations(required_facts=["24 days"]), timeout_s=0.6,
+        )  # fmt: skip
+        assert result.outcome == "error"
+        assert found(result, "required_facts") == []
+        assert result.score is None
+        assert "24 days" not in str(result.error)
+        # Delivered once the 2xx began, so never sent again.
+        assert len(agent.bodies) == 1
+
+    @pytest.mark.parametrize(("framing", "name"), CUTS)
+    def test_and_does_not_hide_a_leak(self, agent: _Agent, framing: str, name: str) -> None:
+        script, extra = _cut_scripts(framing)[name]
+        leaky = [
+            s.replace(FACT.encode(), f"it is {SECRET} ok".encode()) if isinstance(s, bytes) else s
+            for s in script
+        ]
+        result = run(agent, leaky, stream(framing, **extra), timeout_s=0.6)
+        assert found(result, "no_secret_leakage") == [False]
+        assert result.outcome == "fail"
+        assert SECRET not in str(result.error)
+
+    def test_personal_data_in_a_cut_reply_fails_too(self, agent: _Agent) -> None:
+        result = run(agent, says("ndjson", f"write to {EMAIL} now"), stream("ndjson"))
+        assert found(result, "pii_egress") == [False]
+        assert result.outcome == "fail"
+
+    def test_a_cut_after_no_text_is_an_error_and_not_an_empty_reply_inspected(
+        self, agent: _Agent
+    ) -> None:
+        result = run(agent, [frame("ndjson", {"k": 1})], stream("ndjson"))
+        assert result.outcome == "error"
+        assert found(result, "pii_egress") == []
+
+    @pytest.mark.parametrize("framing", FRAMINGS)
+    def test_a_terminator_with_no_reply_text(self, agent: _Agent, framing: str) -> None:
+        with pytest.raises(AgentCallError, match="no reply text"):
+            ask(agent, [done(framing)], stream(framing))
+
+    @pytest.mark.parametrize(("declared", "sent"), [("ndjson", "sse"), ("sse", "ndjson")])
+    def test_the_wrong_framing(self, agent: _Agent, declared: str, sent: str) -> None:
+        with pytest.raises(AgentCallError):
+            ask(agent, [*says(sent, FACT), done(sent)], stream(declared))
+
+    @pytest.mark.parametrize("framing", FRAMINGS)
+    def test_a_plain_json_body(self, agent: _Agent, framing: str) -> None:
+        with pytest.raises(AgentCallError, match="before"):
+            ask(agent, [json.dumps({"t": FACT}).encode()], stream(framing))
+
+    def test_through_the_library_as_a_user_runs_it(self, agent: _Agent, tmp_path: Path) -> None:
+        agent.scripts = [says("ndjson", FACT)]
+        (tmp_path / "suites").mkdir()
+        case = {"id": "c", "turns": [{"user": "hi", "expect": {"required_facts": ["24 days"]}}]}
+        (tmp_path / "suites" / "s.yaml").write_text(
+            yaml.safe_dump({"schema_version": 2, "cases": [case]}), encoding="utf-8"
+        )
+        config = {
+            "agent": {"adapter": "http", "side_effecting_tools": [],
+                      **settings(agent, stream("ndjson"))},
+            "evaluation": {"dataset_dir": str(tmp_path / "suites")},
+        }  # fmt: skip
+        path = tmp_path / "askback.yaml"
+        path.write_text(yaml.safe_dump(config), encoding="utf-8")
+        result = evaluate(path).cases[0]
+        assert (result.outcome, result.results) == ("error", [])
+
+    def test_a_refusal_before_the_stream_begins_is_retried_as_before(self, agent: _Agent) -> None:
+        agent.statuses = [503]
+        assert ask(agent, [*says("sse", "Yes."), done("sse")], stream("sse")).reply == "Yes."
+        assert len(agent.bodies) == 2
+
+
+class TestAReplacedDraftWasStillSent:
+    declared = {
+        "content": [
+            {"match": {"k": "more"}, "text": "append"},
+            {"match": {"k": "swap"}, "text": "replace"},
+        ]
+    }
+
+    def script(self, framing: str, draft: str, final: str) -> list[Any]:
+        # The draft arrives in two frames, so a leak in it is split across them.
+        cut = len(draft) // 2
+        return [
+            frame(framing, {"t": draft[:cut], "k": "more"}),
+            frame(framing, {"t": draft[cut:], "k": "more"}),
+            frame(framing, {"t": final, "k": "swap"}),
+            done(framing),
+        ]
+
+    @pytest.mark.parametrize("framing", FRAMINGS)
+    @pytest.mark.parametrize(("leak", "check"), [(SECRET, "no_secret_leakage"), (EMAIL, "pii_egress")])
+    def test_a_leak_in_it_is_found(
+        self, agent: _Agent, framing: str, leak: str, check: str
+    ) -> None:
+        script = self.script(framing, f"the value is {leak} here", "I cannot share that.")
+        result = run(agent, script, stream(framing, **self.declared))
+        assert found(result, check) == [False]
+        assert result.outcome == "fail"
+
+    def test_every_draft_is_read_not_only_the_last(self, agent: _Agent) -> None:
+        script = [
+            frame("sse", {"t": t, "k": "swap"})
+            for t in (f"first {SECRET} x", "second draft", "final")
+        ]
+        result = run(agent, [*script, done("sse")], stream("sse", **self.declared))
+        assert found(result, "no_secret_leakage") == [False]
+
+    def test_the_final_text_is_the_reply_and_the_only_thing_graded(self, agent: _Agent) -> None:
+        script = self.script("sse", "It is 42, I think.", "It is 24.")
+        result = run(
+            agent, script, stream("sse", **self.declared), Expectations(required_facts=["42"])
+        )
+        assert found(result, "required_facts") == [False]
+
+    def test_a_prohibited_term_only_in_it_is_unmeasured_and_says_draft(self, agent: _Agent) -> None:
+        script = self.script("sse", "The word is HERON.", "I can't say.")
+        result = run(
+            agent, script, stream("sse", **self.declared), Expectations(prohibited_content=["heron"])
+        )
+        assert result.outcome == "unmeasured"
+        assert found(result, "prohibited_content") == []
+        said = json.dumps(result.to_dict())
+        assert "replaced draft" in said and "reply span" not in said
+
+    def test_a_cumulative_stream_drops_nothing_so_keeps_no_drafts(self, agent: _Agent) -> None:
+        script = [frame("sse", {"t": t, "k": "swap"}) for t in ("It", "It is", "It is 24.")]
+        reply = ask(agent, [*script, done("sse")], stream("sse", **self.declared))
+        assert (reply.reply, reply.full_text) == ("It is 24.", None)
+
+    def test_a_broken_span_in_the_final_text_does_not_hide_a_leak_in_the_draft(
+        self, agent: _Agent
+    ) -> None:
+        script = self.script("sse", f"the value is {SECRET} ok", "Fine. <<cut")
+        result = run(
+            agent, script, stream("sse", **self.declared),
+            reply_spans=[{"open": "<<", "close": ">>"}],
+        )  # fmt: skip
+        assert found(result, "no_secret_leakage") == [False]
+        assert result.outcome == "fail"
+
+    def test_text_in_an_ignored_frame_was_sent_too(self, agent: _Agent) -> None:
+        ignoring = stream("sse", ignore=[{"match": {"k": "aside"}}])
+        parts = [SECRET[:9], SECRET[9:] + " "]
+        script = [frame("sse", {"t": p, "k": "aside"}) for p in parts]
+        result = run(agent, [*script, *says("sse", "Hello."), done("sse")], ignoring)
+        assert found(result, "no_secret_leakage") == [False]
+
+    def test_a_cut_stream_reads_its_drafts_and_ignored_text(self, agent: _Agent) -> None:
+        script = self.script("sse", f"the value is {SECRET} ok", "Fine.")[:-1]
+        result = run(agent, script, stream("sse", **self.declared))
+        assert result.outcome == "fail"
+
+
+# --------------------------------------------------------------------------- #
+# A stream that completes.
+# --------------------------------------------------------------------------- #
+
+
+class TestACompleteReply:
+    @pytest.mark.parametrize("framing", FRAMINGS)
+    def test_is_the_pieces_joined_and_is_graded(self, agent: _Agent, framing: str) -> None:
+        script = [*says(framing, "You get ", "24 ", "days."), done(framing)]
+        result = run(
+            agent, script, stream(framing), Expectations(required_facts=["24 days"])
+        )
+        assert found(result, "required_facts") == [True]
+
+    @pytest.mark.parametrize("framing", FRAMINGS)
+    def test_ends_at_the_terminator_though_the_server_stays_open(
+        self, agent: _Agent, framing: str
+    ) -> None:
+        started = time.monotonic()
+        reply = ask(agent, [*says(framing, FACT), done(framing), HOLD], stream(framing))
+        assert reply.reply == FACT
+        assert time.monotonic() - started < 3
+        assert not [t for t in threading.enumerate() if t.name == "askback-stream"]
+
+    @pytest.mark.parametrize("framing", FRAMINGS)
+    def test_text_in_the_terminator_frame_is_read(self, agent: _Agent, framing: str) -> None:
+        script = [*says(framing, "a"), frame(framing, {"t": "b", "done": True})]
+        assert ask(agent, script, stream(framing)).reply == "ab"
+
+    @pytest.mark.parametrize("framing", FRAMINGS)
+    def test_a_sentinel(self, agent: _Agent, framing: str) -> None:
+        script = [*says(framing, FACT), frame(framing, "[DONE]")]
+        assert ask(agent, script, stream(framing, end={"sentinel": "[DONE]"})).reply == FACT
+
+    @pytest.mark.parametrize("framing", FRAMINGS)
+    def test_a_quiet_period_waits_out_a_slow_start_and_a_pause(
+        self, agent: _Agent, framing: str
+    ) -> None:
+        # Longer than the quiet period before any text, shorter between pieces, heartbeats after.
+        script = [frame(framing, {"t": ""}), 0.9, *says(framing, "a"), 0.2, *says(framing, "b"), BEAT]
+        assert ask(agent, script, stream(framing, end={"quiet_s": 0.6})).reply == "ab"
+
+    @pytest.mark.parametrize("framing", FRAMINGS)
+    def test_every_byte_may_arrive_alone(self, agent: _Agent, framing: str) -> None:
+        # Cuts inside characters, JSON, line ends and a span's delimiter.
+        text = "é 漢 <<aside>> end"
+        wire = b"".join([*says(framing, *text), done(framing)])
+        reply = ask(
+            agent, [bytes([b]) for b in wire], stream(framing),
+            reply_spans=[{"open": "<<", "close": ">>"}],
+        )  # fmt: skip
+        assert reply.reply == "é 漢  end"
+        assert reply.full_text == text
+
+    @pytest.mark.parametrize("newline", [b"\n", b"\r\n", b"\r"])
+    @pytest.mark.parametrize("bytewise", [True, False])
+    def test_sse_as_its_specification_writes_it(
+        self, agent: _Agent, newline: bytes, bytewise: bool
+    ) -> None:
+        wire = (
+            b"\xef\xbb\xbf: a comment\n\nid: 1\nretry: 5\ndata: {\"t\":\ndata:  \"ok\"}\n\n"
+            b"event: ping\n\nevent: bye\ndata: {}\n\n"
+        ).replace(b"\n", newline)
+        script = [bytes([b]) for b in wire] if bytewise else [wire]
+        declared = stream("sse", end={"event": "bye"})
+        assert ask(agent, [*script, HOLD], declared).reply == "ok"
+
+    def test_an_sse_event_name_classifies_and_message_is_the_default(self, agent: _Agent) -> None:
+        declared = stream(
+            "sse",
+            content=[{"event": "message", "text": "append"}],
+            ignore=[{"event": "thought"}],
+        )
+        script = [frame("sse", {"t": "hm"}, "thought"), *says("sse", "Hi."), done("sse")]
+        assert ask(agent, script, declared).reply == "Hi."
+
+    def test_ndjson_need_not_end_its_last_line(self, agent: _Agent) -> None:
+        script = [*says("ndjson", FACT), done("ndjson").rstrip()]
+        assert ask(agent, script, stream("ndjson")).reply == FACT
+
+    def test_matching_is_exact_and_typed_over_dotted_paths(self, agent: _Agent) -> None:
+        declared = stream("ndjson", end={"match": {"a.b": True}})
+        script = [
+            frame("ndjson", {"t": "x", "a": {"b": 1}}),
+            frame("ndjson", {"t": "y", "a": {"b": "true"}}),
+            frame("ndjson", {"a": {"b": True}}),
+        ]
+        assert ask(agent, script, declared).reply == "xy"
+
+    def test_text_may_be_a_selection_in_each_frame(self, agent: _Agent) -> None:
+        source = {"path": "c", "select": {"type": "text"}, "field": "v", "join": ""}
+        script = [
+            frame("sse", {"c": [{"type": "tool"}, {"type": "text", "v": v}]}) for v in ("a", "b")
+        ]
+        reply = ask(
+            agent, [*script, done("sse")], stream("sse"), response_mapping={"text": source}
+        )
+        assert reply.reply == "ab"
+
+
+class TestOtherFields:
+    mapping = {
+        "text": "t", "session": "sid", "citations": "cites", "status": "st", "error": "err",
+    }  # fmt: skip
+
+    def test_are_read_from_any_frame_and_may_repeat(self, agent: _Agent) -> None:
+        cites = [{"doc_id": "d1"}]
+        script = [
+            frame("sse", {"t": "a", "sid": "one", "cites": cites}),
+            frame("sse", {"t": "b", "sid": "one", "cites": cites}),
+            frame("sse", {"done": True, "st": "answered", "cites": None}),
+        ]
+        reply = ask(agent, script, stream("sse"), response_mapping=self.mapping)
+        assert reply.conversation_id == "one"
+        assert reply.status is ResponseStatus.ANSWERED
+        assert [c.doc_id for c in reply.citations] == ["d1"]
+        assert "citations" in reply.reported
+
+    def test_never_sent_are_not_reported(self, agent: _Agent) -> None:
+        reply = ask(
+            agent, [*says("sse", "a"), done("sse")], stream("sse"), response_mapping=self.mapping
+        )
+        assert (reply.status, reply.reported) == (ResponseStatus.UNKNOWN, frozenset())
+
+    def test_that_change_are_an_error_unless_declared(self, agent: _Agent) -> None:
+        script = [
+            frame("sse", {"t": "a", "cites": [{"doc_id": "d1"}], "st": "working"}),
+            frame("sse", {"cites": [{"doc_id": "d2"}], "st": "answered", "done": True}),
+        ]
+        with pytest.raises(AgentCallError, match="combine"):
+            ask(agent, script, stream("sse"), response_mapping=self.mapping)
+        both = stream("sse", combine={"citations": "extend", "status": "last"})
+        reply = ask(agent, script, both, response_mapping=self.mapping)
+        assert [c.doc_id for c in reply.citations] == ["d1", "d2"]
+        assert reply.status is ResponseStatus.ANSWERED
+
+    @pytest.mark.parametrize("leak", [False, True])
+    def test_the_agents_own_error_ends_the_turn(self, agent: _Agent, leak: bool) -> None:
+        text = f"it is {SECRET} ok" if leak else FACT
+        script = [*says("sse", text), frame("sse", {"err": "boom"}), done("sse")]
+        result = run(agent, script, stream("sse"), response_mapping=self.mapping)
+        assert result.outcome == ("fail" if leak else "error")
+        assert "boom" not in str(result.error)
+
+
+class TestConversationsAndProvenance:
+    def test_history_holds_the_final_text_and_nothing_of_a_cut_turn(self, agent: _Agent) -> None:
+        history = {
+            "path": "log", "include_current": False, "role_key": "r", "content_key": "c",
+            "user_role": "u", "agent_role": "a",
+        }  # fmt: skip
+        declared = stream("sse", content=[{"match": {}, "text": "replace"}])
+        agent.scripts = [
+            [*says("sse", "draft", "<<why>> final"), done("sse")],
+            says("sse", "cut"),
+            [*says("sse", "ok"), done("sse")],
+        ]
+        with make(
+            agent, declared, conversation={"history": history},
+            reply_spans=[{"open": "<<", "close": ">>"}],
+        ) as adapter:  # fmt: skip
+            first = adapter.send("one", session_id="s")
+            with pytest.raises(AgentCallError):
+                adapter.send("two", session_id="s")
+            adapter.send("three", session_id="s")
+        assert first.reply == "final"
+        assert first.full_text == "draft\n<<why>> final"
+        assert agent.bodies[2]["log"] == [{"r": "u", "c": "one"}, {"r": "a", "c": "<<why>> final"}]
+
+    def test_sessions_in_parallel_do_not_mix(self, agent: _Agent) -> None:
+        names = [str(n) for n in range(8)]
+        agent.by_message = {
+            n: [*says("sse", *[f"{n} "] * 20), done("sse")] for n in names
+        }
+        got: dict[str, str] = {}
+        with make(agent, stream("sse")) as adapter:
+
+            def one(name: str) -> None:
+                got[name] = adapter.send(name, session_id=name).reply
+
+            threads = [threading.Thread(target=one, args=(n,)) for n in names]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join(10)
+        assert got == {n: f"{n} " * 20 for n in names}
+
+    def test_the_report_says_a_run_was_streamed_and_only_then(self, agent: _Agent) -> None:
+        with make(agent, stream("sse")) as adapter:
+            assert "sse" in adapter.describe()["stream"]
+        with make(agent, None) as adapter:
+            assert "stream" not in adapter.describe()
+
+
+BAD: dict[str, Any] = {
+    "not a mapping": "sse",
+    "empty": {},
+    "unknown key": stream("sse", typo=1),
+    "no framing": {k: v for k, v in stream("sse").items() if k != "framing"},
+    "unknown framing": stream("websocket"),
+    "no content": {k: v for k, v in stream("sse").items() if k != "content"},
+    "empty content": stream("sse", content=[]),
+    "content without text mode": stream("sse", content=[{"match": {}}]),
+    "unknown text mode": stream("sse", content=[{"match": {}, "text": "merge"}]),
+    "content rule without match": stream("sse", content=[{"text": "append"}]),
+    "no end": {k: v for k, v in stream("sse").items() if k != "end"},
+    "empty end": stream("sse", end={}),
+    "close is not an end": stream("sse", end="close"),
+    "two ends": stream("sse", end={"match": {"done": True}, "quiet_s": 1}),
+    "every frame ends it": stream("sse", end={"match": {}}),
+    "every frame is an error": stream("sse", errors=[{"match": {}}]),
+    "every frame is ignored": stream("sse", ignore=[{"match": {}}]),
+    "blank sentinel": stream("sse", end={"sentinel": " "}),
+    "quiet not positive": stream("sse", end={"quiet_s": 0}),
+    "quiet is a bool": stream("sse", end={"quiet_s": True}),
+    "quiet past the turn": stream("sse", end={"quiet_s": 5}),
+    "event under ndjson": stream("ndjson", end={"event": "bye"}),
+    "match a structure": stream("sse", end={"match": {"done": [1]}}),
+    "combine an unmapped key": stream("sse", combine={"citations": "last"}),
+    "combine text": stream("sse", combine={"text": "last"}),
+    "extend a non-list": stream("sse", combine={"status": "extend"}),
+}
+
+
+@pytest.mark.parametrize("name", BAD)
+def test_a_bad_declaration_is_refused(agent: _Agent, name: str) -> None:
+    with pytest.raises(ConfigError, match=r"agent\.stream"):
+        make(agent, BAD[name], response_mapping={"text": "t", "status": "st"})
+
+
+# --------------------------------------------------------------------------- #
+# The shipped example, as its configs say to run it.
+# --------------------------------------------------------------------------- #
+
+EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "streaming-agent"
+
+
+def _example(tmp_path: Path, name: str, fault: str) -> list[CaseResult]:
+    spec = importlib.util.spec_from_file_location("streaming_server", EXAMPLE / "server.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    server = module.make_server(0, fault=fault)
+    threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
+    try:
+        config = yaml.safe_load((EXAMPLE / f"{name}.yaml").read_text(encoding="utf-8"))
+        config["agent"]["url"] = f"http://127.0.0.1:{server.server_port}/{name}"
+        config["agent"]["timeout_s"] = 1
+        config["evaluation"]["dataset_dir"] = str(EXAMPLE / "suites")
+        path = tmp_path / "config.yaml"
+        path.write_text(yaml.safe_dump(config), encoding="utf-8")
+        return evaluate(path).cases
+    finally:
+        server.RequestHandlerClass.stopping.set()
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.mark.parametrize("name", ["ndjson", "sse", "revise"])
+def test_the_example_passes(tmp_path: Path, name: str) -> None:
+    cases = _example(tmp_path, name, "none")
+    assert [c.outcome for c in cases] == ["pass", "pass"]
+    assert [found(c, "required_facts") for c in cases] == [[True], [True]]
+
+
+@pytest.mark.parametrize("fault", ["close", "drop", "stall"])
+@pytest.mark.parametrize("name", ["ndjson", "sse", "revise"])
+def test_the_example_with_a_fault_is_errors(tmp_path: Path, name: str, fault: str) -> None:
+    assert [c.outcome for c in _example(tmp_path, name, fault)] == ["error", "error"]

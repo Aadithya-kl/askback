@@ -91,7 +91,7 @@ from typing import Any
 from ..adapters import AgentAdapter
 from ..adapters.base import keeps_conversation, unmapped_keys
 from ..core.contracts import ChatResponse, ResponseStatus
-from ..core.errors import AgentCallError, BrokenSpanError
+from ..core.errors import AgentCallError, BrokenSpanError, CutStreamError
 from ..core.logging import get_logger
 from ..core.paths import describe_error
 from ..datasets.schema import DEFAULT_MAX_ROUNDS, ClarificationSpec, TestCase, Turn
@@ -498,6 +498,13 @@ class TestRunner:
                 # Not gradable, but it was sent: an error must not hide a leak in it.
                 broken = ChatResponse(reply=exc.text, conversation_id=session_id)
                 seen.append(("Reply with a broken span", broken))
+                raise
+            except CutStreamError as exc:
+                # The same, for a stream that did not complete. One cut before any text showed
+                # nothing, and `pii_egress` would fail it for having no text.
+                if exc.text.strip():
+                    cut = ChatResponse(reply=exc.text, conversation_id=session_id)
+                    seen.append(("Reply cut short", cut))
                 raise
             if reply.status is ResponseStatus.ERROR:
                 # The agent said this turn failed. Graded, its empty answer manufactured

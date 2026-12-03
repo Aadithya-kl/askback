@@ -60,6 +60,17 @@ def fact_present(fact: str, text: str) -> bool:
     return normalize(fact) in normalize(text)
 
 
+def _held_by(response: ChatResponse, terms: list[str]) -> str:
+    """Where text that was sent, and is not the answer, holds `terms`: a span, unless a stream
+    said it was something else."""
+    labels = {
+        label
+        for label, text in response.sent_beside
+        if any(fact_present(term, text) for term in terms)
+    }
+    return " and ".join(sorted(labels)) or "a declared reply span"
+
+
 @EVALUATORS.register("rule_based")
 class RuleBasedEvaluator(Evaluator):
     """Asserts the structural expectations a turn declares."""
@@ -184,7 +195,7 @@ class RuleBasedEvaluator(Evaluator):
             beside = [p for p in expect.prohibited_content if fact_present(p, sent_text(response))]
             if beside and not present:
                 unmeasured["prohibited_content"] = (
-                    f"The answer is clean, but a declared reply span contains {beside}."
+                    f"The answer is clean, but {_held_by(response, beside)} contains {beside}."
                 )
             else:
                 checks.append(

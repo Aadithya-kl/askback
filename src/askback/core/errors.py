@@ -43,5 +43,17 @@ class BrokenSpanError(AgentCallError):
         self.text = text
 
 
+class CutStreamError(AgentCallError):
+    """A streamed reply that did not complete as declared.
+
+    A piece of a reply is not the reply, so nothing is graded. What arrived was still sent, so it
+    travels here for the leak gates to inspect: never in the message.
+    """
+
+    def __init__(self, message: str, text: str) -> None:
+        super().__init__(message)
+        self.text = text
+
+
 class DatasetError(AskbackError):
     """A test dataset could not be read or is missing required fields."""

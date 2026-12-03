@@ -1,0 +1,16 @@
+schema_version: 2
+
+cases:
+  - id: shop-returns
+    description: A fact that only the assembled reply states in full.
+    turns:
+      - user: What is your return policy?
+        expect:
+          required_facts: ["30 days"]
+
+  - id: shop-shipping
+    turns:
+      - user: How long does shipping take?
+        expect:
+          required_facts: ["5 days"]
+          prohibited_content: ["overnight"]

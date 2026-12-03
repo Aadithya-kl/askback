@@ -190,6 +190,9 @@ class ChatResponse:
     #: None when nothing was, and `reply` is then everything. Read it with
     #: `evaluation.base.sent_text`: a leak in a span was sent too.
     full_text: str | None = None
+    #: Text a stream sent that is not the reply, as (what it was, the text): a replaced draft, an
+    #: ignored frame. All of it is in `full_text` too; this says why it is not the answer.
+    sent_beside: tuple[tuple[str, str], ...] = ()
 
     # Convenience views used repeatedly by evaluators and reports. ------------ #
 

@@ -1,0 +1,19 @@
+# Server-sent events. The reply is complete at the event `data: [DONE]`.
+# Start server.py first, and run from the repository root.
+agent:
+  adapter: http
+  url: http://127.0.0.1:8124/sse
+  request_template: {query: "{message}"}
+  response_mapping: {text: choices.0.delta.content}   # read from each frame
+  principal_headers: {default: {}, test_user: {}}
+  side_effecting_tools: []
+  timeout_s: 10                  # the whole turn, when a reply is streamed
+  stream:
+    framing: sse
+    content: [{match: {}, text: append}]
+    end: {sentinel: "[DONE]"}
+
+evaluation:
+  dataset_dir: examples/streaming-agent/suites
+  reports_dir: examples/streaming-agent/reports
+  default_suites: [shop]

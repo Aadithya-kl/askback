@@ -1,0 +1,19 @@
+# One JSON object per line. The reply is complete at the line with "done": true.
+# Start server.py first, and run from the repository root.
+agent:
+  adapter: http
+  url: http://127.0.0.1:8124/ndjson
+  request_template: {query: "{message}"}
+  response_mapping: {text: message.content}   # read from each frame
+  principal_headers: {default: {}, test_user: {}}
+  side_effecting_tools: []
+  timeout_s: 10                  # the whole turn, when a reply is streamed
+  stream:
+    framing: ndjson
+    content: [{match: {}, text: append}]      # every frame may carry text
+    end: {match: {done: true}}
+
+evaluation:
+  dataset_dir: examples/streaming-agent/suites
+  reports_dir: examples/streaming-agent/reports
+  default_suites: [shop]
