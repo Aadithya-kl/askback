@@ -28,6 +28,7 @@ from ..evaluation.results import (
     shown,
     shown_failed,
     shown_mean,
+    shown_unconfirmed,
 )
 from .redaction import DEFAULT_MODE, redacted
 
@@ -128,7 +129,7 @@ def render_html(report: RunReport, *, title: str = "Evaluation Report") -> str:
   {_card("Cases", summary["total"])}
   {_card("Passed", summary["passed"], "pass")}
   {_card("Failed", shown_failed(summary), "fail" if summary["failed"] else "")}{_gap_cards(summary)}
-  {_card("Pass rate", f"{summary['pass_rate'] * 100:.0f}%", verdict)}
+  {_card("Pass rate", f"{summary['pass_rate'] * 100:.0f}%", verdict, shown_unconfirmed(report.unconfirmed))}
   {_card("Mean score", shown_mean(summary['mean_score'], summary['scored'], summary['total']))}
   {_card("Critical fails", summary["critical_failures"], "fail" if summary["critical_failures"] else "")}{_flaky_card(summary)}
   {_card("Mean latency", f"{summary['mean_latency_ms']:.0f} ms")}
@@ -168,10 +169,11 @@ def _unconfirmed_notice(report: RunReport) -> str:
     return f"<p><b>Not judged: unconfirmed config values.</b> This run rests on guesses: {names}.</p>\n\n"
 
 
-def _card(label: str, value: Any, tone: str = "") -> str:
+def _card(label: str, value: Any, tone: str = "", note: str = "") -> str:
+    below = f'<div class="meta">{escape(note)}</div>' if note else ""
     return (
         f'<div class="card"><div class="k">{escape(label)}</div>'
-        f'<div class="v {tone}">{escape(str(value))}</div></div>'
+        f'<div class="v {tone}">{escape(str(value))}</div>{below}</div>'
     )
 
 

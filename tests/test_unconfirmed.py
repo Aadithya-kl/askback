@@ -43,6 +43,7 @@ cases:
     turns: [{user: a, expect: {required_facts: [alpha]}}]
 """
 GUESSES = ["url", "response_mapping.text"]
+NOTE = "not judged: rests on 2 unconfirmed guesses"
 
 
 def _config(tmp_path: Path, guesses: Any = GUESSES, **evaluation: Any) -> AppConfig:
@@ -146,6 +147,13 @@ class TestTheVerdict:
             evaluate(_config(tmp_path, ["nope"]), adapter=agent)
 
 
+def _pass_rate_card(report: RunReport, tmp_path: Path) -> str:
+    """The HTML card that holds the pass rate, up to the card after it."""
+    path = write_reports(report, tmp_path / "out", formats=["html"])["html"]
+    after = path.read_text("utf-8").split('<div class="k">Pass rate</div>')[1]
+    return after.split('<div class="card">')[0]
+
+
 class TestEveryReport:
     def test_the_guesses_survive_the_round_trip_at_every_redaction(self, tmp_path: Path) -> None:
         from askback.reporting import MODES, redacted
@@ -183,6 +191,29 @@ class TestEveryReport:
             report = _run(_config(tmp_path, guesses))
             html = write_reports(report, tmp_path / "out", formats=["html"])["html"].read_text("utf-8")
             assert ('<div class="k">Pass rate</div><div class="v pass">' in html) is coloured
+
+    @pytest.mark.parametrize("reply", ["alpha", "wrong"])
+    def test_the_markdown_pass_rate_row_says_so(self, reply: str, tmp_path: Path) -> None:
+        report = _run(_config(tmp_path), reply)
+        path = write_reports(report, tmp_path / "out", formats=["md"])["md"]
+        row = next(r for r in path.read_text("utf-8").splitlines() if r.startswith("| Pass rate |"))
+        assert NOTE in row
+
+    @pytest.mark.parametrize("reply", ["alpha", "wrong"])
+    def test_the_html_pass_rate_card_says_so_and_is_never_green(
+        self, reply: str, tmp_path: Path
+    ) -> None:
+        card = _pass_rate_card(_run(_config(tmp_path), reply), tmp_path)
+        assert NOTE in card
+        assert 'class="v pass"' not in card
+
+    def test_a_confirmed_run_says_nothing_of_guesses_beside_its_pass_rate(
+        self, tmp_path: Path
+    ) -> None:
+        report = _run(_config(tmp_path, []))
+        path = write_reports(report, tmp_path / "out", formats=["md"])["md"]
+        assert "unconfirmed" not in path.read_text("utf-8")
+        assert "unconfirmed" not in _pass_rate_card(report, tmp_path)
 
     def test_the_repr_says_so(self, tmp_path: Path) -> None:
         assert "2 unconfirmed config values" in repr(_run(_config(tmp_path)))
@@ -245,13 +276,27 @@ def toy_config(tmp_path: Path) -> Any:
         yield path
 
 
+@pytest.mark.parametrize("flags", [(), ("--quiet",)])
 def test_the_command_line_runs_it_grades_it_and_exits_3(
+    flags: tuple[str, ...], toy_config: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["--config", str(toy_config), "eval", *flags]) == 3
+    out = capsys.readouterr().out
+    # The line a person reads, or pastes elsewhere, without the gates under it.
+    line = next(row for row in out.splitlines() if " passed (" in row)
+    assert line.startswith("1/1 passed (100%), not judged: rests on 1 unconfirmed guess  ")
+    assert "ERROR: not judged" in out and "response_mapping.text" in out
+
+
+def test_a_confirmed_run_has_a_plain_summary_line(
     toy_config: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert main(["--config", str(toy_config), "eval"]) == 3
+    data = yaml.safe_load(toy_config.read_text(encoding="utf-8"))
+    data["agent"]["unconfirmed"] = []
+    toy_config.write_text(yaml.safe_dump(data), encoding="utf-8")
+    assert main(["--config", str(toy_config), "eval", "--quiet"]) == 0
     out = capsys.readouterr().out
-    assert "1/1 passed" in out, "the results are shown"
-    assert "ERROR: not judged" in out and "response_mapping.text" in out
+    assert "1/1 passed (100%)  0 failed" in out and "unconfirmed" not in out
 
 
 @pytest.mark.parametrize("only", [(), ("-k", "leave")])

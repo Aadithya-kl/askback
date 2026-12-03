@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from ..core.logging import get_logger
-from ..evaluation.results import RunReport, shown_mean, shown_not_passed
+from ..evaluation.results import RunReport, shown_mean, shown_not_passed, shown_unconfirmed
 from .redaction import DEFAULT_MODE, redacted
 
 log = get_logger(__name__)
@@ -50,10 +50,12 @@ def render_markdown(report: RunReport) -> str:
         names = ", ".join(f"`{name}`" for name in report.unconfirmed)
         lines += [f"**Not judged: unconfirmed config values.** This run rests on guesses: {names}.", ""]
 
+    guessed = shown_unconfirmed(report.unconfirmed)
+    rate = f"**{summary['pass_rate']:.0%}** ({summary['passed']} of {summary['total']})"
     lines += [
         "| | |",
         "|---|---|",
-        f"| Pass rate | **{summary['pass_rate']:.0%}** ({summary['passed']} of {summary['total']}) |",
+        f"| Pass rate | {rate}{', ' + guessed if guessed else ''} |",
         f"| Not passed | {shown_not_passed(summary)} |",
         f"| Critical failures | **{summary['critical_failures']}** |",
         f"| Mean score | {shown_mean(summary['mean_score'], summary['scored'], summary['total'])} |",

@@ -48,7 +48,14 @@ from .evaluation.calibration import (
 from .evaluation.gates import EXIT_ERROR, EXIT_FAILED, EXIT_OK, EXIT_REGRESSION, RunVerdict
 from .evaluation.llm_judge import DEFAULT_PASS_THRESHOLD, build_judge
 from .evaluation.regression import CaseDelta, SuiteDelta, save_baseline
-from .evaluation.results import CaseResult, RunReport, shown, shown_mean, shown_not_passed
+from .evaluation.results import (
+    CaseResult,
+    RunReport,
+    shown,
+    shown_mean,
+    shown_not_passed,
+    shown_unconfirmed,
+)
 from .harness import Decision, RunPlan, evaluate, gate
 from .init.infer import Inference, infer
 from .init.probe import (
@@ -529,9 +536,11 @@ def _print_summary(report: RunReport) -> None:
             f"  judge calls {summary['judge_calls']}{cached} "
             f"est. ${summary['judge_cost_usd']:.4f}{degraded}"
         )
+    guessed = shown_unconfirmed(report.unconfirmed)
     print(
         f"\n{summary['passed']}/{summary['total']} passed "
-        f"({summary['pass_rate'] * 100:.0f}%)  {shown_not_passed(summary)}  "
+        f"({summary['pass_rate'] * 100:.0f}%){', ' + guessed if guessed else ''}  "
+        f"{shown_not_passed(summary)}  "
         f"mean score {shown_mean(summary['mean_score'], summary['scored'], summary['total'])}  "
         f"critical failures {summary['critical_failures']}{flaky}{judge}  in {report.duration_s:.1f}s"
     )
