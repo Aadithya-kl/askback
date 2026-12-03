@@ -865,9 +865,10 @@ its vocabulary was run is 17 of 20.
   asked for (F65, suite-flaw, open).
 - Its documents and models match PrivateGPT's, so the two agents' answers will correlate.
 
-**Step 1.10's Done-when, "a reader can reproduce any single finding in the document with two
-commands": section 5.2 lists the findings that still cannot be.** Whether the line is met is the
-owner's decision. The list holds parts of several fixes' before and after, and those proved
+**Step 1.10's Done-when, as amended 2026-12-02:** "Every finding in docs/FINDINGS.md has a two-command
+reproduction from this repository, or names exactly which figure cannot be reproduced and why." It is
+a narrowing of the original line; `.claude/PLAN.md`, step 1.10, has both, the reasons and the IDs
+still without either. Section 5.2 is the list of figures that cannot be reproduced. It holds parts of several fixes' before and after, and those proved
 by tests only (section 4.13). What the agents did is written up in "What the agents did",
 just before section 4; A10 there has no two-command reproduction either.
 
@@ -1126,6 +1127,7 @@ PY
 | F56, intent (4.14) | tests, *re-run* | `python -m pytest 'tests/test_evaluation.py::TestAPlaceholderNeverSatisfies::test_a_field_never_sent_reaches_no_verdict[intent-]' 'tests/test_runner.py::TestADeclaredCheckLeftUnmeasured::test_a_declared_route_or_intent_never_sent_is_an_error[intent]'` | `2 passed` |
 | F26 (section 3) | tests, *re-run* | `python -m pytest tests/test_unreadable_reply.py::test_no_part_of_an_unreadable_body_reaches_the_console_or_a_report tests/test_providers.py::TestOpenAICompatible::test_a_response_of_the_wrong_shape_is_named_and_never_quoted` | `4 passed` |
 | F31 (section 3) | tests, *re-run* | `python -m pytest tests/test_clarification.py::TestPersona::test_a_declined_answer_is_logged_by_reason_never_by_its_words` | `3 passed` |
+| F38 (2.2, 4.11) | `6dc9ece` to `5a31d1c` (*re-run*) | `python scripts/verdict_moves.py --runs onyx,privategpt 6dc9ece 5a31d1c` | `Verdicts moved, 6dc9ece -> 5a31d1c, 2 runs: 10 case, 284 check.` PrivateGPT 10 cases and 283 checks, 0 to 7 of 17 passing, errors 14 to 4, critical 3 to 4; Onyx 0 cases and 1 check (`tenant_isolation`, unmeasured to pass, which F54 then removed) |
 | Controls declared (4.3) | `5248a34` | `git grep -E '^[[:space:]]+control:' -- '*.yaml'` | three lines, all in `examples/validation/dify/suites/general.yaml` |
 
 `git worktree add` leaves entries in `.git`; `git worktree remove ../ab-NAME` takes them out. The

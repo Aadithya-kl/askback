@@ -1001,9 +1001,12 @@ policy. The report states what the records did find (`docs/FINDINGS.md`, "What t
 **Done when.** ~~A reader can reproduce any single finding in the document with two commands.~~
 
 **Amended 2026-12-02.** Every finding in docs/FINDINGS.md has a two-command reproduction from this
-repository, or names exactly which figure cannot be reproduced and why. Original assumed all
-evidence is committed; it is not for live runs against agents that are no longer running, and for
-setups never committed.
+repository, or names exactly which figure cannot be reproduced and why. Of the
+14 rows that cannot be reproduced, 10 are limits of the commands: in 6 the tools compare pass and
+fail, or count something else, and not the old figure; in 3 the script cannot replay Ollama or grade
+a saved report; in 1 the probe was run on today's code only. In 2 the setup or file was never
+committed. In 1 only tests show the fix. In 1 the findings are open or outside this repository, with
+no command given.
 
 **The residue, as counted in `docs/FINDINGS.md` 5.2 at `3a8f931`: 14 rows.**
 
@@ -1016,11 +1019,11 @@ setups never committed.
 | Tests only: no recorded run shows an effect | 1 | F5, F11, F37, parts of F54 and F56 |
 | Open or outside this repository, no command given | 1 | F8, F23, F25, F30, F43 to F46, F64, F65 |
 
-Most rows are limits of the commands, not only missing evidence. A finding can be in several rows.
+A finding can be in several rows.
 
-**Known exception:** F38 has no row of its own in section 5 and is not in 5.2. F34 has none either; it
-was fixed with F32 in `efbf016`, whose row measures that commit. This check was by finding ID, not by
-every figure.
+**IDs in neither section 5 nor 5.2, checked 2026-12-02:** F34 (fixed with F32 in `efbf016`, whose row
+measures that commit) and S1 to S6 (suite edits). A1 to A9, A11 to A13, F62 and F63 are in neither
+either, and have their commands in "What the agents did". This check was by ID, not by every figure.
 
 **This is a narrowing of the original line, not a completion of it.** It is recorded here so that the
 `[x]` cannot be read as "fully reproducible".
