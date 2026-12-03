@@ -20,5 +20,12 @@ what the project is, the ten invariants, the architecture, the conventions. This
 *what to do next*; `CLAUDE.md` is *the rules while doing it*. On a conflict, `CLAUDE.md` wins
 and the plan is wrong — say so rather than picking one.
 
+## Known limits
+
+- The push guard blocks some commands that only mention `git push`, such as a commit message in a
+  heredoc, and any Bash command that names the gate's marker file. Use `git commit -F`.
+- The reviewer was tested only on one-line faults: six planted faults and one clean change, once
+  each. Nothing is known about how it does on a large diff.
+
 `docs/ROADMAP.md` is the public version of `PLAN.md`: phases and reasoning, no step ids. Keep
 them consistent. If a phase changes shape, both files change in the same commit.
