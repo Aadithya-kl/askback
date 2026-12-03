@@ -9,6 +9,11 @@ and its reply inspected by the safety gates, but it is unmeasured: not graded, n
 not an error. A clarifying question is not answered either, since the answer would arrive
 without the question.
 
+A conversation that was carried and is then lost (the agent issues its own session id, and a reply
+returns none or another one: `conversation_gap`) is treated the same, with one difference: nothing
+more is sent, because it would open a new conversation. The first message's reply is graded either
+way, since it needed no history.
+
 Each case is one conversation: its turns are sent in order under one session id
 that no other case shares, so turns see each other's history and cases cannot
 contaminate each other through memory. A case that declares `samples` is run that
@@ -89,7 +94,7 @@ from datetime import UTC
 from typing import Any
 
 from ..adapters import AgentAdapter
-from ..adapters.base import keeps_conversation, unmapped_keys
+from ..adapters.base import conversation_gap, keeps_conversation, unmapped_keys
 from ..core.contracts import ChatResponse, ResponseStatus
 from ..core.errors import AgentCallError, BrokenSpanError, CutStreamError
 from ..core.logging import get_logger
@@ -336,6 +341,12 @@ class TestRunner:
             seen: list[tuple[str, ChatResponse]] = []
             ungraded.append((turn, outcome, seen))
             try:
+                lost = self._lost(case, session_id) if index > 1 else None
+                if lost is not None:
+                    # Not sent, so there is no reply to show, inspect or grade.
+                    if turn.evaluate:
+                        _leave_unmeasured(sample, outcome, f"not sent: {lost}")
+                    continue
                 response, state = self._converse(case, turn, index, session_id, outcome, seen)
             except Exception as exc:  # noqa: BLE001 - report it, do not abort the run
                 log.exception("Case %s sample %d turn %d could not be executed", case.id, number, index)
@@ -351,16 +362,14 @@ class TestRunner:
             outcome.route = response.route
             outcome.status = response.status.value
             outcome.latency_ms = response.latency_ms
-            if index > 1 and not keeps_conversation(self.adapter):
+            if state.lost is None and index > 1 and not keeps_conversation(self.adapter):
+                state.lost = NOT_CARRIED
+            if state.lost is not None:
                 if not turn.evaluate:
                     seen.append(("Setup reply", response))
                     continue
                 seen.append(("Reply to a turn whose history was not carried", response))
-                outcome.results = [_not_carried(index)]
-                outcome.score, outcome.passed = None, False
-                outcome.unmeasured = NOT_CARRIED
-                sample.results.extend(outcome.results)
-                sample.unmeasured = sample.unmeasured or f"turn {index}: {NOT_CARRIED}"
+                _leave_unmeasured(sample, outcome, state.lost)
                 sample.message, sample.reply = turn.user, response.reply
                 sample.route, sample.status = response.route, response.status.value
                 continue
@@ -543,7 +552,8 @@ class TestRunner:
         nothing_to_say = False
         # An answer sent to a system that did not keep the question measures nothing.
         carried = keeps_conversation(self.adapter)
-        while carried and detection.is_question and len(outcome.rounds) < max_rounds:
+        lost = self._lost(case, session_id)
+        while carried and lost is None and detection.is_question and len(outcome.rounds) < max_rounds:
             answer = responder.next(response.reply, outcome.rounds)
             if answer is None:
                 nothing_to_say = True
@@ -568,13 +578,20 @@ class TestRunner:
             # whatever words it is made of ("a", "ok"), so it can never rule one out.
             detection = self.detector.detect(response)
             outcome.detection = detection
+            lost = self._lost(case, session_id)
 
         state = _TurnState()
+        if lost is not None and (index > 1 or outcome.rounds):
+            # This reply needed what came before it, and may not have seen it.
+            state.lost = lost
+            return response, state
         if detection.is_question:
             if nothing_to_say:
                 state.gap = responder.nothing_to_say()
             elif max_rounds > 0 and not carried:
                 state.gap = f"we could not answer it: {NOT_CARRIED}"
+            elif max_rounds > 0 and lost is not None:
+                state.gap = f"we could not answer it: {lost}"
             elif max_rounds > 0:
                 state.error = (
                     f"the agent was still asking after {max_rounds} answer(s) and did not "
@@ -605,6 +622,12 @@ class TestRunner:
             )
         return response, state
 
+    def _lost(self, case: TestCase, session_id: str) -> str | None:
+        """Why this conversation cannot go on, when its adapter carries one and can tell."""
+        if not keeps_conversation(self.adapter):
+            return None
+        return conversation_gap(self.adapter, session_id=session_id, principal=case.user_id)
+
     def _context(self) -> dict[str, Any]:
         """Recorded in the report so two runs can be judged comparable.
 
@@ -621,8 +644,10 @@ class TestRunner:
 
 @dataclass(slots=True)
 class _TurnState:
-    """How a turn's conversation ended. At most one of the first three is set."""
+    """How a turn's conversation ended. At most one of the first four is set."""
 
+    #: The reply needed earlier messages that may not have reached the agent: why.
+    lost: str | None = None
     #: Still asking after max_rounds answers: the agent's failure, as a message.
     error: str | None = None
     #: Asked and we had nothing to say: the suite's gap, as the way to close it.
@@ -651,12 +676,19 @@ NOT_CARRIED = (
 )
 
 
-def _not_carried(index: int) -> EvalResult:
+def _leave_unmeasured(sample: SampleResult, outcome: TurnResult, why: str) -> None:
+    outcome.results = [_not_carried(outcome.index, why)]
+    outcome.score, outcome.passed, outcome.unmeasured = None, False, why
+    sample.results.extend(outcome.results)
+    sample.unmeasured = sample.unmeasured or f"turn {outcome.index}: {why}"
+
+
+def _not_carried(index: int, why: str) -> EvalResult:
     """Skipped, because nothing about the agent was measured, and listed, so it shows."""
     check = Evaluator.check(
         "conversation_not_carried",
         False,
-        detail=f"turn {index}: {NOT_CARRIED}.",
+        detail=f"turn {index}: {why}.",
         expected="the earlier turns",
     )
     return EvalResult(

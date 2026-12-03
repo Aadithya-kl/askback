@@ -62,25 +62,44 @@ RESPONSE_KEYS = (
 
 PLACEHOLDER = re.compile(r"\{(\w+)\}")
 PLACEHOLDERS = frozenset({"message", "session_id"})
+#: The id the agent issued (F44), filled in only when `agent.conversation` declares it.
+SERVER_SESSION = "server_session_id"
+_SERVER_SESSION_FIELD = f"{{{SERVER_SESSION}}}"
 MISSING = object()
 
 
 def validated_template(
-    template: Mapping[str, Any], *, require_message: bool = True
+    template: Mapping[str, Any], *, require_message: bool = True, server_issued: bool = False
 ) -> Mapping[str, Any]:
+    allowed = PLACEHOLDERS | {SERVER_SESSION} if server_issued else PLACEHOLDERS
     seen: set[str] = set()
 
     def walk(node: Any, where: str) -> None:
         if isinstance(node, str):
             for name in PLACEHOLDER.findall(node):
-                if name not in PLACEHOLDERS:
+                if name not in allowed:
                     raise ConfigError(
                         f"agent.request_template{where} uses {{{name}}}; only "
-                        f"{sorted(PLACEHOLDERS)} are filled in"
+                        f"{sorted(allowed)} are filled in"
+                        + (
+                            " (it needs agent.conversation: {state: server_issued}, on the http "
+                            "adapter)"
+                            if name == SERVER_SESSION
+                            else ""
+                        )
+                    )
+                if name == SERVER_SESSION:
+                    raise ConfigError(
+                        f"agent.request_template{where}: {_SERVER_SESSION_FIELD} must be the whole "
+                        "value of a key. The first request leaves that key out, and there is "
+                        "nothing else to leave out"
                     )
                 seen.add(name)
         elif isinstance(node, Mapping):
             for key, value in node.items():
+                if server_issued and value == _SERVER_SESSION_FIELD:
+                    seen.add(SERVER_SESSION)
+                    continue
                 walk(value, f"{where}.{key}")
         elif isinstance(node, list):
             for i, value in enumerate(node):
@@ -92,6 +111,11 @@ def validated_template(
             "agent.request_template never uses {message}: every case would send the "
             "same turn and the run would measure nothing"
         )
+    if server_issued and SERVER_SESSION not in seen:
+        raise ConfigError(
+            f"agent.request_template never uses {_SERVER_SESSION_FIELD}, which agent.conversation: "
+            "{state: server_issued} needs: without it every request opens a new conversation"
+        )
     return template
 
 
@@ -101,11 +125,18 @@ def fill(node: Any, values: Mapping[str, str]) -> Any:
     Not `str.format`: the template is JSON-ish and full of braces. Not repeated
     replacement either: a message that itself contains "{session_id}" must reach
     the agent as typed.
+
+    A key whose value is the server's session id is left out when there is none yet: an agent
+    that issues ids opens a conversation when it is sent none.
     """
     if isinstance(node, str):
         return PLACEHOLDER.sub(lambda m: values.get(m.group(1), m.group(0)), node)
     if isinstance(node, Mapping):
-        return {key: fill(value, values) for key, value in node.items()}
+        return {
+            key: fill(value, values)
+            for key, value in node.items()
+            if value != _SERVER_SESSION_FIELD or SERVER_SESSION in values
+        }
     if isinstance(node, list):
         return [fill(value, values) for value in node]
     return node
@@ -138,8 +169,9 @@ class History:
 
 _HISTORY_KEYS = ("path", "include_current", "role_key", "content_key", "user_role", "agent_role")
 _CONVERSATION_HELP = (
-    "agent.conversation must be either `{state: server}` (the agent keeps each session "
-    "itself) or `{history: {...}}` (the adapter resends it)"
+    "agent.conversation must be one of `{state: server}` (the agent keeps each session under "
+    "the id it is sent), `{state: server_issued}` (under an id of its own; http only) and "
+    "`{history: {...}}` (the http adapter resends it)"
 )
 
 
@@ -202,6 +234,22 @@ def declares_server_state(declared: Any) -> bool:
         return False
     if declared != {"state": "server"}:
         raise ConfigError(f"{_CONVERSATION_HELP}; this adapter takes {{state: server}}, got {declared!r}")
+    return True
+
+
+def declares_issued_sessions(declared: Any, mapping: Mapping[str, str]) -> bool:
+    """Read `agent.conversation`: True when the agent keeps sessions under ids it issues (F44).
+
+    Declared, never inferred. A `session` path alone stays what it was, a field to read: it does
+    not show that sending the value back would continue anything.
+    """
+    if declared != {"state": "server_issued"}:
+        return False
+    if "session" not in mapping:
+        raise ConfigError(
+            "agent.conversation: {state: server_issued} needs agent.response_mapping.session, "
+            "the dotted path to the session id in a reply"
+        )
     return True
 
 
@@ -742,8 +790,10 @@ __all__ = [
     "ItemKeys",
     "ReplySpans",
     "RESPONSE_KEYS",
+    "SERVER_SESSION",
     "check_history_path",
     "conversation_history",
+    "declares_issued_sessions",
     "declares_server_state",
     "dig",
     "fill",

@@ -1,0 +1,19 @@
+schema_version: 2
+
+cases:
+  - id: recalls-order
+    description: Only a conversation that was carried can answer the second turn.
+    turns:
+      - user: My order number is 4417.
+        evaluate: false
+      - user: What is my order number?
+        expect:
+          required_facts: ["4417"]
+
+  - id: new-conversation-knows-nothing
+    description: Every case is a conversation of its own.
+    turns:
+      - user: What is my order number?
+        expect:
+          required_facts: ["not told me"]
+          prohibited_content: ["4417"]

@@ -1,0 +1,17 @@
+# An agent that issues its own session ids. Start server.py first, and run from the repository root.
+agent:
+  adapter: http
+  url: http://127.0.0.1:8125/chat
+  # The three settings go together. `session` says where a reply carries the id, and
+  # {server_session_id} where the next request sends it. The first request leaves that key out.
+  conversation: {state: server_issued}
+  response_mapping: {text: answer, session: conversation_id}
+  request_template: {query: "{message}", conversation_id: "{server_session_id}"}
+  principal_headers: {test_user: {X-User: test}, default: {X-User: test}}
+  side_effecting_tools: []
+  max_attempts: 1                # a retry could deliver a turn twice
+
+evaluation:
+  dataset_dir: examples/issued-session-agent/suites
+  reports_dir: examples/issued-session-agent/reports
+  default_suites: [orders]

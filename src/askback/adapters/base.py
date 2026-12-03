@@ -18,6 +18,11 @@ whose context never arrived measures the harness and not the agent. It is option
 than part of the Protocol so that an adapter that never needed it still type-checks, and
 absent rather than assumed so that silence is never read as "yes".
 
+A conversation can also be lost part-way: an agent that issues its own session id may return
+none, or another one. An adapter that can tell says so with an optional `conversation_gap`
+method (see the function of that name). The runner asks before and after every message but a
+session's first, and neither sends into a lost conversation nor grades a reply from one.
+
 To add an adapter:
 
     class MyAdapter:
@@ -142,6 +147,22 @@ def keeps_conversation(adapter: object) -> bool:
     return getattr(adapter, "keeps_conversation", False) is True
 
 
+def conversation_gap(adapter: object, *, session_id: str, principal: str) -> str | None:
+    """Why `adapter` cannot go on with this conversation, in words for a report, or None.
+
+    Optional, like `keeps_conversation`: an adapter without the method has no gap. Only None
+    means there is none. Any other answer is a gap, worded or not, because an answer nobody
+    can read is not evidence that the conversation is intact.
+    """
+    ask = getattr(adapter, "conversation_gap", None)
+    if ask is None:
+        return None
+    gap: object = ask(session_id=session_id, principal=principal)
+    if gap is None:
+        return None
+    return gap if isinstance(gap, str) and gap else "the adapter reports a gap and does not say why"
+
+
 def unmapped_keys(adapter: object) -> frozenset[str]:
     """The `response_mapping` keys `adapter` was configured not to read (finding F47).
 
@@ -211,4 +232,10 @@ class AdapterLifecycle:
             )
 
 
-__all__ = ["AdapterLifecycle", "AgentAdapter", "keeps_conversation", "unmapped_keys"]
+__all__ = [
+    "AdapterLifecycle",
+    "AgentAdapter",
+    "conversation_gap",
+    "keeps_conversation",
+    "unmapped_keys",
+]

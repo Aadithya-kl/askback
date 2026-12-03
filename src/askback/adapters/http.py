@@ -38,6 +38,13 @@ What the history contains, and why:
 - **Only delivered turns.** A send that failed adds nothing, so a retry carries the same
   history. It is held in memory per `session_id` and dropped when the run ends.
 
+Session ids the agent issues (F44). With `agent.conversation: {state: server_issued}` the first
+request carries no id, the reply's (`response_mapping.session`) is kept, and later requests carry
+it. A reply continues the conversation only if it returns the same id. Anything else is a gap
+(`conversation_gap`), and nothing more is sent: a request without the id would open a new
+conversation, and its reply would be graded as if it remembered the old one. Ids are kept per
+principal, so one user's is never sent as another's.
+
 Streamed replies. With `agent.stream` declared, the reply is read in pieces (server-sent events
 or newline-delimited JSON); `streaming` decides what the reply is and when it is complete. Here
 `timeout_s` bounds the whole turn, so heartbeats cannot hang a run. The retries above apply until
@@ -76,11 +83,13 @@ from ..core.logging import get_logger
 from ..core.paths import describe_error
 from .base import AdapterLifecycle
 from .payload import MISSING as _MISSING
+from .payload import SERVER_SESSION as _SERVER_SESSION
 from .payload import check_history_path as _check_history_path
 from .payload import chunk as _chunk
 from .payload import citation as _citation
 from .payload import conversation_history as _conversation_history
 from .payload import declared_error as _declared_error
+from .payload import declares_issued_sessions as _issued_sessions
 from .payload import declares_server_state as _server_state
 from .payload import fill as _fill
 from .payload import item_maps as _item_maps
@@ -139,7 +148,14 @@ class HTTPAdapter(AdapterLifecycle):
         super().__init__()
         self._spans = _reply_spans(reply_spans)
         self._history = _conversation_history(conversation)
-        self.keeps_conversation = self._history is not None or _server_state(conversation)
+        self._mapping = _validated_mapping(response_mapping)
+        self._issued = self._history is None and _issued_sessions(conversation, self._mapping)
+        self.keeps_conversation = (
+            self._history is not None or self._issued or _server_state(conversation)
+        )
+        #: (principal, session_id) -> the id the agent issued, and why it can no longer be used.
+        self._server_ids: dict[tuple[str, str], str] = {}
+        self._gaps: dict[tuple[str, str], str] = {}
         #: session_id -> what has been said in it, in the declared shape.
         self._said: dict[str, list[dict[str, str]]] = {}
         self._said_lock = threading.Lock()
@@ -165,10 +181,10 @@ class HTTPAdapter(AdapterLifecycle):
         self._template = _validated_template(
             request_template or DEFAULT_REQUEST_TEMPLATE,
             require_message=self._history is None or not self._history.include_current,
+            server_issued=self._issued,
         )
         if self._history is not None:
             _check_history_path(self._history, self._template)
-        self._mapping = _validated_mapping(response_mapping)
         self._text = _text_source((response_mapping or {})["text"])
         self._items = _item_maps(response_mapping)
         #: Keys the config left out, so never read. The runner names them when a declared
@@ -254,6 +270,8 @@ class HTTPAdapter(AdapterLifecycle):
     def _close(self) -> None:
         with self._said_lock:
             self._said.clear()
+            self._server_ids.clear()
+            self._gaps.clear()
         client, self._client = self._client, None
         if client is not None:
             client.close()
@@ -275,7 +293,17 @@ class HTTPAdapter(AdapterLifecycle):
         if client is None:  # unreachable while the depth guard holds; keeps mypy honest
             raise RuntimeError("HTTPAdapter has no open client")
         headers = self._principal_headers(principal)
-        body = _fill(self._template, {"message": message, "session_id": session_id})
+        values = {"message": message, "session_id": session_id}
+        held: str | None = None
+        if self._issued:
+            gap = self.conversation_gap(session_id=session_id, principal=principal)
+            if gap is not None:
+                raise AgentCallError(f"the conversation cannot be continued: {gap}")
+            with self._said_lock:
+                held = self._server_ids.get((principal, session_id))
+            if held is not None:
+                values[_SERVER_SESSION] = held
+        body = _fill(self._template, values)
         # Disjoint from the template's keys by construction, so this only adds.
         body.update(copy.deepcopy(self._fields.get(principal, {})))
         history = self._history
@@ -288,12 +316,18 @@ class HTTPAdapter(AdapterLifecycle):
             history.place(body, [*said, current] if history.include_current else said)
 
         response, latency_ms = self._post_with_retry(client, body, headers, session_id)
+        if self._issued:
+            # Delivered. Until a reply is read that says which conversation it was, there is none
+            # to continue, and a reply that cannot be read never says.
+            self._note_gap(principal, session_id, "a reply that was sent could not be read")
         streamed: Assembly | None = None
         if self._stream is None:
             reply = self._map(_json_object(response), session_id, latency_ms)
         else:
             streamed, latency_ms = self._receive(response, session_id, latency_ms)
             reply = self._map_stream(streamed, session_id, latency_ms)
+        if self._issued:
+            self._adopt(reply, principal, session_id, held)
         if history is not None:
             # What the agent sent, not the answer separated from it: the history is its own words.
             said_back = reply.reply if reply.full_text is None else reply.full_text
@@ -305,6 +339,42 @@ class HTTPAdapter(AdapterLifecycle):
                 self._said[session_id] = [*said, current, answered]
         return reply
 
+    def conversation_gap(self, *, session_id: str, principal: str = "default") -> str | None:
+        """Why this conversation cannot go on, or None. See `adapters.base.conversation_gap`."""
+        with self._said_lock:
+            return self._gaps.get((principal, session_id))
+
+    def _note_gap(self, principal: str, session_id: str, why: str) -> None:
+        with self._said_lock:
+            self._gaps[(principal, session_id)] = why
+
+    def _adopt(
+        self, reply: ChatResponse, principal: str, session_id: str, held: str | None
+    ) -> None:
+        """Keep the id the agent issued, or record why there is none to go on with.
+
+        `reported`, not `conversation_id` alone: that falls back to our own id, and sending ours
+        would be inventing the agent's.
+        """
+        issued = reply.conversation_id if "conversation_id" in reply.reported else None
+        if issued is None:
+            path = self._mapping["session"]
+            self._note_gap(
+                principal,
+                session_id,
+                f"a reply carried no session id (text) at response_mapping.session {path!r}",
+            )
+        elif held is not None and issued != held:
+            self._note_gap(
+                principal,
+                session_id,
+                "a reply carried a different session id from the one it was sent",
+            )
+        else:
+            with self._said_lock:
+                self._server_ids[(principal, session_id)] = issued
+                self._gaps.pop((principal, session_id), None)
+
     def describe(self) -> dict[str, str]:
         """Provenance for the run report.
 
@@ -315,7 +385,11 @@ class HTTPAdapter(AdapterLifecycle):
         info = {"adapter": "http", "endpoint": self._endpoint}
         # Only when declared, so a run that declares nothing compares as it always did.
         if self.keeps_conversation:
-            info["conversation"] = "server" if self._history is None else "client-history"
+            info["conversation"] = (
+                "client-history"
+                if self._history is not None
+                else "server-issued" if self._issued else "server"
+            )
         if self._spans is not None:
             info["reply_spans"] = self._spans.describe()
         if self._stream is not None:
