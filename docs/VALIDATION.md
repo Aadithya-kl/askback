@@ -1508,6 +1508,67 @@ and has never been run. The Dify suite is unchanged.
 and no exit code changed. HR 80 of 101, 1 unmeasured, 28 critical. No config in those runs declares
 `server_issued`, so this shows nothing else moved, not that the feature works.
 
+### F67 (2026-12-03): the summary's `failed` counts only failures
+
+The summary's `failed` counted every case that did not pass, so unmeasured and error cases read as
+failures of the agent. Since `a0afe0d`, `failed`, `errors` and `unmeasured` are separate, and add up
+with `passed` to `total`. **Breaking:** a script that read `failed` as "did not pass" should use
+`total - passed`. A report written before this shows its count as `N (not split)`. No gate reads
+`failed`.
+
+**Verdicts moved**, as `a0afe0d` records, `226bb8b` to that code, 9 runs: **0 cases, 0 checks.** The
+printed `failed` changed in 5 runs:
+
+| Run | Before | After |
+|---|---|---|
+| Onyx | 10 | 3 |
+| PrivateGPT | 11 | 3 |
+| Dify | 10 | 3 |
+| HR | 21 | 20 |
+| custom-evaluator | 2 | 1 |
+
+The three real-agent rows are replays of recorded replies, not new runs of any agent.
+
+### F68 (2026-12-03): a skipped result's rows are not failures
+
+A skipped result graded nothing, but its rows could still count as failed checks. `b001873` stopped
+that in `failing_checks`, `d6bb17a` in Excel's Checks sheet (rows kept, marked, not red), `bf997fc`
+in a case's failed and critical checks, and `1440dca` in the engine, the runner, JUnit, pytest,
+SARIF and HTML. All now use one rule, `graded_failures`.
+
+**The first hypothesis was false.** It was that the by-evaluator "Failed" count was inflated. It was
+investigated: `by_evaluator` already left out skipped results. Only its heading changed, to
+"Results failed" (`108b7ef`), because it counts results, not cases.
+
+**Verdicts moved**, `scripts/verdict_moves.py`, `516ac8c` to `1440dca`, 9 runs: **0 cases, 0 checks**,
+and no exit code changed. HR 80 of 101, 1 unmeasured, 28 critical, so no baseline re-save.
+
+**What those runs cannot show.** A custom evaluator's CRITICAL failed check inside a skipped result
+used to fail the build and no longer does. No built-in evaluator returns one, so only tests cover it.
+
+### F69 (2026-12-03): relative paths are read from the checkout. OPEN, release blocker
+
+`PROJECT_ROOT` (`src/askback/core/config.py`, lines 22 to 45) is the checkout's folder whenever
+askback runs from a source checkout and `ASKBACK_HOME` is not set. `resolve_path` (line 228) joins
+every relative path to it, whether it came from a config file or from an option such as `--dataset`.
+A plain install is different: it uses the current directory.
+
+**Observed at `bbcb100`:** a project in another folder had its own suite at the path its config
+named. The checkout has a suite at the same relative path. `eval`, run from the project's folder,
+graded the checkout's suite (4 of 4 passed) and exited 0. The project's own suite was never read.
+
+**Decided, not built:** a path in a config file is read from that file's folder. A path on the
+command line is read from the current directory.
+
+**Also open under F69**, both observed at `bbcb100`:
+
+- An empty `dataset_dir` collects nothing under pytest, so a run with one other passing test exits 0.
+  This is F70's sibling: F70 covers only a folder that does not exist.
+- `baseline save --report` on a file that is not valid JSON ends in a traceback and exit 1, the code
+  for a failed gate. `bbcb100` covers only a file that cannot be read.
+
+Nothing has been fixed, so no verdict has moved.
+
 ### F70 (2026-12-03): a missing `dataset_dir` is not an empty collection
 
 With a config whose `dataset_dir` did not exist, the pytest plugin collected nothing of askback's

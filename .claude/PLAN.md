@@ -661,7 +661,7 @@ proposes the order, and records three decisions taken 2026-11-30 (absent input, 
 unreported list fields, F42's markup). Do not re-open them here.
 
 **Frozen order, 2026-11-30.** Work the numbered items in sequence. Stages, groups and reasons are
-in `docs/FINDINGS-TRIAGE.md` (sections 3, 6 and 7). Every finding ID (F1–F66, F70, S1–S6, A1–A13, P1)
+in `docs/FINDINGS-TRIAGE.md` (sections 3, 6 and 7). Every finding ID (F1–F70, S1–S6, A1–A13, P1)
 appears in exactly one place below, either a numbered item or one of the unstaged lists. A finding
 raised later is added visibly, with a date.
 
@@ -870,6 +870,20 @@ the step resumes: F42 first, then F40 (which needs F42 before its 0.55 is judged
 - **F66** — *added 2026-12-03. Fixed 2026-12-03.* The console's case line said FAIL for an unmeasured
   or error case. It now says UNMEASURED or ERROR. Moved over 9 runs: 0 cases, 0 checks.
   Test-verified. `docs/VALIDATION.md`, "F66".
+- **F67** — *added 2026-12-03. Fixed 2026-12-03, `a0afe0d`.* The summary's `failed` counted every
+  case that did not pass. `failed`, `errors` and `unmeasured` are now separate. **Breaking.** Moved
+  over 9 runs: 0 cases, 0 checks. The printed `failed` fell: Onyx 10 → 3, PrivateGPT 11 → 3,
+  Dify 10 → 3. `docs/VALIDATION.md`, "F67".
+- **F68** — *added 2026-12-03. Fixed 2026-12-03, `b001873`, `d6bb17a`, `bf997fc`, `1440dca`.* A
+  skipped result's rows counted as failures. One rule, `graded_failures`, now decides. Moved over
+  9 runs: 0 cases, 0 checks. The first hypothesis, that the by-evaluator "Failed" was inflated, was
+  investigated and was false. `docs/VALIDATION.md`, "F68".
+- **F69** — *added 2026-12-03.* **OPEN, release blocker.** From a source checkout, every relative
+  path is read from the checkout, wherever the command is run. `eval` in another folder graded the
+  checkout's suite and exited 0. *Decided, not built:* a path in a config is read from the config
+  file's folder, and a path on the command line from the current directory. Also open under it: an
+  empty `dataset_dir` collects nothing under pytest (F70's sibling), and `baseline save` on a report
+  that is not valid JSON ends in a traceback. `docs/VALIDATION.md`, "F69".
 - **F70** — *added 2026-12-03. Fixed 2026-12-03.* The pytest plugin collected nothing, without a
   word, when the configured `dataset_dir` did not exist, so a run with other passing tests was
   green. It is now a usage error naming the resolved path. Test-verified. `docs/VALIDATION.md`,
