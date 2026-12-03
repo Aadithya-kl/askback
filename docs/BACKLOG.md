@@ -19,7 +19,8 @@ against, and building them on the simulator's replies would fit them to the simu
   step 4.3, escalated. The vocabulary has been extended twice and gets no third extension.
 - **F62, the harness's miss: nothing in the run failed Dify's wrong chapter.** To plan step 4.2.
 - **Suite edits S1, S2, S4, S5, S6, F64 and F65.** They change what the suites and configs ask, so
-  they are made, and recorded, before any re-run the report quotes.
+  they are made, and recorded, before any new live run the report quotes. Replays already quoted
+  used the suites as committed (`docs/FINDINGS.md`, section 4.9).
 
 ## Transports
 
@@ -28,6 +29,16 @@ against, and building them on the simulator's replies would fit them to the simu
   has the evidence agent by agent.
 - **The rest of F29: a request over HTTP whose reply arrives on Socket.IO** (Open WebUI's web UI).
   Streamed HTTP does not close it. Deferred because the same agent's JSON API was graded.
+
+- **Three secrets the leak checks can miss in a stream that breaks.** Known limits of plan step
+  2.0. The leak is not reported:
+  - one split between a good frame and a broken one (the turn is an error);
+  - one written with JSON escapes inside a broken frame, which is searched as raw text (an error);
+  - one in a readable frame whose text field holds the wrong type, such as an object. In a content
+    frame the turn is an error. **In an ignored frame, or one no rule covers, it is not, so the case
+    can pass.**
+
+  Deferred because no real agent has been graded over a stream.
 
 ## Naming
 

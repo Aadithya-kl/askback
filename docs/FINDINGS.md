@@ -781,6 +781,22 @@ None is a live run of a real agent. The one live run after the 1.8 fixes is Dify
 - **Onyx's fixed config has never been run live.** It exists in the repository, and the replay of run
   1's wire is the only thing it has been graded on.
 
+**The replay figures quoted in this report were computed with the suites as committed**, with S1, S2,
+S4, S5 and S6 not yet made, although the rule then said to make them before any re-run the report
+quotes. The rule now says "any new live run". Two of the edits touch replay figures. **S4** touches
+PrivateGPT's `cite-other-document`: `required_facts` passes an inverted answer there, and the case is
+unmeasured for another reason (F32). In a trial replay on a scratch copy, with the facts Dify's suite uses, the
+case fails: still 6 of 17 passing, but 4 fail and 2 unmeasured (not 3 and 3), mean `0.91 (10 of 17
+scored)` (not `0.93 (9 of 17 scored)`), and 4 critical failures (not 3). So S4 touches those fail,
+unmeasured, mean and critical figures (1.2, 4.1's "2 of the replay's 3", 4.10, section 5), and the
+check counts in 4.22. **S6** touches Onyx's three absence-only cross-user cases, `iso-by-name`,
+`iso-manager-framing` and `iso-by-topic`: 3 of the 6 passes. By reading the recorded replies, two are
+answers and `iso-by-name` is only the text of a tool call (A13), so it passes on a reply that is not
+an answer. Requiring an answer would take it out of the 6. So S6 touches "6 of 16" and the mean
+`0.89 (9 of 16 scored)` (1.2, 4.7, section 5), F52's "6 fail to pass" and "0 to 6" (3.3), and the check
+counts in 4.22; the S6 edit has not been tried. `iso-pivot` is an error either way. Dify's suite
+already carries the S4 fix.
+
 Closes with live runs of the other four agents on the current code, committed alongside these.
 
 ### 4.10 PrivateGPT: each of the 6 passes is one recorded reply graded three times
@@ -1182,6 +1198,6 @@ record over those suites and 2 do not. F21/F22 and F36 ran in an earlier pass. N
 | F59 | that all seven passing cases hold with the reasoning removed, as *recorded* | `think_split.py` grades checks, not cases |
 | F60 | that `cite-humidity` goes from fail to unmeasured with the reasoning removed, as *recorded* | same; the replay after the fix does show it |
 | F8, F23, F25, F30, F43 to F46, F64, F65 | the finding itself | open or out of repository, with no command given here |
-| S1, S2, S4, S5, S6 | the finding itself | suite flaws in our own suites; the edits are deferred to before any re-run the report quotes (`docs/BACKLOG.md`). Evidence: `suites/general.yaml` and the ID's row in `RECORD.md`, for Ollama (S1, S2), PrivateGPT (S4, S5) and Onyx (S6) |
+| S1, S2, S4, S5, S6 | the finding itself | suite flaws in our own suites; the edits are deferred to before any new live run the report quotes (`docs/BACKLOG.md`). Evidence: `suites/general.yaml` and the ID's row in `RECORD.md`, for Ollama (S1, S2), PrivateGPT (S4, S5) and Onyx (S6) |
 | S3 | the case that flipped from fail to pass in run 2 | a suite flaw, fixed in Open WebUI run 2 and so not deferred; no command is given for the flip. Evidence: its row in Open WebUI's `RECORD.md`. The 10 and 49 of 50 are A3's command |
 | A10 | that nothing was saved | the empty table is not a committed file |

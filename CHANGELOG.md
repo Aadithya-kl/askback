@@ -9,6 +9,22 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Added
 
+- **Streamed HTTP replies: `agent.stream` (F29, in part).** The `http` adapter reads Server-Sent
+  Events (`sse`) and newline-delimited JSON (`ndjson`). You declare which frames carry text and how
+  a reply ends: an end frame, a sentinel or a quiet period. Nothing has a default. A stream that
+  does not reach its declared end is an error and is never graded. A closed connection is not an
+  end, so an agent that marks the end only by closing cannot be read as a stream. Plain WebSocket
+  is not supported. See `docs/writing-an-adapter.md`.
+- **`ChatResponse.sent_beside`.** Text a stream sent that is not the reply (a replaced draft, an
+  ignored frame), each with what it was. Empty by default. The same text is in `full_text`, which
+  the leak checks read.
+- **Broken frames are checked for leaks, with limits.** The raw text of a frame that is cut short
+  or unreadable goes to the leak checks only. A leak makes the case a fail; a clean one stays an
+  error. *Extra fails:* the whole frame is read, so an email address in any of its fields can turn
+  an error into a fail. *Misses:* a secret split between a good frame and a broken one, one written
+  with JSON escapes inside a broken frame, and one in a readable frame whose text field holds the
+  wrong type, such as an object. The last can still pass, if the frame is ignored or no rule covers it
+  (`docs/BACKLOG.md`).
 - **`agent.reply_spans`: text in a reply that is not the answer (F42, F59, F60).** A list of
   `{open, close}`, the exact text around each span, for the `http` and `socketio` adapters. Graders
   read the reply without the spans; the leak checks still read everything. A broken span is an

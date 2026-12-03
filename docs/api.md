@@ -135,6 +135,12 @@ a correct adapter must do twice since 0.1.0:
 Both broke behaviour without changing a method signature, so a type checker would not have
 told you. In the same period `ChatResponse.status` stopped defaulting to `answered`.
 
+**One field was added by streaming** (plan step 2.0): `ChatResponse.sent_beside`, pairs of (what it
+was, the text) for text that was sent and is not the reply, such as a replaced draft. It is empty by
+default, so an existing adapter needs no change. **An adapter that fills it must put the same text
+in `full_text` too**: the leak checks read `full_text`, and `sent_beside` only says why the text is
+not the answer.
+
 Passing `adapter=` to `evaluate` is supported; **the shape of that object is not promised.**
 This includes `AgentAdapter`, `ScriptedAdapter`, `InProcessAdapter`, `ChatResponse` and the
 types inside it.
@@ -144,7 +150,7 @@ It will be called stable when all of these are true:
 - all five shortlisted agents (`docs/VALIDATION.md`) have been run without a change to the
   Protocol or to `ChatResponse`. One has been;
 - streaming has been decided (plan step 2.0), since it is the likeliest reason to change
-  `send`;
+  `send`. It has, for HTTP: `send` did not change, and `ChatResponse` gained `sent_beside`;
 - one released minor version has then passed with no breaking change to either.
 
 ### Internal

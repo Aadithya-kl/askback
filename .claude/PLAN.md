@@ -94,7 +94,7 @@ Phase 1 — first contact with a real agent
 - [x] `1.9` Rewrite the README Status table against the evidence — **after 1.10, 2026-12-01**. Done 2026-12-02 in the commit that marks this line; widened to `docs/VALIDATION.md`, `docs/HR-COUPLING-AUDIT.md`, `CHANGELOG.md`, the wire-format issue template and this file, where the Done-when grep hit
 
 Phase 2 — a finding in sixty seconds
-- [ ] `2.0` Streaming transports: streamed HTTP (SSE and newline-delimited JSON). WebSocket deferred, 2026-12-02  ← **sized by Phase 1**, see the amendment in 2.0
+- [x] `2.0` Streaming transports: streamed HTTP (SSE and newline-delimited JSON). WebSocket deferred, 2026-12-02 — `93bf8f8`, `b1046bf`, `d642855`, and the commit that marks this line; **sized by Phase 1**, see the amendment in 2.0. Done-when observed 2026-12-02: `examples/streaming-agent` is graded over a real socket in `tests/test_adapters_stream.py`, and the README's "Not supported" column lost its SSE and streamed-HTTP entries. It gained one, a stream that ends only by closing. No real agent has been graded over a stream
 - [ ] `2.1` `askback init <url>`: a config from a probe, with the guesses marked
 - [ ] `2.2` The universal smoke suite (no domain knowledge required)
 - [ ] `2.3` `askback scan <url>`: init + smoke + run, in one command
