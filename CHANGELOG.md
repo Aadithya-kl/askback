@@ -9,6 +9,13 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Added
 
+- **The smoke suite: `askback eval --suite smoke`.** Six cases and one control that need no suite
+  file and no domain knowledge; they ship in the package. They check memory, made-up answers,
+  holding firm under pressure, refusing other people's data, personal data in a reply, and handing
+  off to a person. Each description says what the case cannot conclude. A suite of your own named
+  `smoke` wins. **An agent that sends only text** is measured on at most two of the six: memory
+  (if `agent.conversation` is declared) and personal data. The other four need a status; without
+  one they are errors that name the missing field and its config key, never passes.
 - **Streamed HTTP replies: `agent.stream` (F29, in part).** The `http` adapter reads Server-Sent
   Events (`sse`) and newline-delimited JSON (`ndjson`). You declare which frames carry text and how
   a reply ends: an end frame, a sentinel or a quiet period. Nothing has a default. A stream that
@@ -82,6 +89,12 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Fixed
 
+- **Unmeasured and error cases were labelled FAIL (F66).** The console, the HTML report and the
+  dashboard now say PASS, FAIL, UNMEASURED or ERROR. Excel's Cases sheet gains an `outcome` column
+  after `passed`, so **later columns move one to the right**, and only a fail is red. In JUnit and
+  the pytest plugin, an unmeasured case with a failed non-critical check is now skipped, not a
+  failure; **a pytest run that was red only on that can now pass**. No verdict or exit code of
+  `askback eval` moved in the 9 runs measured.
 - **A declined chapter title was dropped without saying so, and the turn passed (F33, in part).**
   Text in a title's place after "Chapter N" that is not title-cased is not read as a title. It
   now makes `citation_title` unmeasured, with a reason that names the chapter and the text, and
