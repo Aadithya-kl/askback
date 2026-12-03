@@ -275,6 +275,13 @@ def cmd_init(args: argparse.Namespace) -> int:
     """
     # Everything that can be refused is refused before anything is sent.
     host = check_url(args.url, socketio=args.socketio)
+    # Guessing event names can reach a real agent dozens of times, so a person has to ask for it.
+    if args.socketio and not args.event and not args.guess_events:
+        raise AskbackError(
+            "with --socketio, name the event with --event "
+            f"(at most {socketio_max('named')} messages) or pass --guess-events "
+            f"to try up to {socketio_max(None)}"
+        )
     headers, fields = parse_headers(args.header), parse_fields(args.field)
     for value, where in ((args.url, "the URL"), (headers, "--header"), (fields, "--field")):
         resolve(value, where)
@@ -741,7 +748,11 @@ def build_parser() -> argparse.ArgumentParser:
     init.add_argument("--timeout", type=float, default=60.0, help="Seconds per message (default 60)")
     init.add_argument("--socketio", action="store_true", help="The URL is a Socket.IO server")
     init.add_argument("--namespace", default="/", help="Socket.IO namespace (default /)")
-    init.add_argument("--event", help="Socket.IO event to send, if you know it: far fewer messages")
+    init.add_argument("--event", help="Socket.IO: the event to send. Needed unless --guess-events")
+    init.add_argument(
+        "--guess-events", action="store_true",
+        help=f"Socket.IO: with no --event, try common event names, up to {socketio_max(None)} real messages",
+    )  # fmt: skip
     init.add_argument(
         "--quiet-after", type=float, default=8.0,
         help="Socket.IO: a reply has ended after this many silent seconds (default 8)",

@@ -10,9 +10,10 @@ config key, an endpoint or a report field, and when it does the entry says so.
 ### Added
 
 - **`askback init <url>`: a config written from a few questions to your agent.** It first prints the
-  most messages it can send (10 over HTTP; 45 over Socket.IO, or 5 with `--event`), and never sends
-  more. It writes `askback.yaml`, and replaces an existing file only with `--force`. Every guess has
-  its evidence above it: one needed to run is listed in `agent.unconfirmed`, and an optional one is
+  most messages it can send (10 over HTTP; 5 over Socket.IO with `--event`, or 45 with
+  `--guess-events`; with neither it refuses and sends nothing), and never sends more. It writes
+  `askback.yaml`, and replaces an existing file only with `--force`. Every guess has its evidence
+  above it: one needed to run is listed in `agent.unconfirmed`, and an optional one is
   commented out. It then lists which checks can run and what would unlock the rest. Exit 0 means only
   that the config reads the replies it recorded; otherwise exit 3. A cut reply writes nothing. A
   Socket.IO config always needs editing first. Plain WebSocket is not supported. Header values must

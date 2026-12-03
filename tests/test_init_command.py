@@ -261,10 +261,29 @@ class TestSocketIO:
         yield server
         server.stop()
 
-    def _init(self, agent: Any, *more: str) -> int:
+    def _init(self, agent: Any, *more: str, how: tuple[str, ...] = ("--event", "message")) -> int:
         return main([
-            "init", agent.url, "--socketio", "--namespace", "/chat", "--quiet-after", "1", *more,
+            "init", agent.url, "--socketio", "--namespace", "/chat", "--quiet-after", "1", *how, *more,
         ])  # fmt: skip
+
+    @pytest.mark.parametrize("how", [(), ("--event", "")])
+    def test_with_no_event_named_it_refuses_and_sends_nothing(
+        self, agent: Any, how: tuple[str, ...], capsys: Capture
+    ) -> None:
+        assert self._init(agent, how=how) == EXIT_ERROR
+        captured = capsys.readouterr()
+        assert "name the event with --event (at most 5 messages)" in captured.err
+        assert "pass --guess-events to try up to 45" in captured.err
+        assert agent.state.received == [] and "real messages" not in captured.out
+        assert not Path("askback.yaml").exists()
+
+    def test_guessing_events_has_to_be_asked_for_and_says_its_limit(
+        self, agent: Any, capsys: Capture
+    ) -> None:
+        assert self._init(agent, how=("--guess-events",)) == EXIT_ERROR, "it still needs editing"
+        out = capsys.readouterr().out
+        assert f"at most {socketio_max(None)} real messages" in out and "Sent 1." in out
+        assert _file()[1]["adapter"] == "socketio"
 
     def test_the_wrong_guess_is_a_comment_and_eval_stops_until_it_is_edited(
         self, agent: Any, capsys: Capture
@@ -304,7 +323,8 @@ class TestSocketIO:
         assert _file()[1]["request_template"] == {"message": "{message}", "session_id": "mine"}
 
     def test_silence_is_not_an_answer(self, agent: Any, capsys: Capture) -> None:
-        assert self._init(agent, "--event", "nobody_listens", "--quiet-after", "0.3") == EXIT_ERROR
+        how = ("--event", "nobody_listens")
+        assert self._init(agent, "--quiet-after", "0.3", how=how) == EXIT_ERROR
         out = capsys.readouterr().out
         assert f"at most {socketio_max('nobody_listens')} real messages" in out and "Sent 5." in out
         assert "Nothing was written" in out and not Path("askback.yaml").exists()
