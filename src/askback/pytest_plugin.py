@@ -6,7 +6,8 @@ or `askback_config = askback.yaml` in the pytest ini. Without one the plugin col
 nothing: it is installed with the package and loaded by every pytest run, so a YAML file
 is never taken for a suite unless a config was named, and then only a dataset file under
 that config's `dataset_dir`. The config names the agent; a suite file alone cannot. A
-`dataset_dir` that does not exist is a usage error, not an empty collection.
+`dataset_dir` that does not exist, or holds no case, is a usage error, not an empty
+collection.
 
 Each file is run once, through `askback.evaluate`, with the cases pytest selected, and
 gated once through `askback.gate`. Nothing here grades or samples on its own. Collection
@@ -88,12 +89,15 @@ import pytest
 
 from .core.config import AppConfig, resolve_path
 from .core.errors import AskbackError
+from .core.logging import get_logger
 from .datasets import load_cases
 from .datasets.loader import SUPPORTED_SUFFIXES
 from .evaluation.gates import UNCONFIRMED, UNMEASURED, GateVerdict
 from .evaluation.results import CaseResult, RunReport, graded_failures
 from .harness import Decision, evaluate, gate
 from .reporting import redacted, resolve_mode
+
+log = get_logger(__name__)
 
 
 class AskbackWarning(UserWarning):
@@ -267,10 +271,41 @@ def pytest_configure(config: pytest.Config) -> None:
     # Nothing would be collected from it, and a run with other tests in it would be green (F70).
     if not dataset.exists():
         raise pytest.UsageError(f"askback: {path}: evaluation.dataset_dir does not exist: {dataset}")
+    if _holds_no_case(dataset):
+        raise pytest.UsageError(
+            f"askback: {path}: evaluation.dataset_dir holds no case: {dataset}. Add a suite file "
+            "with a case there, or try the agent on the built-in cases: "
+            f"`askback eval --suite smoke`, with `--config {path}` before `eval`."
+        )
     strict = config.getoption("--askback-fail-on-unmeasured")
     if strict is None:
         strict = bool(config.getini("askback_fail_on_unmeasured"))
     config.stash[_STATE] = _Session(path, loaded, dataset, bool(strict))
+
+
+def _is_suite_file(path: Path, dataset_dir: Path) -> bool:
+    return path.suffix.lower() in SUPPORTED_SUFFIXES and path.resolve().is_relative_to(dataset_dir)
+
+
+def _holds_no_case(dataset_dir: Path) -> bool:
+    """True when there is no suite file there, or every one loaded and none held a case.
+
+    A file that does not load may hold cases, so it is not "no case": collection reads it
+    again and reports what is wrong with it.
+    """
+    found = [dataset_dir] if dataset_dir.is_file() else sorted(dataset_dir.rglob("*"))
+    for file in found:
+        if not (file.is_file() and _is_suite_file(file, dataset_dir)):
+            continue
+        try:
+            if load_cases(file):
+                return False
+        # A boundary: each format's parser raises errors of its own, and one raised from
+        # here would be an internal error in place of the collection error naming the file.
+        except Exception as exc:
+            log.debug("Could not load %s while looking for cases: %s", file, type(exc).__name__)
+            return False
+    return True
 
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
@@ -291,9 +326,7 @@ def _failed_a_gate(node: AskbackFile, names: set[str]) -> bool:
 
 def pytest_collect_file(file_path: Path, parent: pytest.Collector) -> AskbackFile | None:
     state = parent.config.stash.get(_STATE, None)
-    if state is None or file_path.suffix.lower() not in SUPPORTED_SUFFIXES:
-        return None
-    if not file_path.resolve().is_relative_to(state.dataset_dir):
+    if state is None or not _is_suite_file(file_path, state.dataset_dir):
         return None
     node: AskbackFile = AskbackFile.from_parent(parent, path=file_path)
     state.files.append(node)

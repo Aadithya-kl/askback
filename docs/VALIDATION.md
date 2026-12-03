@@ -1560,14 +1560,24 @@ graded the checkout's suite (4 of 4 passed) and exited 0. The project's own suit
 **Decided, not built:** a path in a config file is read from that file's folder. A path on the
 command line is read from the current directory.
 
-**Also open under F69**, both observed at `bbcb100`:
+**Siblings, fixed 2026-12-03.** Both were observed at `bbcb100`:
 
-- An empty `dataset_dir` collects nothing under pytest, so a run with one other passing test exits 0.
-  This is F70's sibling: F70 covers only a folder that does not exist.
-- `baseline save --report` on a file that is not valid JSON ends in a traceback and exit 1, the code
-  for a failed gate. `bbcb100` covers only a file that cannot be read.
+- An empty `dataset_dir` collected nothing under pytest, so a run with one other passing test exited
+  0. F70 covered only a folder that does not exist. A `dataset_dir` that holds no case is now a
+  usage error (exit 4) that names it and suggests `askback eval --suite smoke`. The same applies to a
+  folder of files with no cases: at `d596bd0` that run exited 1, from the file's `askback gates`
+  test, and 0 when that test was deselected.
+- `baseline save --report` on a file that is not valid JSON ended in a traceback and exit 1, the code
+  for a failed gate. It now exits 3, names the file, and leaves the existing baseline as it was.
 
-Nothing has been fixed, so no verdict has moved.
+**What was shown:** tests that failed before the change and pass after it. No grading code changed.
+Test-verified: no run against a real agent.
+
+**What this does not cover.** The plugin looks for cases in every subfolder, including one pytest
+does not enter, and it does not look at which paths pytest was given: in both, a run can still
+collect no case and exit 0. And `baseline save --report` was tried by hand, at `d596bd0`, on files
+that are valid JSON but not a run report: `[1]` ended in a traceback and exit 1, and `{}` saved a
+baseline of 0 cases and exited 0. Neither is fixed.
 
 ### F70 (2026-12-03): a missing `dataset_dir` is not an empty collection
 

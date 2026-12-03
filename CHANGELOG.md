@@ -150,6 +150,13 @@ config key, an endpoint or a report field, and when it does the entry says so.
   (exit 4) that names the resolved path. The default, `suites`, is held to the same: **a pytest
   run that names a config whose `dataset_dir` does not exist now fails**, including one that was
   green. `askback init` writes `dataset_dir: suites` and does not create the directory.
+- **The pytest plugin accepted a `dataset_dir` that holds no case (F69, a sibling of F70).** An
+  empty folder collected nothing, so a run with other tests in it was green. A file with no cases
+  failed only through its `askback gates` test, so deselecting that test left the run green. Both
+  are now a usage error (exit 4) that names the folder and suggests `askback eval --suite smoke`.
+  **A pytest run that names such a config now fails, whatever tests are selected.**
+- **`askback baseline save --report` on a file that is not valid JSON ended in a traceback.** It
+  exited 1, the code for a failed gate. It now exits 3 and names the path.
 - **`askback baseline save --report` with a missing file ended in a traceback.** It exited 1, the
   code for a failed gate. It now exits 3 and names the path. A path that cannot be read for another
   reason, such as a directory, does the same.

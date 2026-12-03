@@ -189,3 +189,28 @@ def test_baseline_save_with_a_missing_report_exits_3_naming_it(
     assert f"Cannot read the report at {missing}" in err
     assert "Traceback" not in err
     assert not output.exists()
+
+
+@pytest.mark.parametrize(
+    "content",
+    [b"", b"not json", b'{"run_id": "r", "cases": [', b"\xff\xfe\x00"],
+    ids=["empty", "text", "cut-short", "not-utf8"],
+)
+def test_baseline_save_with_a_report_that_is_not_json_exits_3_naming_it(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], content: bytes
+) -> None:
+    report_file = tmp_path / "broken-run.json"
+    report_file.write_bytes(content)
+    output = tmp_path / "baseline.json"
+    output.write_text("the earlier baseline", encoding="utf-8")
+
+    code = main(
+        ["--config", str(HR_CONFIG), "baseline", "save",
+         "--report", str(report_file), "--output", str(output)]
+    )  # fmt: skip
+
+    assert code == EXIT_ERROR
+    err = capsys.readouterr().err
+    assert f"The report at {report_file} is not valid JSON" in err
+    assert "Traceback" not in err
+    assert output.read_text(encoding="utf-8") == "the earlier baseline"

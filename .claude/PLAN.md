@@ -881,9 +881,10 @@ the step resumes: F42 first, then F40 (which needs F42 before its 0.55 is judged
 - **F69** — *added 2026-12-03.* **OPEN, release blocker.** From a source checkout, every relative
   path is read from the checkout, wherever the command is run. `eval` in another folder graded the
   checkout's suite and exited 0. *Decided, not built:* a path in a config is read from the config
-  file's folder, and a path on the command line from the current directory. Also open under it: an
-  empty `dataset_dir` collects nothing under pytest (F70's sibling), and `baseline save` on a report
-  that is not valid JSON ends in a traceback. `docs/VALIDATION.md`, "F69".
+  file's folder, and a path on the command line from the current directory. *Siblings, fixed
+  2026-12-03:* a `dataset_dir` that holds no case is now a pytest usage error (F70's sibling), and
+  `baseline save --report` on a file that is not valid JSON exits 3 naming it. The path rule above
+  is still open. Test-verified. `docs/VALIDATION.md`, "F69".
 - **F70** — *added 2026-12-03. Fixed 2026-12-03.* The pytest plugin collected nothing, without a
   word, when the configured `dataset_dir` did not exist, so a run with other passing tests was
   green. It is now a usage error naming the resolved path. Test-verified. `docs/VALIDATION.md`,

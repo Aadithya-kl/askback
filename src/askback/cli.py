@@ -534,12 +534,15 @@ def cmd_baseline(args: argparse.Namespace) -> int:
         source = candidates[-1]
 
     try:
-        text = source.read_text(encoding="utf-8")
+        data = json.loads(source.read_text(encoding="utf-8"))
     except OSError as exc:
         # As typed, so it can be checked. Uncaught, it was a traceback and exit 1: "a gate failed".
         print(f"error: Cannot read the report at {source}: {exc.strerror}", file=sys.stderr)
         return EXIT_ERROR
-    report = RunReport.from_dict(json.loads(text))
+    except ValueError as exc:  # not JSON, or not even UTF-8 text
+        print(f"error: The report at {source} is not valid JSON: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    report = RunReport.from_dict(data)
     if report.incomplete is not None:
         print(
             f"{source.name} is an incomplete run ({report.incomplete.get('cases_run')} of "

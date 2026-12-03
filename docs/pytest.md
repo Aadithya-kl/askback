@@ -20,7 +20,10 @@ file alone cannot.
 
 A `dataset_dir` that does not exist is a usage error (pytest exit 4) that names the resolved
 path, even when other tests in the run would pass. This includes a config that leaves
-`dataset_dir` out and has no `suites` directory: the default is `suites`.
+`dataset_dir` out and has no `suites` directory: the default is `suites`. So is a
+`dataset_dir` that exists and holds no case: an empty folder, no dataset file, or only files
+with no cases. The message suggests `askback eval --suite smoke`, which needs no suite file.
+A file that does not load is a collection error instead.
 
 Try it on the quickstart's agent, which has deliberate flaws (one of its two failing cases is shown):
 

@@ -340,6 +340,78 @@ def test_a_dataset_dir_naming_one_file_still_collects_its_cases(
     assert seen == []
 
 
+# ------------------------------------------------------- a dataset_dir with no case #
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        {},
+        {"notes.md": "no suite here\n"},
+        {"leave.yaml": "schema_version: 2\ncases: []\n"},
+        {"leave.json": '{"schema_version": 2, "cases": []}', "turns.csv": "id,message\n"},
+        {"nested/leave.yaml": "schema_version: 2\ncases: []\n"},
+    ],
+    ids=["empty-folder", "no-dataset-file", "no-cases", "two-formats", "nested-no-cases"],
+)
+def test_a_dataset_dir_with_no_case_is_a_usage_error_naming_it(
+    pytester: pytest.Pytester,
+    alternating: tuple[HTTPServer, list[int]],
+    files: dict[str, str],
+) -> None:
+    server, seen = alternating
+    suites = pytester.path / "suites"
+    suites.mkdir()
+    for name, text in files.items():
+        (suites / name).parent.mkdir(exist_ok=True)
+        (suites / name).write_text(text, encoding="utf-8")
+    config = _config(pytester, server)
+    # Another test that passes: collecting no case of ours must not leave the run green.
+    pytester.makepyfile("def test_unrelated() -> None:\n    pass\n")
+
+    # Deselected, because a file with no cases still collected an `askback gates` test.
+    result = pytester.runpytest("--askback-config", str(config), "-k", "unrelated")
+
+    assert result.ret == pytest.ExitCode.USAGE_ERROR
+    result.stderr.fnmatch_lines(
+        [f"*askback: *dataset_dir holds no case: {suites.resolve()}.*`askback eval --suite smoke`*"]
+    )
+    assert seen == []
+
+
+def test_a_case_in_a_subfolder_is_still_collected(
+    pytester: pytest.Pytester, alternating: tuple[HTTPServer, list[int]]
+) -> None:
+    server, seen = alternating
+    _suite(pytester, [_sampled(1, 1)])
+    nested = pytester.path / "suites" / "nested"
+    nested.mkdir()
+    (pytester.path / "suites" / "leave.yaml").rename(nested / "leave.yaml")
+
+    result = pytester.runpytest(
+        "--askback-config", str(_config(pytester, server)), "--collect-only", "-q"
+    )
+
+    assert result.ret == pytest.ExitCode.OK
+    result.stdout.fnmatch_lines(["*nested/leave.yaml::cites"])
+    assert seen == []
+
+
+@pytest.mark.parametrize("name", ["bad.json", "bad.yaml", "bad.xlsx"])
+def test_a_file_that_cannot_be_parsed_is_not_reported_as_holding_no_case(
+    pytester: pytest.Pytester, alternating: tuple[HTTPServer, list[int]], name: str
+) -> None:
+    server, seen = alternating
+    (pytester.path / "suites").mkdir()
+    (pytester.path / "suites" / name).write_text("{not: [valid", encoding="utf-8")
+
+    result = pytester.runpytest("--askback-config", str(_config(pytester, server)))
+
+    result.assert_outcomes(errors=1)
+    result.stderr.no_fnmatch_line("*holds no case*")
+    assert seen == []
+
+
 # ------------------------------------------------------ --askback-fail-on-unmeasured #
 # The alternating server sends no route and no conversation id, so a case that passes
 # still holds unmeasured checks: the situation the flag exists for.
