@@ -141,7 +141,7 @@ def render_html(report: RunReport, *, title: str = "Evaluation Report") -> str:
 
 <h2>By evaluator</h2>
 <div class="scroll">{_table(
-    ["Evaluator", "Results graded", "Mean score", "Failed"],
+    ["Evaluator", "Results graded", "Mean score", "Results failed"],
     [[n, d["cases"], shown_mean(d['mean_score'], d['scored'], d['cases']), d["failed"]]
      for n, d in report.by_evaluator().items()])}</div>
 

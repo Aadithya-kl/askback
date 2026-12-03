@@ -266,3 +266,8 @@ def test_a_skipped_result_lists_no_failing_check_in_the_workbook(tmp_path: Path)
     sheet = openpyxl.load_workbook(paths["xlsx"])["Checks"]
     rows = [dict(zip([c.value for c in sheet[1]], r, strict=True)) for r in sheet.iter_rows(min_row=2)]
     assert [(r["check"].value, r["check"].fill.fgColor.rgb) for r in rows] == [("required_facts", "00FDE0E0")]
+
+
+def test_the_by_evaluator_column_says_it_counts_results() -> None:
+    # The card named "Failed" counts cases. This column counts results, and says so.
+    assert "<th>Results failed</th>" in render_html(_run(_case(results=[EvalResult("r", checks=[MISS])])))

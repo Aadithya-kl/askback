@@ -400,7 +400,7 @@ const EvaluationPanel = {
       dataTable(['Suite', 'Cases', 'Passed', 'Rate', 'Mean score'], suiteRows, { numeric: [1, 2] }),
 
       evaluatorRows.length ? el('h3', { style: { margin: '4px 0 8px' } }, 'By evaluator') : null,
-      evaluatorRows.length ? dataTable(['Evaluator', 'Graded', 'Mean', 'Failed'], evaluatorRows, { numeric: [1, 3] }) : null,
+      evaluatorRows.length ? dataTable(['Evaluator', 'Graded', 'Mean', 'Results failed'], evaluatorRows, { numeric: [1, 3] }) : null,
 
       failingRows.length ? el('h3', { style: { margin: '4px 0 8px' } }, 'Most frequent failing checks') : null,
       failingRows.length ? dataTable(['Check', 'Failures'], failingRows, { numeric: [1] }) : null,
