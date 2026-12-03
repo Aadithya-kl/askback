@@ -519,6 +519,10 @@ and F38) landing first.
 **Chosen in 1.8 (2026-12-02): the config route.** The operator declares the exact opening and
 closing text, in `agent.reply_spans`, and the adapter separates it.
 
+**Limit.** Declared spans are not graded; only the leak gates read them. A banned term only inside a
+span leaves `prohibited_content` unmeasured. So a claim the agent makes only inside a span is not
+checked, and Dify shows that text to users.
+
 ### Two process notes
 
 - **Recording proxy for 1.6 and 1.7.** Run Onyx and Dify through the recording proxy (as

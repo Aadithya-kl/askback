@@ -487,7 +487,13 @@ def item_maps(declared: Mapping[str, Any] | None) -> dict[str, ItemKeys]:
 
 @dataclass(frozen=True, slots=True)
 class ReplySpans:
-    """The spans to separate from the answer, as (open, close) literals, close included."""
+    """The spans to separate from the answer, as (open, close) literals, close included.
+
+    Declared spans are not graded; only the leak gates read them. A banned term only inside a
+    span leaves `prohibited_content` unmeasured. So a claim the agent makes only inside a span is
+    not checked, and Dify shows that text to users. A complete pair inside a real answer is
+    removed too: the text alone cannot say which it was.
+    """
 
     pairs: tuple[tuple[str, str], ...]
 

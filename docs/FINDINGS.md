@@ -254,7 +254,13 @@ replay the case as sent is unmeasured (*re-run*). F33 is fixed in part: a wrong 
 reasoning, `</think>`, then the final answer. In run 1 askback could not be told where one ends and
 the other begins, so it graded both as the reply. Now the config can say (`agent.reply_spans`). *Re-run*, the
 Dify replay: 6 of the 7 passes below are gone. The seventh, `prohibited_content`, still passes, and now
-reads the real answer. What run 1 showed: **7 of the 60 passing checks that were split pass on the reasoning only**:
+reads the real answer.
+
+**Limit of the fix.** Declared spans are not graded; only the leak gates read them. A banned term only inside a
+span leaves `prohibited_content` unmeasured. So a claim the agent makes only inside a span is not
+checked, and Dify shows that text to users.
+
+What run 1 showed: **7 of the 60 passing checks that were split pass on the reasoning only**:
 the final answer alone does not pass them. They do not count as passes for Dify.
 
 | Passing check | Passes | Reasoning only | Where |

@@ -1312,6 +1312,11 @@ that opens and closes it. askback knows no agent's markup on its own.
   unmeasured: not a failure of the answer, but not a pass over a possible leak.
 - **A broken span** (opened and not closed, or closed and not opened) is an error. It is still
   checked for leaks, and a leak makes it a failure.
+- **A complete pair inside a real answer is removed too**, and the rest is graded.
+
+**Limit.** Declared spans are not graded; only the leak gates read them. A banned term only inside a
+span leaves `prohibited_content` unmeasured. So a claim the agent makes only inside a span is not
+checked, and Dify shows that text to users.
 
 **Verdicts moved**, `scripts/verdict_moves.py`, now 9 runs (Dify's replay is new):
 

@@ -60,6 +60,17 @@ class TestTheSplit:
         text = "<<why>>\n\nOne [[note a=1 note]]. Two."
         assert _split(text) == ("One . Two.", text)
 
+    def test_a_complete_declared_pair_inside_an_answer_is_removed_and_the_rest_is_graded(
+        self, agent: _Agent
+    ) -> None:
+        # The answer is about the delimiters themselves. The pair goes, whatever it meant.
+        text = "Write <<your note 42>> before the total, which is 7."
+        assert _split(text) == ("Write  before the total, which is 7.", text)
+        rest = _run(agent, text, Expectations(required_facts=["the total, which is 7"]))
+        assert _found(rest, "required_facts") == [True]
+        inside = _run(agent, text, Expectations(required_facts=["42"]))
+        assert _found(inside, "required_facts") == [False]
+
     def test_another_span_inside_a_span_is_part_of_it(self) -> None:
         assert _split("<<a [[note b>> c")[0] == "c"
 
