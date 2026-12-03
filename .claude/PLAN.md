@@ -1002,13 +1002,13 @@ policy. The report states what the records did find (`docs/FINDINGS.md`, "What t
 
 **Amended 2026-12-02.** Every finding in docs/FINDINGS.md has a two-command reproduction from this
 repository, or names exactly which figure cannot be reproduced and why. Of the
-14 rows that cannot be reproduced, 10 are limits of the commands: in 6 the tools compare pass and
+16 rows that cannot be reproduced, 10 are limits of the commands: in 6 the tools compare pass and
 fail, or count something else, and not the old figure; in 3 the script cannot replay Ollama or grade
 a saved report; in 1 the probe was run on today's code only. In 2 the setup or file was never
 committed. In 1 only tests show the fix. In 1 the findings are open or outside this repository, with
-no command given.
+no command given. In 2 the flaw is in our own suites.
 
-**The residue, as counted in `docs/FINDINGS.md` 5.2 at `3a8f931`: 14 rows.**
+**The residue, as counted in `docs/FINDINGS.md` 5.2: 16 rows** (14 at `3a8f931`; the S rows were added after).
 
 | Why it cannot be reproduced | Rows | Findings |
 |---|---|---|
@@ -1018,12 +1018,12 @@ no command given.
 | The setup or file was never committed | 2 | F47; A10 |
 | Tests only: no recorded run shows an effect | 1 | F5, F11, F37, parts of F54 and F56 |
 | Open or outside this repository, no command given | 1 | F8, F23, F25, F30, F43 to F46, F64, F65 |
+| A flaw in our own suites: edit deferred (S1, S2, S4, S5, S6), or fixed in run 2 (S3) | 2 | S1 to S6 |
 
 A finding can be in several rows.
 
-**IDs in neither section 5 nor 5.2, checked 2026-12-02:** F34 (fixed with F32 in `efbf016`, whose row
-measures that commit) and S1 to S6 (suite edits). A1 to A9, A11 to A13, F62 and F63 are in neither
-either, and have their commands in "What the agents did". This check was by ID, not by every figure.
+**Every F, S and A ID in the report, checked 2026-12-02,** is in section 5, in 5.2, or has its commands
+in "What the agents did". No P ID appears in it. This check was by ID, not by every figure.
 
 **This is a narrowing of the original line, not a completion of it.** It is recorded here so that the
 `[x]` cannot be read as "fully reproducible".

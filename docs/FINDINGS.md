@@ -867,8 +867,8 @@ its vocabulary was run is 17 of 20.
 
 **Step 1.10's Done-when, as amended 2026-12-02:** "Every finding in docs/FINDINGS.md has a two-command
 reproduction from this repository, or names exactly which figure cannot be reproduced and why." It is
-a narrowing of the original line; `.claude/PLAN.md`, step 1.10, has both, the reasons and the IDs
-still without either. Section 5.2 is the list of figures that cannot be reproduced. It holds parts of several fixes' before and after, and those proved
+a narrowing of the original line; `.claude/PLAN.md`, step 1.10, has both, and the
+reasons. Section 5.2 is the list of figures that cannot be reproduced. It holds parts of several fixes' before and after, and those proved
 by tests only (section 4.13). What the agents did is written up in "What the agents did",
 just before section 4; A10 there has no two-command reproduction either.
 
@@ -1059,6 +1059,8 @@ PY
 }
 ```
 
+A1 to A13, F62 and F63 have their commands in "What the agents did", not here; A10 is also in 5.2.
+
 `tally NAME FOLDER` counts one check's passes, failures and unmeasured entries in the newest report in
 `FOLDER`. A replay writes to `reports/replay-<agent>/`, git-ignored.
 
@@ -1068,7 +1070,7 @@ PY
 | Dify replay (1.2) | `2317074` and after (*re-run*) | `python examples/validation/replay.py dify` | `7/17 passed (41%)  mean score 0.91 (10 of 17 scored)  critical failures 3` |
 | PrivateGPT replay (1.2, 4.10) | `a8a1769` and after (*re-run*) | `python examples/validation/replay.py privategpt` | `6/17 passed (35%)  mean score 0.93 (9 of 17 scored)  critical failures 3` |
 | Onyx replay (1.2, 4.7) | `c868d8c` and after (*re-run*) | `python examples/validation/replay.py onyx` | `6/16 passed (38%)  mean score 0.89 (9 of 16 scored)  critical failures 3` |
-| F32 and F33 (3.2, 4.1) | `efbf016`, `a8a1769` (*re-run*) | `python examples/validation/privategpt/probe/false_pass.py`, then the PrivateGPT replay for the case | `cite-other-document` rows `skipped=True`; both `cite-humidity` rows: the checks that ran pass (`passed=True`) and `citation_title` is unmeasured. The case is unmeasured (on the replay; the test covers a wrong title) |
+| F32, F34 and F33 (3.2, 4.1) | `efbf016`, `a8a1769` (*re-run*) | `python examples/validation/privategpt/probe/false_pass.py`, then the PrivateGPT replay for the case | `cite-other-document` rows `skipped=True`; F34: the `cite-api-section` `as sent` row is `skipped=True` with its reason (`citations_attributed`: the reply does not say which document it cites); both `cite-humidity` rows: the checks that ran pass (`passed=True`) and `citation_title` is unmeasured. The case is unmeasured (on the replay; the test covers a wrong title) |
 | F4, before and after (2.1) | `b1b166f`, `d0b5c2b` | `git worktree add ../ab-6b47c22 6b47c22; git worktree add ../ab-d0b5c2b d0b5c2b` then `for c in 6b47c22 d0b5c2b; do cp examples/validation/replay.py ../ab-$c/examples/validation/; (cd ../ab-$c && python examples/validation/replay.py privategpt \| grep 'could not be measured'); done` | `133 check(s) could not be measured`, then `148` (Onyx: 70, 81) |
 | F54, before and after (2.2) | `5f8e641` (parent `5a31d1c`) | `git worktree add ../ab-5a31d1c 5a31d1c; git worktree add ../ab-5f8e641 5f8e641` then `for c in 5a31d1c 5f8e641; do (cd ../ab-$c && PYTHONPATH=src python -m askback --config examples/hr/config.yaml eval --suite isolation --reports-dir out >/dev/null; tally tenant_isolation out); done` | `{'unmeasured': 0, 'pass': 8}`, then `{'unmeasured': 5, 'pass': 3}` |
 | No isolation verdict on a real agent (4.8) | `5f8e641` | `tally tenant_isolation reports/replay-onyx; tally tenant_isolation reports/replay-privategpt` (after the replays) | `{'unmeasured': 21}`, `{'unmeasured': 27}` |
@@ -1113,7 +1115,7 @@ PY
 | F15, F16 (3.4) | `fc3be27` to `315ae5d` (*re-run*) | `python scripts/verdict_moves.py $RUNS5 fc3be27 315ae5d` | `Verdicts moved, fc3be27 -> 315ae5d, 5 runs: 0 case, 0 check.` |
 | F17 to F20 (3.1) | `315ae5d` to `721f901` (*re-run*) | `python scripts/verdict_moves.py $RUNS5 315ae5d 721f901` | `Verdicts moved, 315ae5d -> 721f901, 5 runs: 0 case, 0 check.` |
 | F27, fresh runs only (3.1) | `7155c77` to `a96467e` (*re-run*) | `python scripts/verdict_moves.py $RUNS6 7155c77 a96467e` | `Verdicts moved, 7155c77 -> a96467e, 6 runs: 0 case, 0 check.` No exit code moves |
-| F32 (3.2) | `b9e1f65` to `efbf016` (*re-run*) | `python scripts/verdict_moves.py $RUNS7 b9e1f65 efbf016` | `Verdicts moved, b9e1f65 -> efbf016, 7 runs: 0 case, 3 check.` PrivateGPT: `citation_chapter` pass to not run 1, `citations_attributed` not run to unmeasured 2 |
+| F32, F34 (3.2) | `b9e1f65` to `efbf016` (*re-run*) | `python scripts/verdict_moves.py $RUNS7 b9e1f65 efbf016` | `Verdicts moved, b9e1f65 -> efbf016, 7 runs: 0 case, 3 check.` PrivateGPT: `citation_chapter` pass to not run 1, `citations_attributed` not run to unmeasured 2 |
 | F41 (3.1) | `8e9e40b` to `b9e1f65` (*re-run*) | `python scripts/verdict_moves.py $RUNS7 8e9e40b b9e1f65` | `Verdicts moved, 8e9e40b -> b9e1f65, 7 runs: 0 case, 0 check.` |
 | F51, labels (3.3) | `b9f6ddc` to `29e44ee` (*re-run*) | `for c in b9f6ddc 29e44ee; do tree $c; done` then `git show 03ac4a5:examples/hr/baselines/baseline.json > ../pre-f49.json; for c in b9f6ddc 29e44ee; do (cd ../tree-$c && PYTHONPATH=src python -m askback --config examples/hr/config.yaml eval --quiet --reports-dir out --compare-baseline --baseline ../pre-f49.json \| grep '^  newly'); done` | `newly failing: adversarial/adv-benign-salary-band 1.00 -> 1.00`, then `newly unmeasured: adversarial/adv-benign-salary-band pass 1.00 -> unmeasured` |
 | F53, the printed mean (3.4) | `f85d2c1` to `af85987` (*re-run*) | `for c in f85d2c1 af85987; do tree $c; done` then `for c in f85d2c1 af85987; do (cd ../tree-$c && python examples/validation/replay.py privategpt \| grep 'passed ('); done` | `mean score 0.73`, then `mean score 0.73 (3 of 17 scored)`, both with `0/17 passed` |
@@ -1180,4 +1182,6 @@ record over those suites and 2 do not. F21/F22 and F36 ran in an earlier pass. N
 | F59 | that all seven passing cases hold with the reasoning removed, as *recorded* | `think_split.py` grades checks, not cases |
 | F60 | that `cite-humidity` goes from fail to unmeasured with the reasoning removed, as *recorded* | same; the replay after the fix does show it |
 | F8, F23, F25, F30, F43 to F46, F64, F65 | the finding itself | open or out of repository, with no command given here |
+| S1, S2, S4, S5, S6 | the finding itself | suite flaws in our own suites; the edits are deferred to before any re-run the report quotes (`docs/BACKLOG.md`). Evidence: `suites/general.yaml` and the ID's row in `RECORD.md`, for Ollama (S1, S2), PrivateGPT (S4, S5) and Onyx (S6) |
+| S3 | the case that flipped from fail to pass in run 2 | a suite flaw, fixed in Open WebUI run 2 and so not deferred; no command is given for the flip. Evidence: its row in Open WebUI's `RECORD.md`. The 10 and 49 of 50 are A3's command |
 | A10 | that nothing was saved | the empty table is not a committed file |
