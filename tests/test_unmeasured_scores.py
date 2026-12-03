@@ -294,6 +294,45 @@ def test_an_unmeasured_part_adds_no_value_to_an_average(
     assert got == pytest.approx(sum(measured) / len(measured), abs=1e-4), aggregate.name
 
 
+def _judge_result(reference: str, reply: str, judge: Judge | None = None) -> EvalResult:
+    turn = Turn(user="q", expect=Expectations(reference_answer=reference))
+    return LLMJudgeEvaluator(judge=judge).evaluate(
+        TestCase(id="c", turns=[turn]), turn, ChatResponse(reply=reply, conversation_id="c")
+    )
+
+
+def test_reasoning_is_unmeasured_when_the_reference_has_no_figures() -> None:
+    """F55: it was given correctness's score, so correctness counted twice in the mean.
+
+    The case wrote no figure, so it did not ask for this, and the gap does not hold the turn.
+    """
+    result = _judge_result("Ask the help desk for a refund.", "The desk gives a refund in 3 days.")
+
+    scores = {c.name: c.score for c in result.checks}
+    assert set(scores) == {"correctness", "completeness", "clarity"}
+    assert "figures" in result.unmeasured["reasoning"]
+    assert result.score == pytest.approx(sum(scores.values()) / 3, abs=1e-3)
+    assert result.score != pytest.approx((sum(scores.values()) + scores["correctness"]) / 4, abs=1e-2)
+    assert "reasoning" not in result.declared_unmeasured
+
+
+@pytest.mark.parametrize(("reply", "expected"), [("It takes 30 days.", 0.5), ("It takes time.", 0.0)])
+def test_reasoning_is_still_scored_when_the_reference_has_figures(reply: str, expected: float) -> None:
+    result = _judge_result("Refunds take 30 days, up to $500.", reply)
+
+    scores = {c.name: c.score for c in result.checks}
+    assert scores["reasoning"] == expected
+    assert result.score == pytest.approx(sum(scores.values()) / 4, abs=1e-3)
+
+
+def test_reasoning_a_judge_left_out_still_holds_the_turn() -> None:
+    """Only the heuristic's lack of figures is something the case did not ask for."""
+    parts = [Part(1.0, measured=d != "reasoning") for d in DIMENSIONS]
+    result = _judge_result("No figures here.", "No figures here.", _Scores(parts, listed=False))
+
+    assert result.declared_unmeasured == ["reasoning"]
+
+
 def test_the_0_83_turn_does_not_pass() -> None:
     """The finding itself: a policy measured at 0.67 is under 0.7, whatever else was skipped."""
     results = _results(PARTS["the 0.83 turn"])

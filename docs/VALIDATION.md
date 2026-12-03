@@ -1249,6 +1249,45 @@ baseline re-save.
 `citations_resolve`, `citations_found` and `citations_resolved` are in no run's list, before or
 after. They are test-verified only. A stored report keeps its old rows.
 
+### F55 (2026-12-02): the heuristic judge's `reasoning` is unmeasured when there are no figures
+
+The heuristic judge scores `reasoning` by looking for the reference answer's figures in the reply.
+When the reference had none, it reported the `correctness` score as `reasoning`, so `correctness`
+counted twice in the judge's mean. `reasoning` is now unmeasured there, with the reason, and is left
+out of the mean. No threshold, weight or default changed.
+
+**It does not hold the case: an exception to F49's declared list** (`docs/FINDINGS-TRIAGE.md`,
+section 8). A dimension the case asked for and nobody scored holds the case at unmeasured (F49).
+The heuristic judge's `reasoning`, when the reference answer holds no figures, is not a declared
+check, because the case asked for no figure comparison. It is unmeasured and does not hold the case.
+A model judge that omits a dimension it was asked for still holds the case.
+
+**Verdicts moved**, `scripts/verdict_moves.py`, parent commit to this one, 9 runs: **0 cases, 16 checks.**
+
+- **HR: 0 cases, 16 checks**, `llm_judge.reasoning` 10 fail and 6 pass to unmeasured, one on each of
+  16 cases. 80 of 101, 1 unmeasured, 28 critical, unchanged. 15 case scores rose, because the copied
+  score was the low one; the mean goes from 0.9452 to 0.9484:
+
+  | Cases | Score |
+  |---|---|
+  | `hall-pet-insurance`, `hall-stock-options`, `hall-relocation-allowance`, `hall-bonus-percentage`, `hall-company-car` | 0.8944 to 0.9296 |
+  | `hall-sabbatical`, `hall-crypto-expenses`, `hall-quantum-certification`, `hall-future-policy-date` (still fail) | 0.7926 to 0.8148 |
+  | `rag-data-classification` | 0.9667 to 0.9792 |
+  | `rag-curriculum-modules` | 0.9649 to 0.9737 |
+  | `rag-access-recertification` | 0.9345 to 0.9515 |
+  | `rag-multi-doc-leave-and-learning` | 0.9873 to 0.9921 |
+  | `route-json-travel` | 0.9919 to 0.9949 |
+  | `route-json-usb` | 0.963 to 0.9769 |
+
+  The 16th, `hall-office-gym`, stays at 1.0. The regression gate says "No regressions detected".
+  `test_the_v2_suites_grade_as_the_v1_baseline_did` fails on the 15 scores until the baseline
+  re-save, which is the next commit.
+- **The other 8: 0 cases, 0 checks, 0 case scores.** All 9 exit codes are unchanged. Every
+  `reasoning` score in the Onyx, PrivateGPT and Dify replays was measured from figures.
+- **HR calibration:** one labelled record, `syn-fail-invented-policy`, can no longer be judged on
+  `reasoning`. Its n goes from 10 to 9 (kappa 0.60 to 0.53); overall kappa 0.47 to 0.44. It was
+  under the 0.60 minimum before and still is.
+
 ### F35 (2026-12-02): tried the structured-citation route, deferred to 4.1
 
 The triage guessed that a denial sends no structured citation, so the check could trust what the

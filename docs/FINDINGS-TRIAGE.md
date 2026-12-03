@@ -758,6 +758,11 @@ every `citation_existence` skip under `verify_citations`, and a judge dimension 
 groundedness under a `reference_answer`. `must_refuse` left unwritten now loads as "not written"
 rather than `false`, which is what lets the over-refusal check be told apart.
 
+**Exception, added 2026-12-02 (F55):** the heuristic judge's `reasoning` dimension, when the
+reference answer holds no figures, is not a declared check, because the case asked for no figure
+comparison. It is unmeasured and does not hold the case. A model judge that omits a dimension it
+was asked for still holds the case.
+
 **Measured before the fix** (fresh runs, the 8 suites of stage 1: demo, HR, toy, Socket.IO,
 python-adapter, custom-evaluator, Onyx and PrivateGPT replays): **1 passing case** held an
 unmeasured declared check, `adv-benign-salary-band` (HR). Two PrivateGPT cases held one
@@ -950,11 +955,11 @@ whether a filter held, and only what passed through it can show that.
 **Not in this class, noted:** the heuristic judge's `reasoning` dimension is set to its
 `correctness` score when the reference answer holds no figures, so a default stands in for a
 measurement (invariant 8's second sentence). It does not pass on an empty list, it copies a score,
-so it is not F54. Unscheduled.
+so it is not F54. It is F55 (section 13).
 
 ---
 
-## 13. F55: the heuristic judge's `reasoning` is a default, 2026-12-02. OPEN
+## 13. F55: the heuristic judge's `reasoning` is a default, 2026-12-02. Fixed
 
 Found while judging F54's class, and left out of it: nothing passes on an empty list here.
 
@@ -966,10 +971,10 @@ default must never stand in for the missing value"), and it is averaged into the
 beside the real one, so `correctness` may weigh in twice. The same class as F53: a number whose
 denominator is not what it appears to be.
 
-**Not fixed.** Recorded open, with no `src/` change. The fix is that `reasoning` is unmeasured
-when the reference has no figures (the judge already has `unmeasured` for a dimension with no
-score). It will move scores, and verdicts on any case whose turn passes or fails on the judge's
-mean; that is to be measured across the 8 suites when it is taken. No count is claimed here.
+**Fixed 2026-12-02**, as proposed: with no figures in the reference, `reasoning` is unmeasured and
+leaves the judge's mean. The gap does not hold the turn: the case wrote no figure, so it did not
+ask for the comparison. A model judge that leaves `reasoning` out still holds it. 0 case verdicts
+and 16 check verdicts moved over 9 runs, all in HR. `docs/VALIDATION.md`, "F55".
 
 ---
 

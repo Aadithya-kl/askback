@@ -836,9 +836,10 @@ the step resumes: F42 first, then F40 (which needs F42 before its 0.55 is judged
 *Unstaged, in 1.8: independent, any time, each with the test that proves it*
 
 - **F24**, **F39**. OPEN, 2026-12-02.
-- **F55** — *added 2026-12-02.* OPEN, not fixed. The heuristic judge copies its `correctness`
-  score into `reasoning` when the reference answer holds no numbers, so a default stands in for a
-  measurement (invariant 8, same class as F53). `docs/FINDINGS-TRIAGE.md` section 13.
+- **F55** — *added 2026-12-02. Fixed 2026-12-02.* The heuristic judge copied its `correctness`
+  score into `reasoning` when the reference answer holds no figures. `reasoning` is now unmeasured
+  there and leaves the judge's mean. Moved over 9 runs: 0 cases; 16 checks, all HR (10 fail, 6 pass,
+  to unmeasured). 15 HR case scores rose; the re-save is the next commit. `docs/VALIDATION.md`, "F55".
 - **F56** — *added 2026-12-02. Fixed 2026-12-02, `294d9aa`.* `expected_route` and `expected_intent` failed
   when the agent sent no route or intent; Decision 1 says error. Moved: PrivateGPT replay 1 case
   (fail → error) and 1 check; 0 in the other 7 suites. HR unchanged, no re-save.

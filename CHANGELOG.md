@@ -82,6 +82,10 @@ config key, an endpoint or a report field, and when it does the entry says so.
   and no manifest, or a reply in which nothing could be verified, the skipped result held a check
   row with `passed: false`. It is now an unmeasured check, with its reason and no row. The case
   outcome is the same. 0 verdicts moved in 9 runs; 5 failing-check rows became unmeasured.
+- **The heuristic judge reported `correctness` as `reasoning` (F55).** When the reference answer had
+  no figures, `reasoning` copied the `correctness` score, which counted twice in the mean. It is now
+  unmeasured and left out of the mean. 0 case verdicts and 16 check verdicts moved in 9 runs, all in
+  the HR example. **Scores can move on your suites**: re-save a baseline after you check the moves.
 - **A check passed on an empty list (F54).** `tenant_isolation` passed on a `retrieved` list sent
   empty: on Onyx, after its search timed out, "no cross-tenant documents retrieved" was true of
   nothing and said nothing about the ACL. It is now unmeasured, with a reason distinct from no

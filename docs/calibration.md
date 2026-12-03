@@ -113,8 +113,8 @@ refused by name. A typo in a label would otherwise be a label that was never rea
 
 A dimension the human did not label is left out of the statistics, never assumed
 acceptable. So is a label the judge could not score: the heuristic judge cannot judge
-`groundedness` without retrieved passages and an `answered` status, so that dimension's `n`
-is smaller, and the command logs which records were left out.
+`groundedness` without retrieved passages and an `answered` status, or `reasoning` when the
+reference answer has no figures, so that dimension's `n` is smaller, and the command logs which records were left out.
 
 ## What invalidates a calibration
 

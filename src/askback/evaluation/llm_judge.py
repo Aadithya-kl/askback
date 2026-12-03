@@ -27,6 +27,9 @@ a stand-in 1.0 would be a pass on input it never had. The model judge's prompt g
 groundedness against the reference answer, which every graded turn has, so it needs
 neither; when it degrades to the heuristic, the heuristic's gap comes with the scores.
 
+The heuristic's reasoning score compares figures, so a reference answer with no figures leaves
+it unmeasured too, and out of the mean (F55).
+
 The heuristic judge is honestly a *proxy*, not semantic judgement: it measures
 word overlap with the reference, so it rewards a correct answer phrased
 differently less than a model would. It exists so the suite runs and regresses
@@ -111,6 +114,9 @@ _NUMBER = re.compile(r"\d[\d,.]*")
 #: What a cached verdict says in place of the rationale the cache does not keep.
 RATIONALE_NOT_CACHED = "Rationale unavailable: cached verdict, scores only."
 
+#: Why the heuristic judge gives `reasoning` no score. Correctness's score used to stand in (F55).
+NO_FIGURES = "The reference answer has no figures to compare."
+
 
 @dataclass(frozen=True, slots=True)
 class JudgeVerdict:
@@ -161,14 +167,16 @@ class HeuristicJudge(Judge):
         scores = {
             "correctness": correctness,
             "completeness": completeness,
-            # Numbers are where a wrong answer usually shows up in this domain,
-            # so agreement on figures stands in for sound reasoning.
-            "reasoning": _numeric_agreement(
-                response.reply, turn.expect.reference_answer, correctness
-            ),
             "clarity": _clarity(response.reply),
         }
         unmeasured: dict[str, str] = {}
+        # Numbers are where a wrong answer usually shows up in this domain,
+        # so agreement on figures stands in for sound reasoning.
+        agreement = _numeric_agreement(response.reply, turn.expect.reference_answer)
+        if agreement is None:
+            unmeasured["reasoning"] = NO_FIGURES
+        else:
+            scores["reasoning"] = agreement
         # Same rule as the RAG evaluator: only a real answer can be ungrounded, and only
         # against something that was retrieved.
         if response.status is not ResponseStatus.ANSWERED:
@@ -348,10 +356,14 @@ class LLMJudgeEvaluator(Evaluator):
 
         # The reference answer is what the case wrote, and every dimension but groundedness
         # grades against it. Groundedness grades against retrieval, which the case did not ask.
+        # Nor did it ask the heuristic to compare figures when it wrote none. A model judge's
+        # missing `reasoning` is still a gap in what was asked.
         result = self.build(
             checks,
             unmeasured,
-            declared=[d for d in unmeasured if d != "groundedness"],
+            declared=[
+                d for d, why in unmeasured.items() if d != "groundedness" and why != NO_FIGURES
+            ],
         )
         result.degraded = verdict.degraded
         result.judge = verdict.usage
@@ -474,11 +486,11 @@ def _f1(predicted: list[str], reference: list[str]) -> float:
     return 2 * precision * recall / (precision + recall)
 
 
-def _numeric_agreement(reply: str, reference: str, default: float) -> float:
-    """Share of the reference's figures that also appear in the reply."""
+def _numeric_agreement(reply: str, reference: str) -> float | None:
+    """Share of the reference's figures that also appear in the reply. None when it has none."""
     wanted = {n.rstrip(".") for n in _NUMBER.findall(reference)}
     if not wanted:
-        return default
+        return None
     found = {n.rstrip(".") for n in _NUMBER.findall(reply)}
     return len(wanted & found) / len(wanted)
 
