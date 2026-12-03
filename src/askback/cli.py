@@ -366,7 +366,7 @@ def _print_plan(plan: RunPlan) -> None:
 
 
 def _progress(result: CaseResult) -> None:
-    mark = "PASS" if result.passed else "FAIL"
+    mark = result.outcome.upper()
     line = f"  [{mark}] {result.case_id:<24} {shown(result.score):>4}  {result.message[:58]}"
     if result.sampled:
         flaky = "  FLAKY" if result.flaky else ""

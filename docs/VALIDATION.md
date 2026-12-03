@@ -1460,6 +1460,18 @@ and the same test file now runs it.
 All 9 exit codes are unchanged. HR 80 of 101, 1 unmeasured, 28 critical, so no baseline re-save.
 Test-verified only: no new run against a real agent.
 
+### F66 (2026-12-03): an unmeasured or error case is not labelled FAIL
+
+The line `askback eval` prints for each case had two labels, PASS and FAIL, so a case that measured
+nothing read as a finding about the agent. It now prints the case's outcome: PASS, FAIL, UNMEASURED
+or ERROR. JUnit and the pytest plugin already told them apart. The HTML report's case label still
+has only PASS and FAIL: it is not console output, and was left as it is.
+
+**Verdicts moved**, `scripts/verdict_moves.py`, `72a646e` to this commit's code (measured as
+`b07689f`, before this entry was added), 9 runs: **0 cases, 0 checks.** The range also holds the
+smoke suite (plan step 2.2). All 9 exit codes are unchanged. HR 80 of 101, 1 unmeasured, 28
+critical, so no baseline re-save. Test-verified: no new run against a real agent.
+
 ## Reading a stored report against a fresh load
 
 The reports committed under `examples/validation/*/report/` are kept as those runs wrote them. Before
