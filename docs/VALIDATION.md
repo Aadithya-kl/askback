@@ -1487,6 +1487,27 @@ do not use JUnit or the pytest plugin, so the change there is covered by its tes
 smoke suite (plan step 2.2). All 9 exit codes are unchanged. HR 80 of 101, 1 unmeasured, 28
 critical, so no baseline re-save. Test-verified: no new run against a real agent.
 
+### F44 (2026-12-03): a session id the agent issues can be sent back
+
+Onyx and Dify create the session id themselves, so askback could not continue a conversation with
+either. `agent.conversation: {state: server_issued}` now reads the id from a reply and sends it with
+the next message. A later reply is graded only if it returns the same id; otherwise it is unmeasured
+and nothing more is sent.
+
+**What was shown:** tests over a real socket, on our own server (`examples/issued-session-agent`).
+They check what the server received. Four deliberate breaks of the code (the gap ignored by the
+adapter, the gap ignored by the runner, a different id accepted, the id not sent) each made tests fail.
+
+**What was not shown: any effect on a real agent.** The recorded wires hold no conversation that
+askback carried. Where a later turn was recorded, something other than askback's
+adapter supplied the id. Multi-turn on Onyx and
+Dify is still unmeasured until a live run. `examples/validation/dify/config.multiturn.yaml` is ready
+and has never been run. The Dify suite is unchanged.
+
+**Verdicts moved**, `scripts/verdict_moves.py`, `824bfd7` to `0640e55`, 9 runs: **0 cases, 0 checks**,
+and no exit code changed. HR 80 of 101, 1 unmeasured, 28 critical. No config in those runs declares
+`server_issued`, so this shows nothing else moved, not that the feature works.
+
 ## Reading a stored report against a fresh load
 
 The reports committed under `examples/validation/*/report/` are kept as those runs wrote them. Before

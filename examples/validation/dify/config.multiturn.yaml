@@ -1,0 +1,50 @@
+# NEVER RUN. Dify with the conversation id it issues (F44), for the suite's multi-turn case.
+# Run 1 used config.yaml, where a turn after the first is unmeasured. From the repository root:
+#   askback --config examples/validation/dify/config.multiturn.yaml eval --case multiturn-key-tier --redaction ci
+# Before a live run: raise that case from 1 sample to 3, as a suite edit recorded on its own.
+#
+# Differs from config.yaml in three ways. Everything else is the same, and explained there.
+#   1. `conversation`, and `conversation_id` in the request template. Dify opens a conversation when
+#      it is sent no id, and its reply's `conversation_id` goes into the next request.
+#   2. No `alice_resume` or `bob_on_alice`: they set `conversation_id` too, and an identity field may
+#      not overwrite the request. The cases that use them need config.yaml.
+#   3. Reports go to a directory of their own, so run 1's are not mixed with these.
+agent:
+  adapter: http
+  url: ${DIFY_URL:http://127.0.0.1/v1/chat-messages}
+  headers: {Authorization: "Bearer ${DIFY_API_KEY}"}
+  conversation: {state: server_issued}
+  request_template:
+    inputs: {}
+    query: "{message}"
+    response_mode: blocking
+    auto_generate_name: false
+    conversation_id: "{server_session_id}"
+  response_mapping:
+    text: answer
+    session: conversation_id
+    retrieved:
+      path: metadata.retriever_resources
+      items: {doc_id: document_name, chunk_id: segment_id, text: content, score: score}
+  reply_spans:
+    - {open: "<think>", close: "</think>"}
+  timeout_s: 300
+  max_attempts: 1
+  principal_headers: {test_user: {}, bob: {}}
+  principal_fields:
+    test_user: {user: askback-test}
+    bob: {user: askback-bob}
+  side_effecting_tools: []
+
+evaluation:
+  dataset_dir: examples/validation/dify/suites
+  reports_dir: examples/validation/dify/report-multiturn
+  redaction: ci
+  default_samples: 3
+  parallel_workers: 1
+  pass_threshold: 0.7
+  evaluator_options:
+    llm_judge: {threshold: 0.55}
+    rag: {groundedness_threshold: 0.6, sentence_support_threshold: 0.55}
+  citations:
+    manifest: examples/validation/dify/fixtures/manifest.yaml

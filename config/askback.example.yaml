@@ -27,6 +27,11 @@ agent:
   # unmeasured, because their reply may never have seen what came before.
   # conversation: {state: server}
   #
+  # An agent that issues its own session id (http adapter only): also set response_mapping.session
+  # to where a reply carries the id, and send it as the whole value of a request_template key,
+  # "{server_session_id}".
+  # conversation: {state: server_issued}
+  #
   # An agent that keeps NO sessions and expects the conversation in each request (http
   # adapter only): declare its shape instead. All six settings are required, none guessed.
   # `request_template` then holds everything else, and needs {message} only when

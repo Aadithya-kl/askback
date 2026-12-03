@@ -163,6 +163,7 @@ tools/           probe_agent.py: a STANDALONE single file (imports nothing from 
 config/          askback.example.yaml: the template to copy for your own agent
 examples/hr/     the HR example: config, datasets (101 cases), corpus, intents, baseline, calibration
 examples/        toy-agent (HTTP), socketio-agent (a Flask-SocketIO example with a login hook),
+                 issued-session-agent (an agent that issues its session ids),
                  python-adapter, custom-evaluator
 docs/            quickstart, first-suite, adapters, evaluators, calibration, cost,
                  HR-COUPLING-AUDIT.md, BACKLOG.md (deferred work and why)

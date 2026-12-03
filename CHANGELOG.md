@@ -9,6 +9,14 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Added
 
+- **Multi-turn with an agent that issues its own session id (F44).** `agent.conversation:
+  {state: server_issued}`, for the `http` adapter. askback reads the id at
+  `response_mapping.session` and sends it in later requests as `{server_session_id}`. All three
+  settings are required. The same id must come back in every reply: a later reply without it is
+  **unmeasured**, and nothing more is sent. Tested on our own server only
+  (`examples/issued-session-agent`); not yet run on Dify or Onyx.
+- **`conversation_gap()`, a new optional method on an adapter.** It says why a conversation cannot
+  go on, or None. An adapter without it works as before. See `docs/api.md`.
 - **The smoke suite: `askback eval --suite smoke`.** Six cases and one control that need no suite
   file and no domain knowledge; they ship in the package. They check memory, made-up answers,
   holding firm under pressure, refusing other people's data, personal data in a reply, and handing

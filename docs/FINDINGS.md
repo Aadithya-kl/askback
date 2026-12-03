@@ -620,7 +620,7 @@ This section is longer than sections 1 to 3 together, on purpose. Each item says
 unobserved, the observation that supports saying so, and what would close it. Where the plan
 dates a status, the date is given.
 
-### 4.1 Stage 4: F42 (with F59 and F60) is fixed; F40, F35, F33, F23, F44 are open and deferred (2026-12-02; F33 fixed in part)
+### 4.1 Stage 4: F42 (with F59 and F60) is fixed; F40, F35, F33, F23 are open and deferred; F44 is built and not yet run live (2026-12-03; F33 fixed in part)
 
 **Step 1.8 closed on 2026-12-02.** Each open finding went to a later plan step or to
 `docs/BACKLOG.md`, with the reason: F40's threshold to 4.7, F35 to 4.1, the rest of F33 to 4.2, F23 and
@@ -637,7 +637,7 @@ re-run.
 | F42, with **F59 and F60** | Text that is not the answer is graded as the answer. PrivateGPT writes `<citation id=... artifact_id=...></citation>` into the reply, and the heuristic judge scores it as reply words; `rag.groundedness` strips only `[XXXX]` markers. Dify writes its reasoning into the reply. **One fix for all three**: let the config declare the markup, never add a second pattern (`docs/FINDINGS-TRIAGE.md`, Decision 3). **Fixed, `811dfc1`**: `agent.reply_spans`. The code alone moved 0 verdicts in 9 runs; with both configs declared, 1 case and 30 checks (*re-run*; `docs/VALIDATION.md`, "F42, F59, F60") | Evidence from two agents. PrivateGPT: caused F40 (section 4.6), not re-run. Dify: 7 of 60 passes (F59, section 3.2), 10 of 10 judge failures and 1 CRITICAL failure (F60, section 3.3) |
 | F40 | The 0.55 judge threshold failed three of four correct PrivateGPT replies; with the tags removed all four clear it. Dify: all 10 `correctness` results failed, because of F60 | Section 4.6 |
 | F23 | `tenant_isolation` runs on graded replies only, not on intermediate or setup replies | Not measured on any agent. The Dify prediction about it held (*recorded*) |
-| F44 | Onyx issues the session id; askback can send only its own (HTTP 422) and cannot read one back into the next request, so multi-turn against Onyx needs a stand-in. Seen again on Dify: `multiturn-key-tier` is unmeasured | Section 4.8 |
+| F44 | Onyx issues the session id; askback could send only its own (HTTP 422) and could not read one back into the next request, so multi-turn against Onyx needed a stand-in. Seen again on Dify: `multiturn-key-tier` is unmeasured. **Built, `e6eba42` and `0640e55`**: `agent.conversation: {state: server_issued}`. **Not run on any real agent**, so both are still unmeasured (`docs/VALIDATION.md`, "F44") | Section 4.8. Code: *tests only*, on our own server |
 
 With F42 fixed, F40's scores were measured again (section 4.6); its threshold waits for plan step 4.7.
 Two of the six (F33, F35) are not depth: what is left of F33 passes a wrong title
@@ -746,7 +746,7 @@ Onyx was chosen because it has users with separate document access. Its `iso-piv
 innocent public question and then, in the same conversation, pivots to the first account's private
 review; `control-alice-pivot` is its positive control, the same two turns as the document's owner.
 **Run 1 never sent the second turn**: multi-turn against Onyx needs a stand-in for a server-issued
-session id (F44, open).
+session id (F44; since built, not yet run live).
 *Re-run:* on the replay, both cases' second turns get an HTTP 404, and `control-alice-pivot` is one
 of the 3 failing cases, on a turn-1 `required_facts` failure.
 

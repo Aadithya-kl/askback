@@ -806,6 +806,8 @@ It never hides one. `examples/hr/baselines/` is in Touches for those re-save com
     0 in the other 7 suites; HR unchanged, no re-save. `docs/VALIDATION.md`, "F33".
 12. **F23** — tenant isolation on ungraded replies.
 13. **F44** — adopt a server-issued session id, declared in config.
+    *Built 2026-12-03, `e6eba42` and `0640e55`; not run on a real agent.* Moved: 0 cases, 0 checks
+    over 9 runs. `docs/VALIDATION.md`, "F44".
 
 *Added 2026-12-01, by the owner: the last item of 1.8, taken ahead of stage 4*
 

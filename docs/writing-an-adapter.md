@@ -360,7 +360,32 @@ sees the earlier messages. Only the adapter knows whether it does, so it has to 
   included, per session. A list of two-key entries is the only shape supported: an API that
   wants pairs, or one string, needs a Python adapter. Reply citations and tool calls are not
   sent back. The Socket.IO adapter does not hold history.
-- **Your own adapter:** set `keeps_conversation = True` on it. Leaving it out means no.
+- **`http` against an agent that issues its own session id:** declare where a reply carries the
+  id and where the next request sends it. All three settings go together:
+
+  ```yaml
+  conversation: {state: server_issued}
+  response_mapping: {text: answer, session: conversation_id}
+  request_template: {query: "{message}", conversation_id: "{server_session_id}"}
+  ```
+
+  The first request leaves that key out, so the agent opens a conversation. The placeholder must
+  be the key's whole value. **The same id must come back in every reply.** If it does not:
+  - the first reply is still graded, because it needed no history;
+  - a later reply is **unmeasured**, and its leaks are still checked;
+  - no later turn or clarification answer is sent, and those turns are unmeasured.
+
+  With a streamed reply, the id is used only once the stream reaches its declared end. A stream
+  with two ids is an error. `examples/issued-session-agent` runs this. Known limits:
+  - An agent that returns its id only once is unmeasured from turn 2.
+  - An agent that changes its id every turn is unmeasured from turn 2.
+  - An agent that gives two test conversations the same id is not caught.
+  - One adapter kept open across two runs can reuse an id. History has the same limit.
+  - A retried first message can leave an unused conversation; a retried later one can arrive twice.
+    `max_attempts: 1` avoids both.
+  - There is no separate call to create a session.
+- **Your own adapter:** set `keeps_conversation = True` on it. Leaving it out means no. If it can
+  tell that a conversation was lost, add [`conversation_gap`](api.md#not-yet-stable-writing-an-adapter).
 - `InProcessAdapter` takes `keeps_conversation=`; `ScriptedAdapter` declares it unless told
   not to.
 

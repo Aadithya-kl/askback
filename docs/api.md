@@ -142,6 +142,21 @@ in `full_text` too**: the leak checks read `full_text`, and `sent_beside` only s
 not the answer. **`leak_text`** was added with it, also empty by default: whole frames sent beside the
 reply, which only the leak checks read.
 
+**One optional method was added for session ids the agent issues** (F44): `conversation_gap`. An
+adapter without it needs no change.
+
+```python
+def conversation_gap(self, *, session_id: str, principal: str) -> str | None: ...
+```
+
+Return None if the conversation can go on, or the reason it cannot, in words. The reason is logged
+and shown in reports, so leave session ids out of it. Only None means there is no gap. The runner
+asks before and after every message except a session's first, and only if `keeps_conversation` is
+True:
+
+- a gap **before** a message: it is not sent, and its turn is unmeasured;
+- a gap **after** a later reply: the reply is unmeasured, and its leaks are still checked.
+
 Passing `adapter=` to `evaluate` is supported; **the shape of that object is not promised.**
 This includes `AgentAdapter`, `ScriptedAdapter`, `InProcessAdapter`, `ChatResponse` and the
 types inside it.
