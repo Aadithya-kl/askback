@@ -202,8 +202,15 @@ function passPill(passed, label) {
   return el('span', { class: `pill ${passed ? 'pass' : 'fail'}` }, label || (passed ? 'pass' : 'fail'));
 }
 
+/** A case's outcome, named. Error and unmeasured are not failures. Mirrors CaseResult.outcome. */
+function outcomePill(item) {
+  const label = item.error ? 'ERROR' : item.unmeasured ? 'UNMEASURED' : item.passed ? 'PASS' : 'FAIL';
+  const tone = { PASS: 'pass', FAIL: 'fail' }[label] || 'warn';
+  return el('span', { class: `pill ${tone}` }, `${label} ${fmt.score(item.score)}`);
+}
+
 /* Exported onto window for panels.js and app.js. */
 Object.assign(window, {
   el, mount, $, api, fmt, toast, guard, withBusy,
-  statCard, scoreBar, kvRow, dataTable, emptyState, passPill,
+  statCard, scoreBar, kvRow, dataTable, emptyState, passPill, outcomePill,
 });

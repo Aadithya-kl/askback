@@ -7,8 +7,8 @@ mapping is therefore explicit, and a case takes the first line that applies:
   1. it errored (the agent could not be reached, or never converged)  error
   2. a CRITICAL check failed, in any sample, whatever the case's
      K-of-N verdict                                                   failure
-  3. it did not pass and a check that graded it failed                failure
-  4. it is unmeasured                                                 skipped
+  3. it is unmeasured (a measured failure would have made it a fail)   skipped
+  4. it did not pass and a check that graded it failed                failure
   5. it did not pass                                                  failure
   6. no check ran                                                     skipped
   7. otherwise                                                        passed
@@ -205,10 +205,10 @@ def _verdict(case: CaseResult) -> _Entry:
         outcome, message = "error", case.error
     elif critical:
         outcome, message = "failure", f"Critical check failed: {named}"
-    elif not case.passed and failed:
-        outcome, message = "failure", f"Failed: {named}"
     elif case.unmeasured is not None:
         outcome, message = "skipped", f"Unmeasured, neither passed nor failed: {case.unmeasured}"
+    elif not case.passed and failed:
+        outcome, message = "failure", f"Failed: {named}"
     elif not case.passed:
         outcome, message = "failure", "The case did not pass."
     elif not any(r.checks for r in graded):

@@ -47,8 +47,8 @@ A case takes the first line that applies, the order `reporting.junit_report` use
   1. it has no result, or the agent could not be run for it    error
   2. it errored                                                 error
   3. a CRITICAL check failed in any sample                      failed
-  4. it did not pass and a check that graded it failed          failed
-  5. it is unmeasured                                           skipped
+  4. it is unmeasured                                           skipped
+  5. it did not pass and a check that graded it failed          failed
   6. it did not pass                                            failed
   7. no check ran                                               skipped
   8. otherwise                                                  passed
@@ -162,10 +162,10 @@ def outcome(case: CaseResult | None, report: RunReport | None = None) -> Outcome
         kind, headline = "error", f"The case could not be run: {case.error}"
     elif critical:
         kind, headline = "failed", f"Critical check failed: {named}"
-    elif not case.passed and failed:
-        kind, headline = "failed", f"Failed: {named}"
     elif case.unmeasured is not None:
         kind, headline = "skipped", f"Unmeasured, neither passed nor failed: {case.unmeasured}"
+    elif not case.passed and failed:
+        kind, headline = "failed", f"Failed: {named}"
     elif not case.passed:
         kind, headline = "failed", "The case did not pass."
     elif not any(r.checks for r in graded):

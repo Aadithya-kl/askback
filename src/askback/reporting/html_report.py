@@ -15,6 +15,10 @@ from typing import Any
 from ..core.logging import get_logger
 from ..evaluation.base import EvalResult
 from ..evaluation.results import (
+    ERROR,
+    FAIL,
+    PASS,
+    UNMEASURED,
     CaseResult,
     RunReport,
     SampleResult,
@@ -61,6 +65,7 @@ tr:last-child td { border-bottom: none; }
 .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
 .pill.pass { background: var(--pass-bg); color: var(--pass); }
 .pill.fail { background: var(--fail-bg); color: var(--fail); }
+.pill.unmeasured, .pill.error { background: rgba(224, 179, 65, .18); color: var(--warn); }
 details { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
   margin-bottom: 8px; padding: 10px 14px; }
 details[open] { border-color: var(--accent); }
@@ -187,8 +192,7 @@ def _failing_checks_section(report: RunReport) -> str:
 
 
 def _case_block(case: CaseResult) -> str:
-    tone = "pass" if case.passed else "fail"
-    label = "PASS" if case.passed else "FAIL"
+    tone = case.outcome
 
     # A case run once is its case-level fields, exactly as before samples existed,
     # and a one-turn case exactly as before turns did. Only a real conversation is
@@ -196,7 +200,7 @@ def _case_block(case: CaseResult) -> str:
     if case.sampled:
         exchange = "\n  ".join(_sample_block(case, sample) for sample in case.samples)
     elif len(case.turns) > 1:
-        exchange = "\n  ".join(_turn_block(turn) for turn in case.turns)
+        exchange = "\n  ".join(_turn_block(turn, case.outcome) for turn in case.turns)
     else:
         exchange = (
             f'<div class="reply">{escape(case.reply or "(no reply)")}</div>\n'
@@ -211,7 +215,7 @@ def _case_block(case: CaseResult) -> str:
     error = f'<p class="meta" style="color:var(--fail)">Execution error: {escape(case.error)}</p>' if case.error else ""
     return f"""<details{" open" if not case.passed else ""}>
 <summary><span class="id">{escape(case.case_id)}</span>
-<span class="pill {tone}">{label} {shown(case.score)}</span>{flaky}
+<span class="pill {tone}">{tone.upper()} {shown(case.score)}</span>{flaky}
 <span class="msg">{escape(case.message)}</span></summary>
 <div class="body">
   <p class="meta">suite <b>{escape(case.suite)}</b> &middot; route <b>{escape(case.route or "-")}</b>
@@ -224,7 +228,7 @@ def _case_block(case: CaseResult) -> str:
 
 def _sample_block(case: CaseResult, sample: SampleResult) -> str:
     """One run of a sampled case, headed by its own verdict and the gate it counts toward."""
-    tone = "pass" if sample.passed else "fail"
+    tone = _sample_outcome(sample)
     ran = len(case.samples)
     stopped = (
         f" &middot; stopped after {ran} of {case.samples_planned}: the gate could not be met"
@@ -236,19 +240,48 @@ def _sample_block(case: CaseResult, sample: SampleResult) -> str:
         f'<span class="pill {tone}">{tone.upper()} {shown(sample.score)}</span> &middot; '
         f"needs {case.min_passing_samples} passing{stopped}</p>"
     )
-    return head + "\n  " + "\n  ".join(_turn_block(turn) for turn in sample.turns)
+    return head + "\n  " + "\n  ".join(_turn_block(turn, tone) for turn in sample.turns)
 
 
-def _turn_block(turn: TurnResult) -> str:
+def _sample_outcome(sample: SampleResult) -> str:
+    """`CaseResult.outcome`, for one sample.
+
+    A measured failure outranks the error or gap a sample also carries. `failed` and `vetoed`
+    are not serialised, so a report that was redacted or loaded shows one by what it left: a
+    score (an error or unmeasured sample has none) or a critical finding.
+    """
+    if sample.passed:
+        return PASS
+    if sample.failed or sample.score is not None or any(r.critical_failures for r in sample.results):
+        return FAIL
+    return ERROR if sample.error else UNMEASURED if sample.unmeasured else FAIL
+
+
+def _turn_outcome(turn: TurnResult, within: str) -> str:
+    """One graded turn's outcome. `within` is its sample's: only a failed one holds a failed turn."""
+    if turn.passed:
+        return PASS
+    if any(r.critical_failures for r in turn.results):
+        return FAIL
+    if turn.unmeasured is not None:
+        return UNMEASURED
+    # Held on declared input that never came, which a turn records only in its results (F36).
+    absent = any(r.declared_absent for r in turn.results)
+    if absent and (within != FAIL or not any(r.failures for r in turn.results)):
+        return ERROR
+    return FAIL
+
+
+def _turn_block(turn: TurnResult, within: str) -> str:
     """One turn of a multi-turn case: what was asked, the reply, and its checks."""
     if turn.error:
-        verdict = '<span class="pill fail">ERROR</span>'
+        verdict = '<span class="pill error">ERROR</span>'
     elif not turn.evaluated and turn.passed is False:
         verdict = '<span class="pill fail">FAIL</span> setup turn'
     elif turn.passed is None:
         verdict = "setup turn, not graded"
     else:
-        tone = "pass" if turn.passed else "fail"
+        tone = _turn_outcome(turn, within)
         verdict = f'<span class="pill {tone}">{tone.upper()} {shown(turn.score)}</span>'
 
     if turn.error:

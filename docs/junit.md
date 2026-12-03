@@ -15,7 +15,7 @@ exception, or an agent's reply, is written as it came, and can hold a path. Adde
 | JUnit | askback |
 |---|---|
 | passed | the case passed, at least one check ran, and no critical check failed |
-| `failure` | a critical check failed in any sample, a graded check failed in a case that did not pass, or the case did not pass for another measured reason |
+| `failure` | a critical check failed in any sample, a graded check failed in a case that did not pass and is not unmeasured, or the case did not pass for another measured reason |
 | `error` | the case could not be run (agent unreachable, never converged), or the run is incomplete or empty |
 | `skipped` | **not measured**: the case could not be judged, or no check ran |
 

@@ -13,13 +13,13 @@ from typing import Any
 
 from ..core.errors import AskbackError
 from ..core.logging import get_logger
-from ..evaluation.results import NOT_MEASURED, RunReport, rounded
+from ..evaluation.results import FAIL, NOT_MEASURED, RunReport, rounded
 from .redaction import DEFAULT_MODE, redacted
 
 log = get_logger(__name__)
 
 _CASE_HEADERS = [
-    "case_id", "suite", "passed", "score", "route", "status", "risk",
+    "case_id", "suite", "passed", "outcome", "score", "route", "status", "risk",
     "latency_ms", "message", "reply", "tags", "error",
 ]
 _CHECK_HEADERS = [
@@ -86,11 +86,12 @@ def write_excel(report: RunReport, path: str | Path, *, redaction: str = DEFAULT
     style_header(cases_sheet, _CASE_HEADERS)
     for case in report.cases:
         cases_sheet.append([
-            case.case_id, case.suite, case.passed, rounded(case.score), case.route,
+            case.case_id, case.suite, case.passed, case.outcome, rounded(case.score), case.route,
             case.status, case.risk, case.latency_ms, case.message, case.reply,
             ", ".join(case.tags), case.error or "",
         ])
-        if not case.passed:
+        # `passed` is False for an unmeasured or error case too; only a failure is a finding.
+        if case.outcome == FAIL:
             for cell in cases_sheet[cases_sheet.max_row]:
                 cell.fill = fail_fill
 
@@ -110,7 +111,7 @@ def write_excel(report: RunReport, path: str | Path, *, redaction: str = DEFAULT
 
     for sheet, widths in (
         (summary_sheet, [28, 60]),
-        (cases_sheet, [22, 14, 9, 8, 16, 12, 8, 11, 52, 70, 18, 24]),
+        (cases_sheet, [22, 14, 9, 13, 8, 16, 12, 8, 11, 52, 70, 18, 24]),
         (checks_sheet, [22, 14, 14, 24, 9, 8, 10, 80]),
     ):
         for index, width in enumerate(widths, start=1):

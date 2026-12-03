@@ -1464,8 +1464,23 @@ Test-verified only: no new run against a real agent.
 
 The line `askback eval` prints for each case had two labels, PASS and FAIL, so a case that measured
 nothing read as a finding about the agent. It now prints the case's outcome: PASS, FAIL, UNMEASURED
-or ERROR. JUnit and the pytest plugin already told them apart. The HTML report's case label still
-has only PASS and FAIL: it is not console output, and was left as it is.
+or ERROR. JUnit and the pytest plugin already told them apart, except as below.
+
+**The other formats**, same day, in a later commit:
+
+- **HTML:** case, sample and turn labels now say PASS, FAIL, UNMEASURED or ERROR. A graded turn that
+  measured nothing read FAIL. Its summary cards still count every case that did not pass under
+  "Failed", as the JSON summary's `failed` does.
+- **Excel:** the Cases sheet has an `outcome` column after `passed`, and only a fail is red.
+- **JUnit and the pytest plugin:** an unmeasured case that kept a failed non-critical check from a
+  lost sample (it passed on its quota, then its control did not pass) read as a failure. It is now skipped.
+  A failed critical check still reads as a failure.
+- **Dashboard:** the same labels as HTML. No test runs its JavaScript.
+- **Markdown and SARIF:** unchanged. Markdown labels no case; SARIF already told them apart.
+
+`scripts/verdict_moves.py` for that commit against its parent (`27eec7c`; measured as `117dc42`,
+before this paragraph was added), 9 runs: **0 cases, 0 checks**, and no exit code changed. Those runs
+do not use JUnit or the pytest plugin, so the change there is covered by its test only.
 
 **Verdicts moved**, `scripts/verdict_moves.py`, `72a646e` to this commit's code (measured as
 `b07689f`, before this entry was added), 9 runs: **0 cases, 0 checks.** The range also holds the

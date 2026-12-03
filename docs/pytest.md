@@ -42,8 +42,8 @@ askback gates: A gate failed (exit 1).
 |---|---|
 | has no result, or could not be run | **error** |
 | failed a CRITICAL check, in any sample | **failed**, whatever its K-of-N quota |
+| is unmeasured (the agent asked something the suite has no answer for, or its control did not pass) | **skipped** |
 | did not pass, with failing checks | **failed**, naming them |
-| is unmeasured (the agent asked something the suite has no answer for) | **skipped** |
 | ran no check at all | **skipped** |
 | passed | **passed**, with warnings for anything below |
 

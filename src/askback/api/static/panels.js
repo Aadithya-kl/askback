@@ -448,7 +448,7 @@ const EvaluationPanel = {
           class: 'case-head',
           onClick: () => { body.hidden = !body.hidden; },
         },
-          passPill(c.passed, `${c.passed ? 'PASS' : 'FAIL'} ${fmt.score(c.score)}`),
+          outcomePill(c),
           el('span', { class: 'case-id' }, c.case_id),
           el('span', { class: 'case-msg' }, c.message)),
         body);
@@ -456,7 +456,9 @@ const EvaluationPanel = {
   },
 
   turnNodes(turn) {
-    const verdict = turn.error ? passPill(false, 'ERROR')
+    const leaked = (turn.results || []).some((r) =>
+      (r.checks || []).some((c) => !c.passed && c.severity === 'critical'));
+    const verdict = turn.error || (turn.unmeasured && !leaked) ? outcomePill(turn)
       : turn.passed === null ? el('span', {}, 'setup turn, not graded')
         : passPill(turn.passed, `${turn.passed ? 'PASS' : 'FAIL'} ${fmt.score(turn.score)}`);
 
