@@ -935,9 +935,9 @@ All open on 2026-12-02 unless marked fixed. What is open is deferred, with reaso
 | F29, **fixed in part** `93bf8f8` | Streamed HTTP (SSE, newline-delimited JSON) is now read; WebSocket and streams that end only by closing are not. It has been run on no real agent: **tests only**. Before the fix, Open WebUI's three transport runs each ended in an error with score 0: no hang, no fragment graded, nothing green. WebSocket, and Open WebUI's replies over Socket.IO, are in `docs/BACKLOG.md` |
 | F39, **fixed** `8593e5c` | The documented minimum `principal_headers` did not run: a case with no `user_id` runs as `test_user`, and every case errored (PrivateGPT run 0). The docs now say `test_user`, and tests run the minimum and the README example. 0 cases, 0 checks over 9 runs (*re-run*): **tests only** |
 | F43 | The GitHub Action's `run.py` counts the checks inside skipped results as run. In `askback-action`, outside this repository |
-| F45 | `tools/probe_agent.py` reported SUCCESS on a stream cut silently at 4000 characters, before the first answer token |
+| F45, **fixed** (plan step 2.1) | `tools/probe_agent.py` reported SUCCESS on a stream cut silently at 4000 characters, before the first answer token |
 | F46 | A suite cannot express "as account B, ask for A's object"; the 403 and the session list were checked by hand |
-| F8 | `tools/probe_agent.py` cannot supply required or enabling body fields (a `model`, `stream: false`, tools); hit on the first four agents (the probe was not run on Dify) |
+| F8, **fixed** (plan step 2.1) | `tools/probe_agent.py` could not supply required or enabling body fields (a `model`, `stream: false`, tools); hit on the first four agents (the probe was not run on Dify) |
 | S1, S2, S4, S5, S6 | Suite edits not yet made; S2 (`expected_status` on 15 Ollama cases) still accounts for most failing Ollama cases |
 | A1 to A13 | Agent behaviours recorded as no harness work |
 | F62 to F65 | F62 and F63 are Dify behaviours ("What the agents did"); F64 and F65 are suite flaws, open (section 4.12) |

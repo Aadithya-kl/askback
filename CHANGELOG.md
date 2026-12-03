@@ -9,6 +9,8 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Added
 
+- **`tools/probe_agent.py --field NAME=VALUE` (F8).** Adds a body field to every request, such as
+  `--field model=llama3` or `--field stream=false`. Repeatable. It cannot replace the question.
 - **Multi-turn with an agent that issues its own session id (F44).** `agent.conversation:
   {state: server_issued}`, for the `http` adapter. askback reads the id at
   `response_mapping.session` and sends it in later requests as `{server_session_id}`. All three
@@ -103,6 +105,11 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Fixed
 
+- **The probe called any 2xx reply a success (F45).** `tools/probe_agent.py` also cut a reply that
+  was not JSON at 4000 characters without saying so. It now keeps up to 1 MiB and records how
+  reading ended. SUCCESS means one complete JSON reply. A stream is STREAM RECORDED. A reply cut by
+  size, time or a dropped connection is CUT, and a sign-in page is UNREADABLE; **both now exit 1**.
+  A Socket.IO or WebSocket reply still arriving at the time limit is CUT too.
 - **Unmeasured and error cases were labelled FAIL (F66).** The console, the HTML report and the
   dashboard now say PASS, FAIL, UNMEASURED or ERROR. Excel's Cases sheet gains an `outcome` column
   after `passed`, so **later columns move one to the right**, and only a fail is red. In JUnit and

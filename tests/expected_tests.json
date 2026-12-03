@@ -46,7 +46,7 @@
     "tests/test_reporting.py": 14,
     "tests/test_sarif.py": 53,
     "tests/test_retrieval.py": 11,
-    "tests/test_probe.py": 6,
+    "tests/test_probe.py": 23,
     "tests/test_runner.py": 7,
     "tests/test_safety.py": 27,
     "tests/test_safety_evaluators.py": 31,

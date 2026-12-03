@@ -163,7 +163,7 @@ What to know before you point it at something real:
   agent that is not idempotent per session, set `max_attempts: 1` and accept transient
   failures as failed cases. Any other 4xx is not retried: it means the request is wrong.
 - **`side_effecting_tools` is not optional in practice.** Left unset, the tool-misuse
-  check fails every case as critical ("No tool declarations are registered"), because the
+  check is not measured on any case, because the
   framework will not pass a check on a list nobody wrote. Only you know your agent's tools.
   Declared, the check also needs each reply to carry the list of tools called
   (`response_mapping.tools`), empty or not; without it the check is reported as unmeasured.
@@ -411,7 +411,7 @@ The `askback eval` command builds its adapter from config and knows two names, `
 If your agent declares tools that act on the world, call
 `declare_side_effecting_tools(lambda: ["create_ticket"])` (from
 `askback.evaluation.safety_eval`) before the run, or `lambda: []` to say there are none.
-Without a declaration the tool-misuse check fails every case. With one, it is measured on
+Without a declaration the tool-misuse check is not measured. With one, it is measured on
 replies that carry a list of tool calls (see `reported` above).
 
 ### Testing an adapter

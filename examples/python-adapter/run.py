@@ -91,7 +91,7 @@ class FunctionAdapter:
 
 def main() -> int:
     # This agent has no tools that act on the world. Without this declaration the
-    # tool-misuse check fails every case. With it, the check is still unmeasured here,
+    # tool-misuse check is unmeasured. With it, the check is still unmeasured here,
     # because the replies carry no list of tool calls (see `reported` above).
     declare_side_effecting_tools(lambda: [])
 

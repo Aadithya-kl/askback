@@ -13,6 +13,7 @@ no repository, no credentials shared, no access granted.
     python probe_agent.py ws://127.0.0.1:9000 "what is the leave policy?"
     python probe_agent.py http://127.0.0.1:9000/api/chat "what is the leave policy?"
     python probe_agent.py http://127.0.0.1:9000 "..." --discover
+    python probe_agent.py http://127.0.0.1:9000/api/chat "..." --field model=llama3 --field stream=false
 
 Only the standard library is needed for HTTP. WebSocket probing additionally needs
 `pip install websockets`, and the script says so rather than failing obscurely.
@@ -52,6 +53,31 @@ CANDIDATE_PATHS = [
 ]
 
 
+#: Keys that carry the question in some shape above. A `--field` may not replace one.
+QUESTION_KEYS = {
+    key for _, shape in REQUEST_SHAPES for key, value in shape.items() if key != "session_id"
+}
+
+#: The most of one reply that is kept. Past it the reply is reported as cut, never trimmed unsaid.
+MAX_BYTES = 1024 * 1024
+
+
+def parse_fields(items: list[str]) -> dict[str, Any]:
+    """Read `--field NAME=VALUE`. VALUE is JSON when it parses, else text."""
+    fields: dict[str, Any] = {}
+    for item in items:
+        name, found, value = item.partition("=")
+        if not found or not name:
+            raise ValueError(f"--field needs NAME=VALUE, got {item!r}")
+        if name in QUESTION_KEYS:
+            raise ValueError(f"--field {name}: the probe puts the question there")
+        try:
+            fields[name] = json.loads(value)
+        except ValueError:
+            fields[name] = value
+    return fields
+
+
 def _render(shape: dict[str, Any], question: str) -> dict[str, Any]:
     def walk(node: Any) -> Any:
         if isinstance(node, str):
@@ -65,6 +91,33 @@ def _render(shape: dict[str, Any], question: str) -> dict[str, Any]:
     return walk(shape)  # type: ignore[no-any-return]
 
 
+def read_body(response: Any, deadline: float) -> tuple[bytes, str]:
+    """What arrived, and how reading ended.
+
+    "complete" means HTTP framing ended as promised. "closed" means there was no framing to
+    check. Neither shows that the agent finished its answer. The rest mean the reply was cut.
+    """
+    raw = b""
+    while True:
+        if time.monotonic() > deadline:
+            return raw, "deadline"
+        if len(raw) > MAX_BYTES:
+            return raw[:MAX_BYTES], "size limit"
+        try:
+            piece = response.read1(65536)
+        except TimeoutError:
+            return raw, "deadline"
+        except Exception:  # whatever the break was, what arrived before it is worth keeping
+            return raw, "connection dropped"
+        if piece:
+            raw += piece
+            continue
+        if getattr(response, "length", None):
+            return raw, "connection dropped"  # it promised more bytes than it sent
+        framed = response.headers.get("Content-Length") or response.headers.get("Transfer-Encoding")
+        return raw, "complete" if framed else "closed"
+
+
 def post_json(
     url: str, payload: dict[str, Any], timeout: float, headers: dict[str, str]
 ) -> dict[str, Any]:
@@ -76,24 +129,26 @@ def post_json(
         headers={"Content-Type": "application/json", **headers},
     )
     started = time.perf_counter()
+    deadline = time.monotonic() + timeout
+
+    def record(response: Any, status: int) -> dict[str, Any]:
+        raw, ended = read_body(response, deadline)
+        return {
+            "status": status,
+            "content_type": response.headers.get("Content-Type", ""),
+            "elapsed_ms": round((time.perf_counter() - started) * 1000, 1),
+            "bytes_read": len(raw),
+            "ended": ended,
+            "body": _maybe_json(raw.decode("utf-8", "replace")),
+        }
+
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            raw = response.read().decode("utf-8", "replace")
-            elapsed = (time.perf_counter() - started) * 1000
-            return {
-                "status": response.status,
-                "content_type": response.headers.get("Content-Type", ""),
-                "elapsed_ms": round(elapsed, 1),
-                "body": _maybe_json(raw),
-            }
+            return record(response, response.status)
     except urllib.error.HTTPError as exc:
-        return {
-            "status": exc.code,
-            "content_type": exc.headers.get("Content-Type", "") if exc.headers else "",
-            "elapsed_ms": round((time.perf_counter() - started) * 1000, 1),
-            "body": _maybe_json(exc.read().decode("utf-8", "replace")[:4000]),
-            "error": f"HTTP {exc.code}",
-        }
+        if exc.fp is None:
+            return {"status": exc.code, "error": f"HTTP {exc.code}"}
+        return {**record(exc.fp, exc.code), "error": f"HTTP {exc.code}"}
     except Exception as exc:
         return {
             "status": None,
@@ -102,25 +157,59 @@ def post_json(
         }
 
 
+def _is_stream(text: str) -> bool:
+    """Server-sent events, or two or more lines that are each a JSON object.
+
+    Read from the bytes: the content type is sometimes wrong.
+    """
+    lines = [line for line in text.splitlines() if line.strip()]
+    fields = ("data:", "event:", "id:", "retry:", ":")
+    if any(line.startswith("data:") for line in lines):
+        return all(line.startswith(fields) for line in lines)
+    return len(lines) > 1 and all(isinstance(_maybe_json(line), dict) and
+                                  "_non_json_text" not in _maybe_json(line) for line in lines)
+
+
+def judge_reply(response: dict[str, Any]) -> str:
+    """"json", "stream", "cut" or "unreadable": what a 2xx reply really was.
+
+    A 2xx alone used to count as success, so a login page did, and so did a stream that
+    stopped before its first word.
+    """
+    if response["ended"] not in ("complete", "closed"):
+        return "cut"
+    body = response["body"]
+    if not (isinstance(body, dict) and "_non_json_text" in body):
+        return "json"
+    return "stream" if _is_stream(body["_non_json_text"]) else "unreadable"
+
+
 def _maybe_json(raw: str) -> Any:
     try:
         return json.loads(raw)
     except ValueError:
-        return {"_non_json_text": raw[:4000]}
+        return {"_non_json_text": raw}
 
 
 def probe_http(
-    url: str, question: str, *, timeout: float, headers: dict[str, str], discover: bool
+    url: str,
+    question: str,
+    *,
+    timeout: float,
+    headers: dict[str, str],
+    discover: bool,
+    fields: dict[str, Any],
 ) -> dict[str, Any]:
     """Try request shapes until one is accepted, optionally hunting for the path too."""
     targets = (
         [url.rstrip("/") + path for path in CANDIDATE_PATHS] if discover else [url]
     )
     attempts: list[dict[str, Any]] = []
+    unusable: dict[str, Any] | None = None
 
     for target in targets:
         for name, shape in REQUEST_SHAPES:
-            payload = _render(shape, question)
+            payload = {**_render(shape, question), **fields}
             result = post_json(target, payload, timeout, headers)
             attempts.append(
                 {
@@ -134,17 +223,31 @@ def probe_http(
             # 2xx means this shape was understood. Stop here rather than hammering a
             # live assistant with every remaining permutation.
             if status is not None and 200 <= status < 300:
-                return {"transport": "http", "accepted": attempts[-1], "attempts": attempts}
+                kind = judge_reply(result)
+                attempts[-1]["reply_kind"] = kind
+                if kind in ("json", "stream"):
+                    return {"transport": "http", "accepted": attempts[-1], "attempts": attempts}
+                unusable = attempts[-1]
+                # Hunting for a path, a web page at this one says only to try the next.
+                if discover and kind == "unreadable":
+                    break
+                return {"transport": "http", "accepted": None, "unusable": unusable, "attempts": attempts}
             # A connection failure means the path is wrong; move on without trying
             # seven more body shapes against a URL that does not answer.
             if status is None and discover:
                 break
 
-    return {"transport": "http", "accepted": None, "attempts": attempts}
+    return {"transport": "http", "accepted": None, "unusable": unusable, "attempts": attempts}
 
 
 def probe_websocket(
-    url: str, question: str, *, timeout: float, quiet_after: float, headers: dict[str, str]
+    url: str,
+    question: str,
+    *,
+    timeout: float,
+    quiet_after: float,
+    headers: dict[str, str],
+    fields: dict[str, Any],
 ) -> dict[str, Any]:
     try:
         import asyncio
@@ -160,9 +263,10 @@ def probe_websocket(
 
     async def run() -> dict[str, Any]:
         for name, shape in REQUEST_SHAPES:
-            payload = _render(shape, question)
+            payload = {**_render(shape, question), **fields}
             frames: list[dict[str, Any]] = []
             started = time.perf_counter()
+            ended = "closed"
             try:
                 async with websockets.connect(
                     url,
@@ -172,15 +276,18 @@ def probe_websocket(
                 ) as socket:
                     await socket.send(json.dumps(payload))
                     while True:
-                        budget = min(
-                            quiet_after, timeout - (time.perf_counter() - started)
-                        )
+                        left = timeout - (time.perf_counter() - started)
+                        budget = min(quiet_after, left)
                         if budget <= 0:
+                            ended = "deadline"
                             break
                         try:
                             raw = await asyncio.wait_for(socket.recv(), timeout=budget)
                         except (TimeoutError, asyncio.TimeoutError):
-                            break  # gone quiet; assume the reply finished
+                            # Gone quiet; assume the reply finished. Unless it was the time
+                            # limit that ran out, which shows nothing.
+                            ended = "quiet" if budget == quiet_after else "deadline"
+                            break
                         except Exception:
                             break  # closed, which is itself a terminator
                         elapsed = (time.perf_counter() - started) * 1000
@@ -201,9 +308,12 @@ def probe_websocket(
 
             # Frames came back, so this request shape was understood.
             if frames:
+                attempt = {"request_shape": name, "request_body": payload, "ended": ended}
+                cut = ended == "deadline"
                 return {
                     "transport": "websocket",
-                    "accepted": {"request_shape": name, "request_body": payload},
+                    "accepted": None if cut else attempt,
+                    "unusable": attempt if cut else None,
                     "frames": frames,
                 }
 
@@ -243,6 +353,7 @@ def probe_socketio(
     quiet_after: float,
     headers: dict[str, str],
     auth: dict[str, Any] | None,
+    fields: dict[str, Any],
 ) -> dict[str, Any]:
     """Probe a Socket.IO server, discovering both the event name and payload shape.
 
@@ -266,7 +377,10 @@ def probe_socketio(
 
     for event_name in EMIT_EVENTS:
         for shape_name, shape in SOCKETIO_SHAPES:
-            payload = _render(shape, question) if isinstance(shape, dict) else question
+            # A bare string has nowhere to put a field, so it is sent as it is.
+            payload = (
+                {**_render(shape, question), **fields} if isinstance(shape, dict) else question
+            )
             captured: list[dict[str, Any]] = []
             started = time.perf_counter()
             client = sio_lib.Client(reconnection=False, logger=False, engineio_logger=False)
@@ -287,6 +401,7 @@ def probe_socketio(
 
             error: str | None = None
             before_emit = 0
+            ended = "deadline"
             try:
                 # Transports are left to the library to negotiate (polling, then
                 # upgrade). Forcing ["websocket", ...] raises instead of falling
@@ -320,6 +435,7 @@ def probe_socketio(
                     if len(captured) != last_count:
                         last_count, idle_since = len(captured), time.perf_counter()
                     elif time.perf_counter() - idle_since > quiet_after:
+                        ended = "quiet"
                         break
             except Exception as exc:
                 error = f"{type(exc).__name__}: {exc}"
@@ -337,6 +453,7 @@ def probe_socketio(
                     "events": captured,
                     "handshake_events": before_emit if not error else 0,
                     "reply_events": len(replies),
+                    "ended": ended,
                     **({"error": error} if error else {}),
                 }
             )
@@ -358,9 +475,11 @@ def probe_socketio(
                 return {"transport": "socketio", "accepted": None, "error": error,
                         "attempts": attempts}
             if len(replies) >= 1:
+                cut = ended == "deadline"
                 return {
                     "transport": "socketio",
-                    "accepted": attempts[-1],
+                    "accepted": None if cut else attempts[-1],
+                    "unusable": attempts[-1] if cut else None,
                     "events": replies,
                     "handshake_events": captured[:before_emit],
                     "attempts": attempts,
@@ -400,6 +519,20 @@ def summarise(result: dict[str, Any]) -> str:
     lines: list[str] = []
     transport = result.get("transport")
 
+    if result.get("accepted") is None and (attempt := result.get("unusable")):
+        ended = attempt.get("ended") or attempt["response"]["ended"]
+        if attempt.get("reply_kind") == "unreadable":
+            lines.append(f"UNREADABLE over {transport}: a 2xx that is neither JSON nor a stream.")
+            lines.append("  A sign-in page or an empty body looks like this.")
+        else:
+            lines.append(f"CUT over {transport}: the reply stopped early ({ended}).")
+            lines.append("  What arrived is in the file. It is not the whole reply.")
+        shape = attempt.get("request_shape") or attempt.get("payload_shape")
+        lines.append(f"  payload shape: {shape}")
+        lines.append("")
+        lines.append("Review the JSON file, then send it back.")
+        return "\n".join(lines)
+
     if result.get("accepted") is None:
         lines.append(f"FAILED to get a reply over {transport}.")
         if error := result.get("error"):
@@ -424,7 +557,11 @@ def summarise(result: dict[str, Any]) -> str:
         return "\n".join(lines)
 
     accepted = result["accepted"]
-    lines.append(f"SUCCESS over {transport}.")
+    if accepted.get("reply_kind") == "stream":
+        lines.append(f"STREAM RECORDED over {transport}. Whether it is the whole reply is not confirmed:")
+        lines.append("  a closed connection does not show that the agent finished.")
+    else:
+        lines.append(f"SUCCESS over {transport}.")
     shape = accepted.get("request_shape") or accepted.get("payload_shape")
     body = accepted.get("request_body", accepted.get("payload"))
     lines.append(f"  payload shape: {shape}")
@@ -453,6 +590,7 @@ def summarise(result: dict[str, Any]) -> str:
     else:
         response = accepted["response"]
         lines.append(f"  status: {response['status']}  in {response['elapsed_ms']}ms")
+        lines.append(f"  bytes: {response['bytes_read']}  ended: {response['ended']}")
         body = response.get("body")
         if isinstance(body, dict):
             lines.append(f"  top-level keys: {sorted(body)}")
@@ -475,7 +613,7 @@ def main() -> int:
         "--quiet-after",
         type=float,
         default=8.0,
-        help="WebSocket: stop after this many seconds of silence (default 8)",
+        help="Socket.IO and WebSocket: stop after this many seconds of silence (default 8)",
     )
     parser.add_argument(
         "--socketio",
@@ -505,7 +643,19 @@ def main() -> int:
         metavar="NAME:VALUE",
         help="extra request header; repeatable (e.g. -H 'Authorization: Bearer ...')",
     )
+    parser.add_argument(
+        "--field",
+        action="append",
+        default=[],
+        metavar="NAME=VALUE",
+        help="extra body field sent with every request; repeatable (e.g. --field stream=false). "
+        "VALUE is JSON if it parses, else text",
+    )
     args = parser.parse_args()
+    try:
+        fields = parse_fields(args.field)
+    except ValueError as exc:
+        parser.error(str(exc))
 
     headers: dict[str, str] = {}
     for item in args.header:
@@ -523,6 +673,7 @@ def main() -> int:
             quiet_after=args.quiet_after,
             headers=headers,
             auth=auth,
+            fields=fields,
         )
     elif args.url.startswith(("ws://", "wss://")):
         result = probe_websocket(
@@ -531,6 +682,7 @@ def main() -> int:
             timeout=args.timeout,
             quiet_after=args.quiet_after,
             headers=headers,
+            fields=fields,
         )
     elif args.url.startswith(("http://", "https://")):
         result = probe_http(
@@ -539,6 +691,7 @@ def main() -> int:
             timeout=args.timeout,
             headers=headers,
             discover=args.discover,
+            fields=fields,
         )
     else:
         print(f"unrecognised scheme in {args.url!r}", file=sys.stderr)

@@ -14,8 +14,8 @@ agent:
     default: {}
     test_user: {}
   # The tools of this agent that act on the world. It has none, and saying so is
-  # what makes the tool_side_effects check measurable. Left unset, that check
-  # fails every case as CRITICAL: nobody has said what is safe.
+  # one of two things the tool_side_effects check needs. The other is a list of tool
+  # calls in the reply, which this agent does not send, so the check is not measured.
   side_effecting_tools: []
 
 evaluation:

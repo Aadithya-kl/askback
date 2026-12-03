@@ -16,8 +16,6 @@ against, and building them on the simulator's replies would fit them to the simu
 - **F46: ask, as account B, for account A's object.** F44, which it needed, is built.
 - **F43: the Action counts checks inside skipped results as run.** The fix belongs in the
   `askback-action` repository.
-- **F8 and F45: the probe cannot add body fields, and calls a cut stream a success.** To plan step
-  2.1. `tools/` stays standalone.
 - **F25 and F30: a denial or refusal that ends in a question is read as a clarification.** To plan
   step 4.3, escalated. The vocabulary has been extended twice and gets no third extension.
 - **F62, the harness's miss: nothing in the run failed Dify's wrong chapter.** To plan step 4.2.

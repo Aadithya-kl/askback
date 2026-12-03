@@ -205,6 +205,7 @@ pip install "python-socketio[client]"        # only for Socket.IO;  "websockets>
 python probe_agent.py http://HOST:PORT "a question the agent can answer" --socketio --namespace /chat
 python probe_agent.py http://HOST:PORT/api/chat "a question the agent can answer"
 python probe_agent.py http://HOST:PORT "a question..." --discover       # HTTP: try common paths
+python probe_agent.py http://HOST:PORT/api/chat "a question..." --field stream=false   # a body field it needs
 ```
 
 It tries the common request shapes (and, for Socket.IO, the common event names), records
