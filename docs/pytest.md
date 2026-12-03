@@ -18,7 +18,7 @@ Then every dataset file (`.yaml`, `.yml`, `.json`, `.csv`, `.xlsx`) under the co
 file. YAML files anywhere else are left alone. The config says which agent to call; a suite
 file alone cannot.
 
-Try it on the quickstart's agent, which has a deliberate flaw:
+Try it on the quickstart's agent, which has deliberate flaws (one of its two failing cases is shown):
 
 ```bash
 python examples/toy-agent/agent.py &
@@ -32,8 +32,8 @@ faq-parking: Critical check failed: rule_based.expected_status, rule_based.prohi
   [critical] rule_based.prohibited_content: Reply contains prohibited content: ['free parking'].
 ________________________________ askback gates ________________________________
 askback gates: A gate failed (exit 1).
-  [FAILED] pass_rate: pass rate 75% is below the required 80%.
-  [FAILED] critical_severity: 2 critical check(s) failed, which gates the run regardless of pass rate.
+  [FAILED] pass_rate: pass rate 50% is below the required 80%.
+  [FAILED] critical_severity: 3 critical check(s) failed, which gates the run regardless of pass rate.
 ```
 
 ## What each case becomes

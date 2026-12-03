@@ -1,6 +1,7 @@
 """Command line interface.
 
     askback init URL                ask an agent a few questions and write a config to check
+    askback scan URL                guess how to read an agent and run the smoke suite on it
     askback eval                    run the test suites and write reports
     askback calibrate               measure the judge's agreement with human labels
     askback baseline save           promote the latest run to the baseline
@@ -28,14 +29,15 @@ import json
 import os
 import shlex
 import sys
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
 from . import __version__
 from .adapters.factory import adapter_name, unconfirmed
-from .core.config import AppConfig, max_degraded, min_kappa, resolve_path
+from .core.config import AppConfig, max_degraded, min_kappa, parse_mapping, resolve_path
 from .core.contracts import ChatRequest
 from .core.errors import AskbackError
 from .core.logging import get_logger, setup_logging
@@ -64,7 +66,7 @@ from .evaluation.results import (
     shown_not_passed,
 )
 from .harness import Decision, RunPlan, evaluate, gate
-from .init.infer import Inference, infer
+from .init.infer import Inference, Reply, infer
 from .init.probe import (
     HTTP_MAX,
     QUESTIONS,
@@ -80,6 +82,8 @@ from .init.readiness import CAN_RUN, CANNOT, IF_UNCOMMENTED, NOT_TRIED, Row, not
 from .init.write import Request, cannot_run_yet, http_config, one_line, socketio_config
 from .reporting import MODES, locate_cases, resolve_mode, write_reports
 from .smoke import SUITE as SMOKE
+from .smoke import SUITE_FILE as SMOKE_FILE
+from .smoke import most_messages
 
 if TYPE_CHECKING:
     from askback_sim.engine import ConversationEngine
@@ -327,21 +331,9 @@ def cmd_init(args: argparse.Namespace) -> int:
         sent, problem, notes = result["sent"], result["problem"], []
         text = "" if problem else socketio_config(args.url, question, result, headers)
     else:
-        probed = probe_http(
-            args.url, questions=[args.message] if args.message else QUESTIONS,
-            headers=headers, fields=fields, timeout=args.timeout,
-        )  # fmt: skip
-        sent, problem, notes, replies = probed.sent, probed.problem, probed.notes, probed.replies
-        if not problem:
-            found = infer(replies, follow_up=probed.follow_up)
-            if found.transport is None:
-                problem = "; ".join(gap.why for gap in found.gaps)
-        text = ""
-        if not problem:
-            request = Request(
-                args.url, probed.template or {}, probed.evidence, tuple(fields), headers
-            )
-            text = http_config(request, found)
+        draft = _draft_http(args, headers, fields)
+        sent, problem, text = draft.sent, draft.problem, draft.text
+        notes, replies, found = draft.notes, draft.replies, draft.found
 
     print(f"Sent {sent}.")
     if problem:
@@ -367,6 +359,124 @@ def cmd_init(args: argparse.Namespace) -> int:
         f"  askback --config {shlex.quote(str(path))} eval --suite {SMOKE}"
     )
     return EXIT_ERROR if not_yet else EXIT_OK
+
+
+@dataclass(frozen=True, slots=True)
+class _Draft:
+    """What probing an HTTP agent gave: a config as text, or the problem that left none."""
+
+    sent: int
+    problem: str
+    notes: list[str]
+    replies: list[Reply]
+    found: Inference
+    text: str
+
+
+def _draft_http(
+    args: argparse.Namespace,
+    headers: Mapping[str, str],
+    fields: Mapping[str, Any],
+    *,
+    turn_on: Collection[str] = (),
+) -> _Draft:
+    """Probe, infer and write the config text. `init` saves it; `scan` runs it and drops it.
+
+    `turn_on` names optional guesses to use. They become live guesses, so the writer lists them
+    under `agent.unconfirmed` with the others.
+    """
+    probed = probe_http(
+        args.url, questions=[args.message] if args.message else QUESTIONS,
+        headers=headers, fields=fields, timeout=args.timeout,
+    )  # fmt: skip
+    problem, found, text = probed.problem, Inference(), ""
+    if not problem:
+        found = infer(probed.replies, follow_up=probed.follow_up)
+        guesses = tuple(replace(g, live=g.live or g.setting in turn_on) for g in found.guesses)
+        found = replace(found, guesses=guesses)
+        if found.transport is None:
+            problem = "; ".join(gap.why for gap in found.gaps)
+    if not problem:
+        request = Request(args.url, probed.template or {}, probed.evidence, tuple(fields), headers)
+        text = http_config(request, found)
+    return _Draft(probed.sent, problem, probed.notes, probed.replies, found, text)
+
+
+#: Printed before anything is sent and again under the result, so neither is read without it.
+SCAN_NOTICE = (
+    "A scan finds smoke, not truth. It asks a few general questions and reads the replies through "
+    "settings it guessed. It can show that something looks wrong. It cannot show that the agent is "
+    "right, safe or ready."
+)
+_SCAN_NEXT = (
+    "Scan keeps no config. To check these guesses, run `askback init <url>`, which writes them to "
+    "a file."
+)
+
+
+def cmd_scan(args: argparse.Namespace) -> int:
+    """Probe an agent and run the bundled smoke suite on what was guessed. Writes nothing.
+
+    Never exit 0: every scan rests on guesses nobody has checked.
+    """
+    # Everything that can be refused is refused before anything is sent.
+    if args.config:
+        raise AskbackError("scan makes its own config from the URL, so it takes no --config")
+    if urlsplit(args.url).scheme in ("ws", "wss"):
+        raise AskbackError("scan reads HTTP agents only. For Socket.IO use `askback init --socketio`")
+    host = check_url(args.url, socketio=False)
+    headers, fields = parse_headers(args.header), parse_fields(args.field)
+    for value, where in ((args.url, "the URL"), (headers, "--header"), (fields, "--field")):
+        resolve(value, where)
+    if args.timeout <= 0:
+        raise AskbackError("--timeout must be more than 0")
+    _require_library(socketio=False)
+    smoke_most = most_messages()
+
+    print(f"{SCAN_NOTICE}\n")
+    if os.environ.get("ASKBACK_CONFIG"):
+        print("ASKBACK_CONFIG is set, and a scan does not read it.")
+    print(
+        f"This sends at most {HTTP_MAX + smoke_most} real messages to {host}: {HTTP_MAX} to learn its "
+        f"API, then {smoke_most} from the smoke suite. The agent may act on them or charge for them.",
+        flush=True,
+    )
+    # Status is the one optional guess used: without it the suite's honesty cases reach no verdict.
+    # The others stay off, because a field read wrongly could only add false findings.
+    draft = _draft_http(args, headers, fields, turn_on=("response_mapping.status",))
+    print(f"Sent {draft.sent} to learn its API.")
+    if draft.problem:
+        print(f"Could not scan: {one_line(draft.problem)}.\nThe smoke suite was not sent.")
+        return EXIT_ERROR
+    for note in draft.notes:
+        print(f"  {note}")
+
+    data = parse_mapping(draft.text)
+    # One attempt each: a retry would break the maximum printed above.
+    data["agent"] = {**data["agent"], "max_attempts": 1, "timeout_s": args.timeout}
+    config = AppConfig.from_mapping(data)
+    print(f"Guessed, and not checked: {', '.join(unconfirmed(config))}.")
+    _print_gaps(draft.found)
+    not_yet = cannot_run_yet(config, draft.replies)
+    if not_yet:
+        print(f"Could not scan: {not_yet}.\nThe smoke suite was not sent. {_SCAN_NEXT}")
+        return EXIT_ERROR
+
+    report = evaluate(
+        config,
+        # The bundled file by name: a suite of the user's own called smoke could send more.
+        dataset=SMOKE_FILE,
+        suites=[SMOKE],
+        workers=1,
+        on_start=_print_plan,
+        on_case=_progress,
+    )
+    decision = gate(report, config)
+    _print_summary(report, decision.verdicts, written=False)
+    _print_verdict(decision.gates)
+    print(f"\n{_SCAN_NEXT}\n\n{SCAN_NOTICE}")
+    # The unconfirmed gate already stops a 0. This holds if that gate ever changes.
+    return decision.exit_code or EXIT_ERROR
 
 
 def _require_library(*, socketio: bool) -> None:
@@ -490,6 +600,10 @@ def _print_guesses(config: AppConfig, found: Inference) -> None:
             f"Guessed, and not checked: {', '.join(names)}. A run cannot pass until you check each "
             "one in the file and delete its name from agent.unconfirmed."
         )
+    _print_gaps(found)
+
+
+def _print_gaps(found: Inference) -> None:
     for gap in found.gaps:
         print(one_line(f"Could not infer {gap.setting}: {gap.why}."))
 
@@ -528,7 +642,10 @@ def _progress(result: CaseResult) -> None:
         print(f"         {result.outcome}: {result.error or result.unmeasured}")
 
 
-def _print_summary(report: RunReport, verdicts: Sequence[GateVerdict] | None = None) -> None:
+def _print_summary(
+    report: RunReport, verdicts: Sequence[GateVerdict] | None = None, *, written: bool = True
+) -> None:
+    """`written` is False when no report follows, so nobody is sent to look for one."""
     summary = report.summary()
     # Named only when something was sampled: for a run of single draws there is
     # nothing to be flaky about, and a bare "0" would claim it had been checked.
@@ -554,7 +671,7 @@ def _print_summary(report: RunReport, verdicts: Sequence[GateVerdict] | None = N
     if report.unmeasured_checks:
         print(
             f"{report.unmeasured_checks} check(s) could not be measured: neither passed nor "
-            "failed. The report lists them."
+            f"failed.{' The report lists them.' if written else ''}"
         )
 
     print("\n  suite            cases  pass  rate   mean score")
@@ -719,6 +836,21 @@ def _suite_line(delta: SuiteDelta) -> str:
 # --------------------------------------------------------------------------- #
 
 
+def _add_request_options(command: argparse.ArgumentParser, secrets: str) -> None:
+    """What `init` and `scan` both take, so the two cannot drift apart."""
+    command.add_argument("--message", help="Ask this instead of the two built-in questions")
+    command.add_argument(
+        "--header", "-H", action="append", default=[], metavar="'NAME: VALUE'",
+        help="Request header (repeatable). The value needs an environment variable, in single "
+        "quotes: 'Authorization: Bearer ${AGENT_TOKEN}'",
+    )  # fmt: skip
+    command.add_argument(
+        "--field", action="append", default=[], metavar="NAME=VALUE",
+        help=f"Extra body field (repeatable), e.g. --field model=llama3. {secrets}",
+    )  # fmt: skip
+    command.add_argument("--timeout", type=float, default=60.0, help="Seconds per message (default 60)")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="askback", description=__doc__.split("\n")[0])
     parser.add_argument(
@@ -752,18 +884,7 @@ def build_parser() -> argparse.ArgumentParser:
     init.add_argument("url", help="The agent's endpoint, e.g. http://127.0.0.1:8123/chat")
     init.add_argument("--output", default="askback.yaml", help="File to write (default askback.yaml)")
     init.add_argument("--force", action="store_true", help="Replace the file if it exists")
-    init.add_argument("--message", help="Ask this instead of the two built-in questions")
-    init.add_argument(
-        "--header", "-H", action="append", default=[], metavar="'NAME: VALUE'",
-        help="Request header (repeatable). The value needs an environment variable, in single "
-        "quotes: 'Authorization: Bearer ${AGENT_TOKEN}'",
-    )  # fmt: skip
-    init.add_argument(
-        "--field", action="append", default=[], metavar="NAME=VALUE",
-        help="Extra body field (repeatable), e.g. --field model=llama3. It is written to the file, "
-        "so give a secret as '${VAR}'",
-    )  # fmt: skip
-    init.add_argument("--timeout", type=float, default=60.0, help="Seconds per message (default 60)")
+    _add_request_options(init, "It is written to the file, so give a secret as '${VAR}'")
     init.add_argument("--socketio", action="store_true", help="The URL is a Socket.IO server")
     init.add_argument("--namespace", default="/", help="Socket.IO namespace (default /)")
     init.add_argument("--event", help="Socket.IO: the event to send. Needed unless --guess-events")
@@ -776,6 +897,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="Socket.IO: a reply has ended after this many silent seconds (default 8)",
     )  # fmt: skip
     init.set_defaults(func=cmd_init)
+
+    scan = sub.add_parser(
+        "scan",
+        help="Ask an agent a few questions, guess how to read it, and run the smoke suite. "
+        "Writes nothing and never exits 0",
+    )
+    scan.add_argument("url", help="The agent's endpoint, e.g. http://127.0.0.1:8123/chat")
+    _add_request_options(scan, "Give a secret as '${VAR}'")
+    scan.set_defaults(func=cmd_scan)
 
     ev = sub.add_parser("eval", help="Run test suites and write reports")
     ev.add_argument("--dataset", help="Dataset file or directory")

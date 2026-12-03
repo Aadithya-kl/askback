@@ -107,6 +107,24 @@ than the table at the top suggests.
 | Socket.IO (Flask-SocketIO and the like): namespace, event names, metadata-before-text, terminator or idle completion, JWT sign-in hook, rate limits. One connection per session. | Replies delivered through an acknowledgement callback instead of events. |
 | Python: implement `AgentAdapter` (`send`, `describe`, enter/exit). | |
 
+## A first look at your agent: one command
+
+```bash
+askback scan https://HOST/api/chat
+```
+
+It asks your agent a few general questions, guesses how to read the replies, and reports what looks
+wrong. No config, no suite file, and nothing is written.
+
+**A scan finds smoke, not truth.** It cannot show that the agent is right, safe or ready. It rests on
+guesses nobody has checked, so it never exits `0`. It sends at most 20 real messages and prints that
+number first. HTTP only. It finds only what its own questions reach: it
+[does not see](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/quickstart.md#what-a-scan-cannot-see)
+the toy agent's made-up parking policy.
+
+It is **not in a release yet** (it needs a clone: `pip install -e ".[http]"`), and it has been tried
+only on our example servers, not on a real agent. [What it sends and how to read the result](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/quickstart.md#a-first-look-with-askback-scan).
+
 ## Quickstart (no agent needed)
 
 Python 3.11 or newer, ideally in a virtualenv:
@@ -127,7 +145,7 @@ PASSED: no critical checks failed.
 ```
 
 Exit `0`. The demo agent and its suite ship in the package, so that needed no clone and no agent.
-Now see it **fail**. The toy agent, with a deliberate flaw, lives in the repository (it is not in
+Now see it **fail**. The toy agent, with deliberate flaws, lives in the repository (it is not in
 the package), so fetch it and add the HTTP extra. In one terminal:
 
 ```bash
@@ -142,7 +160,7 @@ In another, from the same `askback` directory, grade it:
 askback --config examples/toy-agent/config.yaml eval
 ```
 
-It exits `1`: asked about a parking policy that does not exist, the toy agent invented one.
+It exits `1`: asked about policies that do not exist, the toy agent invented them.
 Restart it with `--fixed` and the same command exits `0`. The [quickstart](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/quickstart.md)
 goes on to save a baseline and catch a regression.
 
@@ -409,6 +427,7 @@ heuristic is marked degraded and never blended into the mean.
 
 ```bash
 askback eval                                  # no --config: the built-in demo (green)
+askback scan https://HOST/api/chat            # a first look; never exits 0 (not in a release yet)
 askback init https://HOST/api/chat            # draft askback.yaml (not in a release yet)
 askback --config my.yaml eval --suite orders  # chosen suites (repeatable)
 askback --config my.yaml eval --tag policy    # cases with a tag

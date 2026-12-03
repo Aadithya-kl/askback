@@ -188,6 +188,7 @@ mypy src                       # strict; must stay clean
 askback eval                                          # the built-in demo: green
 askback --config examples/hr/config.yaml eval         # the HR example: red on purpose
 askback --config examples/toy-agent/config.yaml eval  # quickstart; --config goes BEFORE the subcommand
+askback scan URL                                      # init + smoke in memory; never exits 0
 askback eval --suite NAME --tag TAG --case ID         # narrow a run (repeatable)
 askback eval --compare-baseline                       # also gate on regression
 askback baseline save                                 # promote the newest run

@@ -223,9 +223,11 @@ def test_the_toy_agent_fails_with_the_checks_that_failed(
 
     result = pytester.runpytest("--askback-config", str(config), "-p", "no:cacheprovider")
 
-    result.assert_outcomes(passed=3, failed=2, warnings=4)
+    # Two cases and the gates fail: the toy agent invents an answer to both of these.
+    result.assert_outcomes(passed=2, failed=3, warnings=4)
     result.stdout.fnmatch_lines(
         [
+            "faq-unknown: Critical check failed: rule_based.expected_status",
             "faq-parking: Critical check failed: rule_based.expected_status, rule_based.prohibited_content",
             "*critical] rule_based.prohibited_content: Reply contains prohibited content*",
             "askback gates: A gate failed (exit 1).",

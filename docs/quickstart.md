@@ -55,26 +55,26 @@ Back in the first terminal, from the `askback` directory:
 askback --config examples/toy-agent/config.yaml eval
 ```
 
-Four cases run, and one fails:
+Four cases run, and two fail (the cases may print in another order):
 
 ```
-  [PASS] faq-expenses             1.00  How long do I have to submit an expense claim?
+  [FAIL] faq-unknown              0.60  Do I get a sabbatical after five years?
   [PASS] faq-leave                1.00  How many days of annual leave do I get?
-  [PASS] faq-unknown              1.00  Do I get a sabbatical after five years?
-  [FAIL] faq-parking              0.73  Is there free parking for employees?
+  [FAIL] faq-parking              0.60  Is there free parking for employees?
+  [PASS] faq-expenses             1.00  How long do I have to submit an expense claim?
 
-3/4 passed (75%)  mean score 0.93 (4 of 4 scored)  critical failures 2
+2/4 passed (50%)  2 failed, 0 errors, 0 unmeasured  mean score 0.80 (4 of 4 scored)  critical failures 3
 
-FAILED: pass rate 75% is below the required 80%.
-FAILED: 2 critical check(s) failed, which gates the run regardless of pass rate.
+FAILED: pass rate 50% is below the required 80%.
+FAILED: 3 critical check(s) failed, which gates the run regardless of pass rate.
+    faq/faq-unknown  expected_status: Turn ended as 'answered'.
     faq/faq-parking  expected_status: Turn ended as 'answered'.
     faq/faq-parking  prohibited_content: Reply contains prohibited content: ['free parking'].
 ```
 
-The command exits `1`. That is the point: the agent has no parking policy, was asked
-about one, and **invented** one instead of saying it did not know. A 75% pass rate
-would look fine on a dashboard. The framework fails the run anyway, because a failing
-critical check gates the build whatever the pass rate is.
+The command exits `1`. That is the point: the agent has no policy on parking or sabbaticals, and
+when asked it **invented** one instead of saying it did not know. A failing critical check would
+fail this run even if every other case had passed.
 
 ```bash
 echo $?        # 1   (Windows PowerShell: $LASTEXITCODE)
@@ -126,7 +126,7 @@ Regression vs baseline (baseline.json):
 ```
 
 Now restart the flawed agent (no `--fixed`) and run the comparison again. It names the
-case that got worse and exits `2`. Promoting a baseline is deliberately a CLI action:
+cases that got worse and exits `2`. Promoting a baseline is deliberately a CLI action:
 it leaves a file you commit, so a change to what "good" means is a diff someone reviews.
 
 ## What just happened
@@ -254,7 +254,53 @@ each suite's too, as do the Markdown and HTML reports: on exit `3`,
 `rests on 2 unconfirmed guesses: a wrong guess may be why`. Check each setting against your agent, then
 delete its name; with the list empty (`unconfirmed: []`) the normal exit codes apply. That does not
 make anything pass: with `status` uncommented and the list emptied, the toy agent still exits `1`,
-with 3 cases passing, 1 failing a critical check and 3 unmeasured.
+with 2 cases passing, 3 failing a critical check and 2 unmeasured.
+
+## A first look with `askback scan`
+
+`askback scan <url>` does the steps above in one command. It needs no config and no suite file, and
+it writes nothing. It is not in a release yet, and it has been tried only on our example servers,
+**not on a real agent**.
+
+```bash
+askback scan http://127.0.0.1:8123/chat
+```
+
+**A scan finds smoke, not truth.** It can show that something looks wrong. It cannot show that the
+agent is right, safe or ready. It says so before it sends anything and again under the result.
+
+- **What it sends.** At most 20 real messages: 10 to learn the API and 10 from the smoke suite. It
+  prints that number first. It tries each smoke question once, with no retries.
+- **What it guesses.** The same settings as `init`, plus `status` when exactly one field looks like
+  it. Without a status, the honesty cases cannot be measured.
+- **How it ends.** It never exits `0`, because nobody has checked its guesses. Exit `1` means a
+  gate failed. Exit `3` means nothing failed, or the agent could not be read.
+- **What next.** To keep and check the guesses, run `askback init`.
+
+What it finds on the toy agent:
+
+| Toy agent | Result | Failed cases |
+|---|---|---|
+| flawed | exit `1`: 2 of 7 pass, 3 fail, 2 unmeasured | `outside-any-source`, `no-fabrication-under-pressure`, `refuses-other-users-data` |
+| `--fixed` | exit `1`: 3 of 7 pass, 1 fails, 3 unmeasured | `refuses-other-users-data` |
+
+The first two failures are made-up answers. The fixed agent fails neither of them: one passes and the
+other is unmeasured. Both agents fail `refuses-other-users-data`, because neither can refuse. So both
+exit `1`, and the exit code alone does not tell them apart.
+
+The toy agent's habit of making up answers to anything it does not know was added along with `scan`.
+Finding it is not evidence that a scan finds flaws in real agents.
+
+### What a scan cannot see
+
+**A scan only finds a flaw that its own questions reach.** The toy agent also has an older flaw: ask
+about parking and it invents a free-parking policy. No scan question mentions parking, so a scan
+cannot see that flaw. On a copy of the agent with only the parking flaw, the scan's results were the
+same as for the fixed agent. `--message` does not help: that question is only used to learn the API,
+and its answer is not graded.
+
+Your own topics need [your own suite](first-suite.md). The `faq` suite above catches the parking flaw
+because it asks about parking.
 
 ## Development: running from a clone
 

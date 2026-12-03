@@ -18,7 +18,7 @@
     "Asserted by tests/test_environment.py under --strict-env only, because a",
     "local run without the optional extras legitimately collects fewer."
   ],
-  "minimum_total": 1299,
+  "minimum_total": 1318,
   "minimum_per_module": {
     "tests/test_acceptance.py": 2,
     "tests/test_adapters.py": 51,
@@ -59,6 +59,7 @@
     "tests/test_init_infer.py": 63,
     "tests/test_init_write.py": 38,
     "tests/test_init_command.py": 41,
+    "tests/test_scan.py": 19,
     "tests/test_unmapped.py": 7,
     "tests/test_text_selection.py": 13,
     "tests/test_issued_sessions.py": 52,

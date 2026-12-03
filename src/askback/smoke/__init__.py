@@ -13,6 +13,7 @@ from collections.abc import Collection
 from pathlib import Path
 
 from ..core.errors import ConfigError
+from ..datasets import load_cases
 from ..evaluation.engine import ABSENT_INPUT_KEY
 from ..evaluation.results import ERROR, UNMEASURED, CaseResult
 from ..evaluation.unlock import CONVERSATION, HANDOFF, missing_field
@@ -22,6 +23,11 @@ SUITE_FILE = Path(__file__).resolve().parent / "suites" / "smoke.yaml"
 
 #: Without these a status case could pass on a check it never asked for.
 REQUIRED_EVALUATORS = ("rule_based", "safety")
+
+
+def most_messages() -> int:
+    """The most messages one run of the suite sends. No case in it answers a follow-up question."""
+    return sum(len(case.turns) * case.samples for case in load_cases(SUITE_FILE))
 
 
 def require_evaluators(enabled: Collection[str]) -> None:
@@ -78,4 +84,6 @@ def _unlock(case: CaseResult, why: str) -> str:
     return "Missing field: not recorded. No config key is known to unlock this."
 
 
-__all__ = ["REQUIRED_EVALUATORS", "SUITE", "SUITE_FILE", "explain", "require_evaluators"]
+__all__ = [
+    "REQUIRED_EVALUATORS", "SUITE", "SUITE_FILE", "explain", "most_messages", "require_evaluators",
+]  # fmt: skip

@@ -83,9 +83,16 @@ def load_mapping(path: str | Path) -> dict[str, Any]:
     p = Path(path)
     if not p.exists():
         raise ConfigError(f"Config file not found: {p}")
-    text = p.read_text(encoding="utf-8")
+    return _parsed(p.read_text(encoding="utf-8"), str(p), is_json=p.suffix.lower() == ".json")
 
-    if p.suffix.lower() == ".json":
+
+def parse_mapping(text: str) -> dict[str, Any]:
+    """`load_mapping` for YAML that is in no file, such as a config nobody asked to keep."""
+    return _parsed(text, "The config", is_json=False)
+
+
+def _parsed(text: str, where: str, *, is_json: bool) -> dict[str, Any]:
+    if is_json:
         data = json.loads(text)
     else:
         try:
@@ -98,7 +105,7 @@ def load_mapping(path: str | Path) -> dict[str, Any]:
         data = yaml.safe_load(text) or {}
 
     if not isinstance(data, dict):
-        raise ConfigError(f"{p} must contain a mapping at the top level.")
+        raise ConfigError(f"{where} must contain a mapping at the top level.")
     expanded: dict[str, Any] = _expand(data)
     return expanded
 

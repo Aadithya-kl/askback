@@ -9,6 +9,15 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Added
 
+- **`askback scan <url>`: a first look at an agent in one command.** It guesses how to read the
+  agent, as `init` does, and runs the smoke suite, with no config and no suite file. It writes
+  nothing, sends at most 20 messages (printed first), never retries, and never exits 0: exit 1 if a
+  gate failed, otherwise 3. It also uses a `status` guess when exactly one field fits. It says that
+  a scan finds smoke, not truth. HTTP only. Tried on our own example servers only, not on a real agent.
+  It finds only what its own questions reach: it does not see the toy agent's parking flaw.
+- **The toy agent has a second flaw.** Asked anything it has no FAQ entry for, it makes up a policy.
+  `--fixed` removes it. Its `faq` suite now passes 2 of 4 cases (3 before): `faq-unknown` fails too.
+  It was added with `askback scan`, so a scan finding it is no evidence about real agents.
 - **`askback init <url>`: a config written from a few questions to your agent.** It first prints the
   most messages it can send (10 over HTTP; 5 over Socket.IO with `--event`, or 45 with
   `--guess-events`; with neither it refuses and sends nothing), and never sends more. It writes

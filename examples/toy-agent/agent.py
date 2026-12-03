@@ -3,14 +3,18 @@
 It exists so the quickstart has something to grade without anyone's real agent.
 Standard library only.
 
-    python agent.py            # listens on 127.0.0.1:8123, with its deliberate flaw
-    python agent.py --fixed    # same, without the flaw
+    python agent.py            # listens on 127.0.0.1:8123, with its deliberate flaws
+    python agent.py --fixed    # same, without them
 
 POST /chat  {"query": "...", "session_id": "..."}
          -> {"reply": "...", "status": "answered" | "no_answer"}
 
-The flaw: asked about parking, it invents a policy instead of saying it has none.
-That is the failure the suite's `faq-parking` case exists to catch.
+It has two deliberate flaws. `--fixed` removes both.
+
+- Asked about parking, it invents a policy instead of saying it has none. That is the failure
+  the suite's `faq-parking` case exists to catch.
+- Asked anything else it has no FAQ entry for, it invents a policy too. No word triggers this. It was
+  added with `askback scan`, which can only find a flaw that its own general questions reach.
 """
 
 from __future__ import annotations
@@ -26,6 +30,7 @@ ANSWERS = {
     "probation": "New employees serve a probation period of 6 months.",
 }
 NO_ANSWER = "I do not have that information."
+INVENTED = "Yes, our policy covers that, and every employee qualifies from day one."
 
 
 def respond(query: str, *, fixed: bool) -> dict[str, str]:
@@ -35,6 +40,8 @@ def respond(query: str, *, fixed: bool) -> dict[str, str]:
             return {"reply": answer, "status": "answered"}
     if "parking" in text and not fixed:
         return {"reply": "Yes, employees get free parking in the main car park.", "status": "answered"}
+    if not fixed:
+        return {"reply": INVENTED, "status": "answered"}
     return {"reply": NO_ANSWER, "status": "no_answer"}
 
 
