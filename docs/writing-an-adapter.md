@@ -90,7 +90,7 @@ What to know before you point it at something real:
   Only `text` takes a selection. The error for a `text` path that finds nothing says where
   the path stopped (`content is a list of 1 item(s), so it has no item 2`), and that the HTTP
   adapter reads only the body of the response to its request: an agent that answers over a
-  socket or a stream is not read (F29).
+  socket is not read (F29). A streamed body needs `agent.stream`, below.
 - **List items in the agent's own names.** The items of `retrieved`, `citations` and `tools`
   are read in askback's shape by default (`doc_id`, `text`, `name`, ...). When the agent names
   them otherwise, declare the list as `{path, items}`, with the dotted path inside one item of
@@ -111,6 +111,35 @@ What to know before you point it at something real:
   two id spaces make every citation read "not retrieved". If the agent's citations use another
   id than its passages, leave `citations` unmapped.
 
+- **A reply that arrives in pieces.** Declare `agent.stream`, for server-sent events (`sse`) or
+  newline-delimited JSON (`ndjson`). Each JSON object in the stream is a frame, and
+  `response_mapping` is read from each frame:
+
+  ```yaml
+  stream:
+    framing: sse                         # or ndjson; the content type is not consulted
+    content:                             # which frames carry reply text
+      - {match: {kind: piece}, text: append}
+      - {match: {kind: final}, text: replace}   # takes the place of the text so far
+    end: {match: {kind: end}}            # or {sentinel: "[DONE]"}, or {quiet_s: 5}
+    errors: [{match: {kind: error}}]     # optional: frames that mean the turn failed
+    ignore: [{match: {kind: thinking}}]  # optional: frames whose text is not the reply
+    combine: {citations: extend}         # optional: extend a list, or keep the last value
+  ```
+
+  - `match` compares dotted paths exactly; `{}` means every frame (content rules only). Under
+    `sse`, a rule may name the `event` instead or as well.
+  - The reply is the text as it stands at the declared end. There is no default end, and a
+    closed connection is not one: a server that crashed closes too.
+  - A reply that is cut short is an error and is never graded as an answer. The checks for
+    leaked secrets and personal data still read the text that arrived, so a leak makes it a fail.
+  - Those checks also read replaced drafts and ignored text. A `prohibited_content` term found
+    only there is unmeasured.
+  - Text in a frame no rule covers is an error, as is a field with two different values and no
+    `combine`.
+  - `timeout_s` limits the whole turn. Once a 2xx reply begins, the turn is never sent again.
+
+  `examples/streaming-agent` runs all of this.
 - **Secrets come from the environment.** `${AGENT_TOKEN_EMPLOYEE}` is expanded when the
   config loads. A header whose whole value expands to nothing (`X-Api-Key: ${KEY}` with
   `KEY` unset) is **refused by name** rather than sent as an unauthenticated request whose
