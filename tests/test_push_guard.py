@@ -12,6 +12,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -286,12 +287,23 @@ def test_a_guard_that_crashes_blocks(repo: Path) -> None:
     assert _wired(repo, "git push origin main") == BLOCK
 
 
+def test_a_guard_that_hangs_blocks_before_the_hook_times_out(repo: Path) -> None:
+    # Claude Code lets a call through when its hook times out: seen live, 2026-12-03.
+    _install(repo).write_text("import time\ntime.sleep(60)\n", "utf-8")
+    _mark(repo)
+    started = time.monotonic()
+    assert _wired(repo, "git push origin main") == BLOCK
+    [entry] = json.loads(SETTINGS.read_text("utf-8"))["hooks"]["PreToolUse"]
+    assert time.monotonic() - started < entry["hooks"][0]["timeout"] / 2
+
+
 def test_no_python_blocks(repo: Path, tmp_path: Path) -> None:
     _install(repo)
     _mark(repo)
     only_cat = tmp_path / "bin"
     only_cat.mkdir()
-    (only_cat / "cat").symlink_to(str(shutil.which("cat")))
+    for tool in ("cat", "perl"):
+        (only_cat / tool).symlink_to(str(shutil.which(tool)))
     assert _wired(repo, "git push origin main", path=str(only_cat)) == BLOCK
 
 

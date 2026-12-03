@@ -2,7 +2,8 @@
 
 Claude Code blocks a tool call on exit 2 and on no other code, so every failure here is exit 2.
 `.claude/settings.json` adds `|| exit 2` for what this file cannot catch: a missing script, a
-missing interpreter.
+missing interpreter. A hook that times out does not block, so it also kills this file after 10
+seconds, well inside the hook's own limit.
 
 It is an allowlist because the ways to spell a dangerous push cannot be listed. The push must also
 be the whole command: in `git commit --amend && git push`, HEAD is read before the amend moves it.

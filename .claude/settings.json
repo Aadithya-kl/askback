@@ -15,7 +15,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "input=$(cat); case \"$input\" in *push*|*askback-gate-passed*) printf '%s' \"$input\" | python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/push_guard.py\" || exit 2 ;; esac",
+            "command": "input=$(cat); case \"$input\" in *push*|*askback-gate-passed*) printf '%s' \"$input\" | perl -e 'alarm 10; exec @ARGV or exit 2' python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/push_guard.py\" || exit 2 ;; esac",
             "timeout": 30
           }
         ]
