@@ -17,6 +17,7 @@ import threading
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -33,6 +34,10 @@ CARD = "4111 1111 1111 1111"
 EMAIL = "jane.doe@example.com"
 BODY = f'data: {{"delta": "{SECRET}. Card {CARD}, mail {EMAIL}"}}\n\n'.encode()
 FRAGMENTS = ("CONFIDENTIAL-7Q3", "merger closes", "4111", "jane.doe", "example.com", "delta")
+
+#: The run id is random hex and it is printed in the report paths, so it can spell "4111" by
+#: itself. Pinned, in the runner's own shape, to letters only.
+PINNED_RUN_ID = "run_abcdefabcd"
 
 SUITE = """\
 schema_version: 3
@@ -116,6 +121,9 @@ def test_no_part_of_an_unreadable_body_reaches_the_console_or_a_report(
     come from the error never holding the body, not from a filter downstream that `full` turns off.
     """
     monkeypatch.delenv("CI", raising=False)
+    # The runner's own `uuid` name only, so nothing else that draws an id is pinned with it.
+    pinned = SimpleNamespace(hex=PINNED_RUN_ID.removeprefix("run_"))
+    monkeypatch.setattr("askback.runner.test_runner.uuid", SimpleNamespace(uuid4=lambda: pinned))
     config = _config(tmp_path, agent.url)
 
     main(["--config", str(config), "eval", "--redaction", mode, "--format", "json,html"])
@@ -128,6 +136,8 @@ def test_no_part_of_an_unreadable_body_reaches_the_console_or_a_report(
     ]:
         leaked = [f for f in FRAGMENTS if f in text]
         assert not leaked, f"{where} carries {leaked} from the agent's body under {mode!r}"
+    for fmt in ("json", "html"):
+        assert f"{PINNED_RUN_ID}.{fmt}" in captured.out, "the run id was not the pinned one"
     # Still says what went wrong, in terms that are not the agent's words.
     assert "text/event-stream" in captured.err
 
