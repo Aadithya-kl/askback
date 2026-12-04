@@ -233,7 +233,7 @@ class TestGates:
 
         text = render_junit(report, decision.verdicts)
 
-        assert decision.exit_code == 1
+        assert decision.exit_code == 3
         assert colours(report, decision.verdicts) == {"a": "pass", "b": "skipped"}
         assert not_green(text) == ["pass_rate"]
 
@@ -274,7 +274,7 @@ class TestGates:
 
         baseline = next(v for v in decision.verdicts if v.gate == "baseline")
 
-        assert decision.exit_code == 2
+        assert decision.exit_code == 3
         assert [(o.case_id, o.check, o.detail) for o in baseline.offenders] == [
             (report.cases[0].case_id, "newly unmeasured", "was pass")
         ]

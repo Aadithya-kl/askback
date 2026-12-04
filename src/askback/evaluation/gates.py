@@ -102,8 +102,27 @@ def critical_failures(report: RunReport) -> list[tuple[CaseResult, Check]]:
 
 
 def pass_rate_gate(report: RunReport, settings: Mapping[str, Any]) -> GateVerdict:
+    """Fail a rate below the required one, unless no case failed: then it is not judged.
+
+    Exit 1 says the agent failed something. Errored and unmeasured cases also hold the rate
+    down, and they are askback's gaps, not the agent's failures, so a rate sunk by them alone
+    reaches no verdict. A report that does not split its counts says every case that did not
+    pass failed, so for it a low rate stays exit 1 (invariant 8).
+    """
     required = float(settings.get("suite_pass_rate", 0.8))
-    actual = float(report.summary()["pass_rate"])
+    summary = report.summary()
+    actual = float(summary["pass_rate"])
+    if actual < required and summary["failed"] == 0:
+        return GateVerdict(
+            gate=PASS_RATE,
+            passed=False,
+            exit_code=EXIT_ERROR,
+            reason=(
+                f"not judged: pass rate {actual:.0%} is below the required {required:.0%}, but "
+                f"no case failed: {summary['errors']} errored, "
+                f"{summary.get('unmeasured', 0)} unmeasured."
+            ),
+        )
     if actual < required:
         return GateVerdict(
             gate=PASS_RATE,
@@ -420,8 +439,8 @@ def nothing_measured_gate(report: RunReport) -> GateVerdict:
 def unconfirmed_gate(names: Sequence[str], *, failing: bool) -> GateVerdict:
     """Stop a run that rests on guessed settings from passing.
 
-    A wrong guess can make checks pass by reading the wrong field, so nothing failing is not a
-    pass: the run could not be judged. When another gate failed, the run has failed and this
+    A wrong guess can make checks pass by reading the wrong field, so no gate failing is not a
+    pass: the run could not be judged. When another gate exited 1, the run has failed and this
     one only says that a guess may be the cause.
     """
     count = f"{len(names)} unconfirmed config value(s): {', '.join(names)}"
@@ -429,7 +448,7 @@ def unconfirmed_gate(names: Sequence[str], *, failing: bool) -> GateVerdict:
         reason = f"the run rests on {count}. A wrong one may be why it failed."
     else:
         reason = (
-            f"not judged: the run rests on {count}. Nothing failed, but a wrong guess can make a "
+            f"not judged: the run rests on {count}. No gate failed, but a wrong guess can make a "
             "check pass."
         )
     return GateVerdict(
@@ -491,6 +510,7 @@ def evaluate_gates(
     if report.judge_usage is not None:
         gates.append(judge_degraded_gate(report, settings))
     if report.unconfirmed:
-        failing = RunVerdict(gates=tuple(gates)).exit_code == EXIT_FAILED
+        # Not the run's exit code: a 3 from another gate would hide a gate that exited 1.
+        failing = any(g.exit_code == EXIT_FAILED for g in gates)
         gates.append(unconfirmed_gate(report.unconfirmed, failing=failing))
     return RunVerdict(gates=tuple(gates))

@@ -85,7 +85,7 @@ is not given the gate. It is off by default, because what an agent's API never s
 expected.
 
 A run whose config still lists names under `agent.unconfirmed` cannot pass. It gets an
-`unconfirmed_config` gate: exit `3` when nothing else failed, exit `1` when another gate failed.
+`unconfirmed_config` gate: exit `3` when no other gate exited `1`, exit `1` when another gate exited `1`.
 `RunReport.unconfirmed` holds the names.
 
 One thing a passing `Decision` does **not** mean:

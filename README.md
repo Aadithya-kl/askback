@@ -133,9 +133,9 @@ askback --config askback.yaml eval                  # your suites
 | Exit | Meaning |
 |---|---|
 | `0` | every gate passed |
-| `1` | a gate failed: pass rate, a critical check, or a per-suite floor |
+| `1` | a gate failed: pass rate (with at least one failed case), a critical check, or a per-suite floor |
 | `2` | a regression against the baseline (with `--compare-baseline`) |
-| `3` | the run could not be judged: a config error, a missing file, no verdict reached, or unconfirmed guesses with nothing failed |
+| `3` | the run could not be judged: a config error, a missing file, no verdict reached, a pass rate below the required one with no failed case, or unconfirmed guesses with no gate failed |
 
 Plain `askback eval` does not load `askback.yaml`: name it with `--config`. Read the failures and
 the unmeasured list before the pass rate. More: [writing your first suite](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/first-suite.md)

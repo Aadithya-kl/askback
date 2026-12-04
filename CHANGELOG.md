@@ -7,6 +7,23 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking: a pass rate sunk only by errored and unmeasured cases is exit 3, not 1.** When the
+  rate is below `suite_pass_rate` and no case failed, the pass-rate gate reports `ERROR: not judged:
+  pass rate X% is below the required Y%, but no case failed: N errored, M unmeasured.` Errors and
+  unmeasured cases are gaps in what askback could see, not findings about the agent. One failed case
+  keeps it exit 1. A report from before the summary split its counts (F67) counts every case that
+  did not pass as failed, so for it a low rate stays exit 1.
+  - A run like that with a regression against the baseline is now exit 3, not 2, because the worst
+    exit code wins. With no failed case, the regression there is lost measurement, not a worse agent.
+  - Under pytest the gates item of such a file is now an error, not a failure.
+  - With `agent.unconfirmed` set, the unconfirmed gate exits 1 when another gate exited 1, and
+    otherwise exits 3, not judged. Before, it followed the run's exit code, so it said "not judged"
+    when one gate exited 1 and another exited 3. The run's exit code is unchanged by this: it
+    was 3 and stays 3. Its not-judged reason now says "No gate failed" instead of "Nothing
+    failed", which was false when a case failed without failing a gate.
+
 ## [0.3.0] - 2026-12-04
 
 **Breaking** (each has its full entry under Changed):

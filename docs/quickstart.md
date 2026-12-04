@@ -83,9 +83,9 @@ echo $?        # 1   (Windows PowerShell: $LASTEXITCODE)
 | Exit | Meaning |
 |---|---|
 | `0` | every gate passed |
-| `1` | a case failed a gate: pass rate, a critical check, or a per-suite floor |
+| `1` | a case failed a gate: pass rate (with at least one failed case), a critical check, or a per-suite floor |
 | `2` | a regression against the baseline (only with `--compare-baseline`) |
-| `3` | the run could not be judged: a config error, a missing file (a baseline asked for with `--compare-baseline` included), an exhausted judge budget, a run in which no check reached a verdict (every case errored, say), or a run that failed nothing but rests on [unconfirmed config values](#writing-a-config-with-askback-init) |
+| `3` | the run could not be judged: a config error, a missing file (a baseline asked for with `--compare-baseline` included), an exhausted judge budget, a run in which no check reached a verdict (every case errored, say), a pass rate below the required one with no failed case (only errored and unmeasured cases; this outranks a regression), or a run in which no gate failed but which rests on [unconfirmed config values](#writing-a-config-with-askback-init) |
 
 A report was written to `examples/toy-agent/reports/` (ignored by git). Open the JSON
 to see every check behind each verdict.
@@ -262,10 +262,11 @@ askback --config askback.yaml eval --suite smoke
 Relative paths in the file start at the file's folder, also when a `${VAR}` supplies one.
 
 The smoke suite ships in the package and needs no suite file of yours. Against the flawed toy
-agent, with the file as written, it exits `1`: 2 of 7 cases pass, 4 are errors (they read `status`,
-which is still commented out) and 1 is unmeasured.
+agent, with the file as written, it exits `3`, not judged: 2 of 7 cases pass, none fails, 4 are
+errors (they read `status`, which is still commented out) and 1 is unmeasured. No case failed, so
+the low pass rate is not a finding about the agent.
 
-**While `agent.unconfirmed` names anything, a run cannot exit `0`.** If nothing failed it exits `3`,
+**While `agent.unconfirmed` names anything, a run cannot exit `0`.** If no gate failed it exits `3`,
 not judged; if another gate failed it exits `1` and says a wrong guess may be why. A pytest run is
 not green either, and `baseline save` refuses the run. The console says it beside each pass rate,
 each suite's too, as do the Markdown and HTML reports: on exit `3`,
@@ -281,7 +282,8 @@ with 2 cases passing, 3 failing a critical check and 2 unmeasured.
 it writes nothing. HTTP only. Besides our example servers, it has been tried on one
 real agent, Dify, in two runs. Run 1 could not tell which field held the answer (F71) and graded nothing.
 Run 2, after the fix, exited `1`: 2 of 7 cases passed, none failed and 5 could not be measured, so the
-pass rate was too low ([notes](../examples/validation/dify/init-scan/NOTES-run2.md)). **Its results on
+pass rate was too low ([notes](../examples/validation/dify/init-scan/NOTES-run2.md)). Since then a
+pass rate sunk with no failed case is exit `3`, so those counts would now exit `3`, not judged. **Its results on
 Dify rest on guesses nobody has confirmed.**
 
 ```bash
@@ -296,7 +298,7 @@ agent is right, safe or ready. It says so before it sends anything and again und
 - **What it guesses.** The same settings as `init`, plus `status` when exactly one field looks like
   it. Without a status, the honesty cases cannot be measured.
 - **How it ends.** It never exits `0`, because nobody has checked its guesses. Exit `1` means a
-  gate failed. Exit `3` means nothing failed, or the agent could not be read.
+  gate failed. Exit `3` means no gate failed, or the agent could not be read.
 - **What next.** To keep and check the guesses, run `askback init`.
 
 What it finds on the toy agent:

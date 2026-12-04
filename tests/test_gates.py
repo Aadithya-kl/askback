@@ -23,6 +23,7 @@ from askback.evaluation.gates import (
     NOTHING_MEASURED,
     PASS_RATE,
     SUITE_FLOOR,
+    UNCONFIRMED,
     GateVerdict,
     RunVerdict,
     evaluate_gates,
@@ -306,3 +307,93 @@ class TestNothingMeasured:
 
         assert {g.gate for g in verdict.gates} == {PASS_RATE, CRITICAL_SEVERITY}
         assert verdict.exit_code == EXIT_FAILED
+
+
+class TestPassRateWithNoFailedCase:
+    """A pass rate sunk only by errors and unmeasured cases is not a finding about the agent.
+
+    Exit 1 says the agent failed something. A run whose missing passes are all cases askback
+    could not run or could not measure has not shown that, so it is not judged (exit 3).
+    """
+
+    SETTINGS: dict[str, Any] = {"suite_pass_rate": 0.8}
+    REASON = (
+        "not judged: pass rate 29% is below the required 80%, but no case failed: "
+        "4 errored, 1 unmeasured."
+    )
+
+    @staticmethod
+    def quiet_run(*extra: CaseResult) -> RunReport:
+        """2 passed, 4 errored, 1 unmeasured, plus `extra`."""
+        return report(
+            case("p1", "golden"),
+            case("p2", "golden"),
+            *(TestNothingMeasured.errored(f"e{i}") for i in range(4)),
+            CaseResult(
+                case_id="u1", suite="golden", message="q", passed=False,
+                unmeasured="turn 1: no status field",
+            ),
+            *extra,
+        )
+
+    def test_without_the_split_counts_a_missing_pass_is_still_a_failure(self) -> None:
+        """A report written before the summary split its counts cannot say no case failed."""
+        run = self.quiet_run()
+        run.counts_split = False
+
+        gate = gate_for(evaluate_gates(run, self.SETTINGS), PASS_RATE)
+
+        assert gate.exit_code == EXIT_FAILED
+        assert "no case failed" not in gate.reason
+
+    def test_errors_and_unmeasured_alone_below_the_rate_are_not_judged(self) -> None:
+        verdict = evaluate_gates(self.quiet_run(), self.SETTINGS)
+        gate = gate_for(verdict, PASS_RATE)
+
+        assert verdict.exit_code == EXIT_ERROR
+        assert gate.status == "ERROR"
+        assert gate.reason == self.REASON
+
+    def test_one_failed_case_below_the_rate_still_fails(self) -> None:
+        run = self.quiet_run(case("f1", "golden", passed=False))
+
+        verdict = evaluate_gates(run, self.SETTINGS)
+
+        assert verdict.exit_code == EXIT_FAILED
+        assert gate_for(verdict, PASS_RATE).status == "FAILED"
+
+    def test_unconfirmed_guesses_on_such_a_run_read_not_judged(self) -> None:
+        run = self.quiet_run()
+        run.unconfirmed = ["status"]
+
+        verdict = evaluate_gates(run, self.SETTINGS)
+        gate = gate_for(verdict, UNCONFIRMED)
+
+        assert verdict.exit_code == EXIT_ERROR
+        assert gate.exit_code == EXIT_ERROR
+        assert gate.reason.startswith("not judged:")
+
+    def test_a_failed_case_that_no_gate_fails_on_leaves_unconfirmed_not_judged(self) -> None:
+        """A failed case is not a failed gate: the rate clears and the check is not critical."""
+        run = report(*(case(f"p{i}", "golden") for i in range(5)), case("f1", "golden", passed=False))
+        run.unconfirmed = ["status"]
+
+        verdict = evaluate_gates(run, self.SETTINGS)
+        gate = gate_for(verdict, UNCONFIRMED)
+
+        assert gate_for(verdict, PASS_RATE).passed
+        assert verdict.exit_code == EXIT_ERROR
+        assert "No gate failed" in gate.reason
+
+    def test_a_gate_that_exited_1_beside_one_that_exited_3_is_still_a_failure(self) -> None:
+        """The run's 3 must not hide the 1: the unconfirmed gate says a guess may be why."""
+        run = report(case("c1", "golden", critical="expected_status"))
+        run.unconfirmed = ["status"]
+        settings = {"suite_pass_rate": 0.8, "suite_must_pass": {"hallucination": 0.9}}
+
+        verdict = evaluate_gates(run, settings)
+
+        assert gate_for(verdict, CRITICAL_SEVERITY).exit_code == EXIT_FAILED
+        assert gate_for(verdict, SUITE_FLOOR, "hallucination").exit_code == EXIT_ERROR
+        assert gate_for(verdict, UNCONFIRMED).exit_code == EXIT_FAILED
+        assert verdict.exit_code == EXIT_ERROR
