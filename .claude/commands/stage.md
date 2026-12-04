@@ -1,5 +1,5 @@
 ---
-description: Do one task from start to push. Tests first, gate, review, then push only if both pass.
+description: Do one task from start to push. Tests first, gate, one review. Wording findings are fixed; a substantive one stops it.
 argument-hint: "<task>"
 disable-model-invocation: true
 ---
@@ -34,7 +34,11 @@ and why.
 - Run those tests. If a verdict moves in any suite, count how many, and put the number in the
   commit message. Never change a threshold, weight, vocabulary or fixture to move it back.
 
-## 4. Commit
+## 4. Check your prose, then commit
+
+Check what you wrote in comments, docstrings, docs, the CHANGELOG and the commit message. Find each
+sentence with every, all, each, only, never, always, no or cannot, or with a count. Verify it, or
+narrow it to what you verified.
 
 One conventional commit. Its `Co-Authored-By` line names the model that is running now. Write the
 message to a file outside the tree and use `git commit -F`: the hook refuses some commands that only
@@ -75,9 +79,19 @@ echo "$review"
 Call the `reviewer` agent. Give it that path and the task text, and nothing else: not your reasons,
 and not your summary.
 
-Go on only if the last line of its answer is `VERDICT: CLEAR`. On anything else, including an error
-or no verdict, **stop**. Report its findings word for word. Do not fix them and try again, and do
-not argue with them: the user decides. The commit stays, unpushed.
+The review runs once. Do not argue with its findings. Act on the last line of its answer:
+
+- `VERDICT: CLEAR`: go on to step 8.
+- `VERDICT: FINDINGS`, all of them wording: fix each one to what the evidence supports, and check the
+  new sentences as in step 4. Amend the fixes into your commit, then do steps 5, 6 and 8. No second
+  review. List the fixes in the report.
+- `VERDICT: FINDINGS`, any of them substantive: **stop**, and report the findings word for word. Fix
+  none of them. The commit stays, unpushed.
+- Anything else, including an error or no verdict: **stop**, and report it. The commit stays,
+  unpushed.
+
+A finding is substantive if it is in categories 1 to 5, or if its wording hides a behaviour gap or a
+user-facing break that is not listed. If you cannot tell, it is substantive.
 
 ## 8. Push
 
@@ -86,14 +100,14 @@ The push is its own command:
 - On `main`: `git push origin main`
 - On a branch: `git push -u origin <branch>`. Never to main.
 
-If it is rejected because origin moved, do steps 5 to 8 once more. If it is rejected again, or the
-hook refuses it, **stop**. Never look for another way to push.
+If it is rejected because origin moved, do steps 5, 6 and 8 once more. If it is rejected again,
+or the hook refuses it, **stop**. Never look for another way to push.
 
 ## 9. Report
 
 - the sha, and where it was pushed, or that it was not
 - tests added
 - gate result, with the HR counts
-- the reviewer's verdict
+- the reviewer's verdict, and the wording fixes made after it
 - files read or verdicts moved that the task did not mention
 - blockers only (`CLAUDE.md` section 10)

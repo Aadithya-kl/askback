@@ -17,9 +17,11 @@ Do the steps in order. **Stop** at the first one that fails, and report it. Neve
    branch is not on main: **stop**, and delete nothing.
 6. `git switch --detach origin/main`.
 7. If `git ls-remote --heads origin <branch>` shows the branch:
-   - Run `git cherry origin/main origin/<branch>`. A line starting with `+` is a commit whose change
-     is not on main. **Stop**, because someone else may have pushed it.
-   - Otherwise run `git push origin --delete <branch>`, as its own command.
+   - The sha it prints is the branch head. Run `git merge-base --is-ancestor <branch head> origin/main`.
+     Never delete the remote branch unless this succeeds, after the push in step 4. If it fails,
+     **stop**, and delete nothing: the branch head is not on main. Expect this if step 2 rewrote
+     commits that were already on origin.
+   - If it succeeds, run `git push origin --delete <branch>`, as its own command.
 8. `git branch -d <branch>`. Never `-D`.
 
 Report: the sha now on main, the gate result with its HR counts, and what was deleted.
