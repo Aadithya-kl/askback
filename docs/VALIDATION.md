@@ -1570,14 +1570,25 @@ command line is read from the current directory.
 - `baseline save --report` on a file that is not valid JSON ended in a traceback and exit 1, the code
   for a failed gate. It now exits 3, names the file, and leaves the existing baseline as it was.
 
-**What was shown:** tests that failed before the change and pass after it. No grading code changed.
+**More siblings, fixed 2026-12-03**, after a review of `193ef5c`:
+
+- A dataset file under `dataset_dir` that does not load was reported only if pytest's collection
+  reached it. Any such file is now a usage error (exit 4) that names it: tested in a subfolder,
+  under a dot-folder, `node_modules` and `build`, through a linked folder, and in a run given only
+  another path. Collection now loads with the config's `default_samples` and principals, as
+  `askback eval` does; at `193ef5c` it refused a case whose `min_passing_samples` relied on
+  `default_samples`.
+- At `d596bd0`, tried by hand, `baseline save --report` on `[1]` ended in a traceback and exit 1,
+  and on `{}` saved a baseline of 0 cases and exited 0. A file that is not a run report, or holds no
+  cases, now exits 3, names the path and leaves the existing baseline byte for byte, with
+  `--report` or on the newest report.
+
+**What was shown:** tests that failed before each change and pass after it. No grading code changed.
 Test-verified: no run against a real agent.
 
-**What this does not cover.** The plugin looks for cases in every subfolder, including one pytest
-does not enter, and it does not look at which paths pytest was given: in both, a run can still
-collect no case and exit 0. And `baseline save --report` was tried by hand, at `d596bd0`, on files
-that are valid JSON but not a run report: `[1]` ended in a traceback and exit 1, and `{}` saved a
-baseline of 0 cases and exited 0. Neither is fixed.
+**What this does not cover.** A run given only paths outside `dataset_dir` still loads every file
+there but runs no case of askback's, and can exit 0. So can a run whose only cases are in a folder
+pytest does not enter, such as `build/`.
 
 ### F70 (2026-12-03): a missing `dataset_dir` is not an empty collection
 

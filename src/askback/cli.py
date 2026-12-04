@@ -39,7 +39,7 @@ from . import __version__
 from .adapters.factory import adapter_name, unconfirmed
 from .core.config import AppConfig, max_degraded, min_kappa, parse_mapping, resolve_path
 from .core.contracts import ChatRequest
-from .core.errors import AskbackError
+from .core.errors import AskbackError, DatasetError
 from .core.logging import get_logger, setup_logging
 from .evaluation.calibration import (
     CalibrationReport,
@@ -542,7 +542,21 @@ def cmd_baseline(args: argparse.Namespace) -> int:
     except ValueError as exc:  # not JSON, or not even UTF-8 text
         print(f"error: The report at {source} is not valid JSON: {exc}", file=sys.stderr)
         return EXIT_ERROR
-    report = RunReport.from_dict(data)
+    if not isinstance(data, dict):
+        print(f"error: {source} is not a run report: it holds no object.", file=sys.stderr)
+        return EXIT_ERROR
+    try:
+        report = RunReport.from_dict(data)
+    except DatasetError as exc:
+        print(f"error: {source}: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    if not report.cases:
+        # Saved, it would replace the baseline with one that no run can regress against.
+        print(
+            f"error: {source} holds no cases and cannot be a baseline. Nothing was written.",
+            file=sys.stderr,
+        )
+        return EXIT_ERROR
     if report.incomplete is not None:
         print(
             f"{source.name} is an incomplete run ({report.incomplete.get('cases_run')} of "

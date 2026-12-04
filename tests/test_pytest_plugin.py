@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import threading
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -287,7 +288,7 @@ def test_without_a_config_no_yaml_file_is_collected(pytester: pytest.Pytester) -
     assert result.ret == pytest.ExitCode.NO_TESTS_COLLECTED
 
 
-def test_a_suite_that_does_not_load_is_a_collection_error_and_sends_nothing(
+def test_a_suite_that_does_not_load_is_a_usage_error_and_sends_nothing(
     pytester: pytest.Pytester, alternating: tuple[HTTPServer, list[int]]
 ) -> None:
     server, seen = alternating
@@ -296,8 +297,9 @@ def test_a_suite_that_does_not_load_is_a_collection_error_and_sends_nothing(
 
     result = pytester.runpytest("--askback-config", str(_config(pytester, server)))
 
+    assert result.ret == pytest.ExitCode.USAGE_ERROR
+    result.stderr.fnmatch_lines(["*askback: *does not load: *bad.yaml", "*schema_version 99*"])
     assert seen == []
-    result.assert_outcomes(errors=1)
 
 
 # ------------------------------------------------------ a dataset_dir that is not there #
@@ -397,18 +399,132 @@ def test_a_case_in_a_subfolder_is_still_collected(
     assert seen == []
 
 
-@pytest.mark.parametrize("name", ["bad.json", "bad.yaml", "bad.xlsx"])
-def test_a_file_that_cannot_be_parsed_is_not_reported_as_holding_no_case(
-    pytester: pytest.Pytester, alternating: tuple[HTTPServer, list[int]], name: str
+# ------------------------------------------------- a file under dataset_dir that does not load #
+
+
+def _refused(result: pytest.RunResult, file: Path) -> None:
+    assert result.ret == pytest.ExitCode.USAGE_ERROR
+    result.stderr.fnmatch_lines([f"*askback: *does not load: {file}*"])
+    result.stderr.no_fnmatch_line("*holds no case*")
+
+
+@pytest.mark.parametrize("given", [".", "test_unrelated.py"], ids=["whole-run", "other-path-only"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "bad.yaml",
+        "bad.json",
+        "bad.xlsx",
+        "nested/bad.yaml",
+        ".drafts/bad.yaml",
+        "node_modules/bad.yaml",
+        "build/bad.yaml",
+    ],
+)
+def test_a_file_that_does_not_load_is_a_usage_error_naming_it(
+    pytester: pytest.Pytester,
+    alternating: tuple[HTTPServer, list[int]],
+    name: str,
+    given: str,
 ) -> None:
     server, seen = alternating
-    (pytester.path / "suites").mkdir()
-    (pytester.path / "suites" / name).write_text("{not: [valid", encoding="utf-8")
+    _suite(pytester, [_sampled(1, 1)])
+    bad = pytester.path / "suites" / name
+    bad.parent.mkdir(exist_ok=True)
+    bad.write_text("{not: [valid", encoding="utf-8")
+    pytester.makepyfile(test_unrelated="def test_unrelated() -> None:\n    pass\n")
+
+    result = pytester.runpytest(given, "--askback-config", str(_config(pytester, server)))
+
+    _refused(result, bad.resolve())
+    assert seen == []
+
+
+def test_a_file_that_does_not_load_behind_a_linked_folder_is_refused(
+    pytester: pytest.Pytester, alternating: tuple[HTTPServer, list[int]]
+) -> None:
+    server, seen = alternating
+    _suite(pytester, [_sampled(1, 1)])
+    outside = pytester.path / "outside"
+    outside.mkdir()
+    (outside / "bad.yaml").write_text("{not: [valid", encoding="utf-8")
+    suites = pytester.path / "suites"
+    (suites / "linked").symlink_to(outside, target_is_directory=True)
+    # And a link back to the top: the walk must end.
+    (outside / "loop").symlink_to(suites, target_is_directory=True)
 
     result = pytester.runpytest("--askback-config", str(_config(pytester, server)))
 
-    result.assert_outcomes(errors=1)
-    result.stderr.no_fnmatch_line("*holds no case*")
+    _refused(result, suites.resolve() / "linked" / "bad.yaml")
+    assert seen == []
+
+
+@pytest.mark.skipif(
+    not hasattr(os, "geteuid") or os.geteuid() == 0,
+    reason="needs a user that file permissions can stop",
+)
+def test_a_folder_that_cannot_be_read_is_refused(
+    pytester: pytest.Pytester, alternating: tuple[HTTPServer, list[int]]
+) -> None:
+    server, seen = alternating
+    _suite(pytester, [_sampled(1, 1)])
+    closed = pytester.path / "suites" / "closed"
+    closed.mkdir()
+    config = _config(pytester, server)
+    closed.chmod(0)
+    try:
+        result = pytester.runpytest("--askback-config", str(config))
+    finally:
+        closed.chmod(0o700)
+
+    assert result.ret == pytest.ExitCode.USAGE_ERROR
+    result.stderr.fnmatch_lines(["*askback: *cannot read a folder*closed*"])
+    assert seen == []
+
+
+def test_a_file_refused_for_its_tenant_is_a_file_that_does_not_load(
+    pytester: pytest.Pytester, alternating: tuple[HTTPServer, list[int]]
+) -> None:
+    server, seen = alternating
+    _suite(pytester, [_sampled(1, 1)])
+    hidden = pytester.path / "suites" / "node_modules"
+    hidden.mkdir()
+    case = {**_sampled(1, 1), "id": "t", "user_id": "someone", "tenant_id": "acme"}
+    (hidden / "t.yaml").write_text(
+        yaml.safe_dump({"schema_version": 2, "cases": [case]}), encoding="utf-8"
+    )
+    config = _config(pytester, server)
+    data = yaml.safe_load(config.read_text(encoding="utf-8"))
+    # Only the in-process adapter resolves a tenant. Refused before any engine is needed.
+    data["agent"] = {
+        "adapter": "in_process",
+        "principals": {"someone": {"user_id": "u1", "tenant_id": "other"}},
+    }
+    config.write_text(yaml.safe_dump(data), encoding="utf-8")
+
+    result = pytester.runpytest("--askback-config", str(config))
+
+    _refused(result, hidden.resolve() / "t.yaml")
+    assert seen == []
+
+
+def test_a_file_is_loaded_with_the_configs_default_samples(
+    pytester: pytest.Pytester, alternating: tuple[HTTPServer, list[int]]
+) -> None:
+    server, seen = alternating
+    case = _sampled(1, 1)
+    del case["samples"]
+    case["min_passing_samples"] = 2
+    _suite(pytester, [case])
+    config = _config(pytester, server)
+    data = yaml.safe_load(config.read_text(encoding="utf-8"))
+    data["evaluation"]["default_samples"] = 3
+    config.write_text(yaml.safe_dump(data), encoding="utf-8")
+
+    result = pytester.runpytest("--askback-config", str(config), "--collect-only", "-q")
+
+    assert result.ret == pytest.ExitCode.OK
+    result.stdout.fnmatch_lines(["*leave.yaml::cites"])
     assert seen == []
 
 

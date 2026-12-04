@@ -214,3 +214,46 @@ def test_baseline_save_with_a_report_that_is_not_json_exits_3_naming_it(
     assert f"The report at {report_file} is not valid JSON" in err
     assert "Traceback" not in err
     assert output.read_text(encoding="utf-8") == "the earlier baseline"
+
+
+@pytest.mark.parametrize("route", ["--report", "newest"])
+@pytest.mark.parametrize(
+    "content",
+    [
+        "{}",
+        "[1]",
+        "[]",
+        "null",
+        '"a report"',
+        '{"cases": []}',
+        '{"cases": {}}',
+        '{"cases": 3}',
+        '{"cases": [1]}',
+        '{"kind": "baseline", "cases": []}',
+        '{"cases": [], "incomplete": {"reason": "budget"}}',
+    ],
+)
+def test_baseline_save_never_replaces_the_baseline_without_a_case(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], content: str, route: str
+) -> None:
+    reports = tmp_path / "reports"
+    reports.mkdir()
+    report_file = reports / "run.json"
+    report_file.write_text(content, encoding="utf-8")
+    baseline = tmp_path / "baseline.json"
+    earlier = b'{"kind": "baseline", "cases": ["the earlier one"]}\r\n'
+    baseline.write_bytes(earlier)
+    config = tmp_path / "askback.yaml"
+    config.write_text(
+        f"evaluation:\n  baseline_path: '{baseline}'\n  reports_dir: '{reports}'\n",
+        encoding="utf-8",
+    )
+    source = ["--report", str(report_file)] if route == "--report" else []
+
+    code = main(["--config", str(config), "baseline", "save", *source])
+
+    assert code == EXIT_ERROR
+    err = capsys.readouterr().err
+    assert str(report_file) in err
+    assert "Traceback" not in err
+    assert baseline.read_bytes() == earlier

@@ -883,8 +883,11 @@ the step resumes: F42 first, then F40 (which needs F42 before its 0.55 is judged
   checkout's suite and exited 0. *Decided, not built:* a path in a config is read from the config
   file's folder, and a path on the command line from the current directory. *Siblings, fixed
   2026-12-03:* a `dataset_dir` that holds no case is now a pytest usage error (F70's sibling), and
-  `baseline save --report` on a file that is not valid JSON exits 3 naming it. The path rule above
-  is still open. Test-verified. `docs/VALIDATION.md`, "F69".
+  `baseline save --report` on a file that is not valid JSON exits 3 naming it. Also fixed
+  2026-12-03: any dataset file under `dataset_dir` that does not load is a pytest usage error naming
+  it, reached by collection or not; and `baseline save` on a file that is not a run report, or holds
+  no cases, exits 3 and writes nothing. The path rule above is still open. Test-verified.
+  `docs/VALIDATION.md`, "F69".
 - **F70** — *added 2026-12-03. Fixed 2026-12-03.* The pytest plugin collected nothing, without a
   word, when the configured `dataset_dir` did not exist, so a run with other passing tests was
   green. It is now a usage error naming the resolved path. Test-verified. `docs/VALIDATION.md`,

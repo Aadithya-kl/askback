@@ -155,8 +155,18 @@ config key, an endpoint or a report field, and when it does the entry says so.
   failed only through its `askback gates` test, so deselecting that test left the run green. Both
   are now a usage error (exit 4) that names the folder and suggests `askback eval --suite smoke`.
   **A pytest run that names such a config now fails, whatever tests are selected.**
+- **A dataset file the pytest plugin never reached could be broken without a word.** Any dataset
+  file under `dataset_dir` that does not load is now a usage error (exit 4) that names it, in any
+  subfolder and whatever paths pytest is given. **This is wider than before:** a reached file was a
+  collection error, and an unreached one, such as a `package.json` under `node_modules` inside
+  `dataset_dir`, was ignored; both now stop the run. Collection also loads a file with the config's
+  `default_samples` and principals, as `askback eval` does; before, it refused a case whose
+  `min_passing_samples` relied on `default_samples`.
 - **`askback baseline save --report` on a file that is not valid JSON ended in a traceback.** It
   exited 1, the code for a failed gate. It now exits 3 and names the path.
+- **`askback baseline save` could replace the baseline with an empty one.** A report of `{}` saved
+  a baseline of 0 cases and exited 0, and `[1]` ended in a traceback. A file that is not a run
+  report, or holds no cases, now exits 3, names the path and writes nothing.
 - **`askback baseline save --report` with a missing file ended in a traceback.** It exited 1, the
   code for a failed gate. It now exits 3 and names the path. A path that cannot be read for another
   reason, such as a directory, does the same.

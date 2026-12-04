@@ -7,7 +7,7 @@ nothing: it is installed with the package and loaded by every pytest run, so a Y
 is never taken for a suite unless a config was named, and then only a dataset file under
 that config's `dataset_dir`. The config names the agent; a suite file alone cannot. A
 `dataset_dir` that does not exist, or holds no case, is a usage error, not an empty
-collection.
+collection, and so is any dataset file under it that does not load.
 
 Each file is run once, through `askback.evaluate`, with the cases pytest selected, and
 gated once through `askback.gate`. Nothing here grades or samples on its own. Collection
@@ -79,6 +79,7 @@ be sent to the agent once per worker (docs/pytest.md).
 
 from __future__ import annotations
 
+import os
 import warnings
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -87,17 +88,15 @@ from typing import Any, Literal
 
 import pytest
 
-from .core.config import AppConfig, resolve_path
-from .core.errors import AskbackError
-from .core.logging import get_logger
-from .datasets import load_cases
+from .adapters.factory import resolve_principals
+from .core.config import AppConfig, default_samples, resolve_path
+from .core.errors import AskbackError, DatasetError
+from .datasets import TestCase, load_cases
 from .datasets.loader import SUPPORTED_SUFFIXES
 from .evaluation.gates import UNCONFIRMED, UNMEASURED, GateVerdict
 from .evaluation.results import CaseResult, RunReport, graded_failures
 from .harness import Decision, evaluate, gate
 from .reporting import redacted, resolve_mode
-
-log = get_logger(__name__)
 
 
 class AskbackWarning(UserWarning):
@@ -271,7 +270,11 @@ def pytest_configure(config: pytest.Config) -> None:
     # Nothing would be collected from it, and a run with other tests in it would be green (F70).
     if not dataset.exists():
         raise pytest.UsageError(f"askback: {path}: evaluation.dataset_dir does not exist: {dataset}")
-    if _holds_no_case(dataset):
+    try:
+        cases = _count_cases(loaded, dataset)
+    except AskbackError as exc:
+        raise pytest.UsageError(f"askback: {path}: {exc}") from exc
+    if not cases:
         raise pytest.UsageError(
             f"askback: {path}: evaluation.dataset_dir holds no case: {dataset}. Add a suite file "
             "with a case there, or try the agent on the built-in cases: "
@@ -287,25 +290,63 @@ def _is_suite_file(path: Path, dataset_dir: Path) -> bool:
     return path.suffix.lower() in SUPPORTED_SUFFIXES and path.resolve().is_relative_to(dataset_dir)
 
 
-def _holds_no_case(dataset_dir: Path) -> bool:
-    """True when there is no suite file there, or every one loaded and none held a case.
+def _load(config: AppConfig, file: Path) -> list[TestCase]:
+    """Load one file as `evaluate` does, so collection and `askback eval` refuse the same."""
+    return load_cases(
+        file,
+        principals=resolve_principals(config),
+        default_samples=default_samples(config.evaluation),
+    )
 
-    A file that does not load may hold cases, so it is not "no case": collection reads it
-    again and reports what is wrong with it.
+
+def _dataset_files(dataset_dir: Path) -> Iterator[Path]:
+    """Every file under `dataset_dir` with a dataset suffix.
+
+    Walked here and not left to collection, which skips folders (`norecursedirs`) and only
+    visits the paths pytest was given. Linked folders are followed, each real folder once.
     """
-    found = [dataset_dir] if dataset_dir.is_file() else sorted(dataset_dir.rglob("*"))
-    for file in found:
-        if not (file.is_file() and _is_suite_file(file, dataset_dir)):
+    if dataset_dir.is_file():
+        if dataset_dir.suffix.lower() in SUPPORTED_SUFFIXES:
+            yield dataset_dir
+        return
+
+    def refuse(exc: OSError) -> None:
+        raise DatasetError(f"cannot read a folder under evaluation.dataset_dir: {exc}") from exc
+
+    seen: set[str] = set()
+    for folder, subfolders, names in os.walk(dataset_dir, onerror=refuse, followlinks=True):
+        real = os.path.realpath(folder)
+        if real in seen:
+            subfolders.clear()
             continue
+        seen.add(real)
+        subfolders.sort()
+        for name in sorted(names):
+            if Path(name).suffix.lower() in SUPPORTED_SUFFIXES:
+                yield Path(folder, name)
+
+
+def _count_cases(config: AppConfig, dataset_dir: Path) -> int:
+    """The cases collection could take from `dataset_dir`, after loading every file under it.
+
+    A file that does not load raises, wherever it is: left to collection, one it never
+    reaches would be missing from a green run without a word.
+    """
+    count = 0
+    for file in _dataset_files(dataset_dir):
         try:
-            if load_cases(file):
-                return False
-        # A boundary: each format's parser raises errors of its own, and one raised from
-        # here would be an internal error in place of the collection error naming the file.
+            cases = _load(config, file)
+        # A boundary: each format's parser raises errors of its own, and every one of
+        # them means the same thing here.
         except Exception as exc:
-            log.debug("Could not load %s while looking for cases: %s", file, type(exc).__name__)
-            return False
-    return True
+            raise DatasetError(
+                f"a file under evaluation.dataset_dir does not load: {file}\n"
+                f"{type(exc).__name__}: {exc}"
+            ) from exc
+        # A link that leads outside is loaded, but collection does not take it.
+        if _is_suite_file(file, dataset_dir):
+            count += len(cases)
+    return count
 
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
@@ -387,7 +428,7 @@ class AskbackFile(pytest.File):
 
     def collect(self) -> Iterator[pytest.Item]:
         try:
-            cases = load_cases(self.path)
+            cases = _load(self.config.stash[_STATE].config, self.path)
         except AskbackError as exc:
             raise self.CollectError(f"askback: {exc}") from exc
         self._suites = sorted({c.suite for c in cases})

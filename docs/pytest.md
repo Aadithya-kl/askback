@@ -23,7 +23,13 @@ path, even when other tests in the run would pass. This includes a config that l
 `dataset_dir` out and has no `suites` directory: the default is `suites`. So is a
 `dataset_dir` that exists and holds no case: an empty folder, no dataset file, or only files
 with no cases. The message suggests `askback eval --suite smoke`, which needs no suite file.
-A file that does not load is a collection error instead.
+
+Any dataset file under `dataset_dir` that does not load is a usage error (pytest exit 4) that
+names the file, whether or not pytest's collection would reach it: in a subfolder, under a
+dot-folder or `node_modules`, or in a run given only other paths, such as `pytest tests/`.
+Every file there with a dataset suffix is loaded as `askback eval` loads it, including through
+linked folders, and a folder that cannot be read is refused the same way. So keep other YAML,
+JSON, CSV and Excel files out of `dataset_dir`.
 
 Try it on the quickstart's agent, which has deliberate flaws (one of its two failing cases is shown):
 
