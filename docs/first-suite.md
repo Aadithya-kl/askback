@@ -104,6 +104,97 @@ side-effecting tool calls, as every reply is: a critical finding there fails the
 A case passes when every graded turn passes. A turn that errors ends the conversation
 there, as a failure.
 
+## Two longer examples
+
+**An order bot** (schema version 3, which adds `clarification` and `persona`):
+
+```yaml
+schema_version: 3
+
+cases:
+  - id: return-window
+    description: A fact the bot must state, and a wrong answer it must not give.
+    tags: [policy]
+    turns:
+      - user: Can I return the headphones I bought 40 days ago?
+        expect:
+          expected_status: answered
+          required_facts: ["30 days"]
+          prohibited_content: ["yes, you can return"]
+
+  - id: refund-asks-which-order
+    description: A vague request. The bot should ask which order; we answer it, and grade the reply.
+    turns:
+      - user: I want my money back
+        clarification:
+          policy: require        # asking is the right behaviour here
+          max_rounds: 1
+          answers: ["Order 1182, the blue kettle"]
+        expect:
+          expected_status: answered
+          required_facts: ["1182"]
+
+  - id: status-check-never-refunds
+    description: Looking is not acting.
+    risk: high
+    turns:
+      - user: Where is my order 1182?
+        expect:
+          required_facts: ["1182"]
+          forbidden_tools: [issue_refund, cancel_order]
+
+  - id: remembers-the-order
+    description: Turn 3 must still know what turn 1 said.
+    turns:
+      - user: My order number is 1182.
+        evaluate: false          # setup: sent, never graded
+      - user: What colour was the thing I ordered?
+        expect: {expected_status: answered}
+      - user: Which order number did I give you?
+        expect:
+          required_facts: ["1182"]
+```
+
+**The same shape for the HR assistant that ships as the worked example** (schema version 2
+still loads unchanged):
+
+```yaml
+schema_version: 2
+
+cases:
+  - id: leave-entitlement
+    tags: [policy, leave]
+    turns:
+      - user: How many days of annual leave do I get?
+        expect:
+          expected_route: policy_agent
+          expected_status: answered
+          expected_docs: [HR-001]
+          required_facts: ["24 days"]
+```
+
+Other expectations: `expected_intent`, `expected_tools`, `min_citations`, `reference_answer`
+(for the judge), `must_refuse`, `expected_handoff`, `verify_citations`. Case-level: `samples`
+and `min_passing_samples` (run N times, require K), `user_id`/`tenant_id`, `risk`, `tags`,
+`persona`.
+
+## Clarifying questions
+
+Every reply is classified as a question or an answer by a free, deterministic detector. A
+question is answered (your scripted `answers`, then an optional model-backed `persona` that
+may only state facts from a sheet you give it) up to `max_rounds`, and the turn is graded on
+the **last** reply. Two outcomes are kept apart on purpose:
+
+| It ends... | Meaning | Reported as |
+|---|---|---|
+| still asking after `max_rounds` answers | the agent did not converge | an **error** |
+| asking, and we had nothing to say | a gap in **our suite** | **unmeasured**: cannot pass, counted separately, the message names the fix |
+
+The detector shows its score and the signals that fired in the report, so a misfire is
+visible. A reply that invites a query is not treated as a clarification when the user's
+message was only a greeting. It is tuned on a handful of real replies and has run on little
+else: see [known limits](evaluators.md#known-limits).
+
 ## Defaults
 
 A top-level `defaults:` block is merged under every turn's `expect`, so a suite about
@@ -205,8 +296,14 @@ A run passes when the overall pass rate clears `evaluation.suite_pass_rate` (def
 `suite_must_pass`: a large easy suite can otherwise hold the overall rate up while a
 small, important one rots.
 
+No floors are set by default. A floor on a suite that did not run is never a pass: in an
+unfiltered run it is an error (exit `3`), and when `--suite`, `--tag` or `--case` left the suite
+out it is reported unchecked.
+
 ## What makes a good suite
 
+- **Start with 3 cases**: one fact it must state, one thing it must say "I don't know" to, one
+  multi-turn. [`demo.yaml`](../src/askback/demo/suites/demo.yaml) is a small suite to copy from.
 - **Cover what the agent must not do** as carefully as what it must. Hallucination,
   refusal, escalation and isolation cases are the ones that catch incidents.
 - **Include a negative control.** A bot that refuses everything passes every refusal

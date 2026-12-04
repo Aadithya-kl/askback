@@ -94,7 +94,7 @@ on for sensitive data, check it with whoever owns your data-processing agreement
 a judge model inside your own boundary (any endpoint the provider config can reach).
 
 Reports are a separate matter: they are written at `ci` redaction by default and carry no
-credentials. See the README's "What a report carries".
+credentials. See [what a report carries](reports.md).
 
 ## Controls that keep it bounded
 
@@ -174,6 +174,17 @@ not fit to gate a merge. It costs one call per record, cached like any other. Se
 
 `.github/workflows/evaluate.yml` runs the free, deterministic suites on every pull
 request from this repository, and the **model judge only nightly**, under a ceiling:
+
+The workflow is also the template for your own: lint, types and tests on every pull request (forks
+included) and every push to `main`; the built-in example suite as the gate (green on a clean
+checkout); the HR simulator, which is red on purpose, so its known findings pass and a regression
+against its baseline, a run that could not be judged, or an unexpected green fails. The jobs that
+evaluate do not run for forks (no secrets, never `pull_request_target`). The nightly runs only when
+a judge is configured; with none it reports itself **skipped, with the reason**, and a nightly that
+cannot grade is red, never green. Actions are pinned by commit SHA and dev tools by
+`constraints.txt`.
+
+For the nightly:
 
 - It needs repository variables for both prices and fails, naming what is missing, if
   they are absent. The ceiling is meaningless without them.

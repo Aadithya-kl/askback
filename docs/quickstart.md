@@ -207,6 +207,22 @@ askback init https://HOST/api/chat --header 'Authorization: Bearer ${AGENT_TOKEN
 secret as `'${VAR}'`. An existing `askback.yaml` is left alone unless you pass `--force`; `--output`
 names another file.
 
+### Options
+
+| Option | What it does | Default |
+|---|---|---|
+| `--output FILE` | where the config is written | `askback.yaml` |
+| `--force` | replace that file if it exists | off |
+| `--message TEXT` | ask this in place of the built-in question(s) | built in |
+| `--header 'NAME: VALUE'`, `-H` | request header, repeatable; the value needs an environment variable | none |
+| `--field NAME=VALUE` | extra body field, repeatable; written to the file | none |
+| `--timeout SECONDS` | per message | `60` |
+| `--socketio` | the URL is a Socket.IO server | off |
+| `--namespace NAME` | Socket.IO namespace | `/` |
+| `--event NAME` | Socket.IO event to send | none |
+| `--guess-events` | Socket.IO, with no `--event`: try common event names. One of the two is required | off |
+| `--quiet-after SECONDS` | Socket.IO: a reply has ended after this much silence | `8` |
+
 ### What it writes
 
 Every inferred setting has a comment saying what it was inferred from:
@@ -263,7 +279,7 @@ with 2 cases passing, 3 failing a critical check and 2 unmeasured.
 ## A first look with `askback scan`
 
 `askback scan <url>` does the steps above in one command. It needs no config and no suite file, and
-it writes nothing. It is not in a release yet. Besides our example servers, it has been tried on one
+it writes nothing. HTTP only. It is not in a release yet. Besides our example servers, it has been tried on one
 real agent, Dify, in two runs. Run 1 could not tell which field held the answer (F71) and graded nothing.
 Run 2, after the fix, exited `1`: 2 of 7 cases passed, none failed and 5 could not be measured, so the
 pass rate was too low ([notes](../examples/validation/dify/init-scan/NOTES-run2.md)). **Its results on
@@ -308,6 +324,26 @@ and its answer is not graded.
 
 Your own topics need [your own suite](first-suite.md). The `faq` suite above catches the parking flaw
 because it asks about parking.
+
+## All the commands
+
+```bash
+askback eval                                  # no --config: the built-in demo (green)
+askback scan https://HOST/api/chat            # a first look; never exits 0 (not in a release yet)
+askback init https://HOST/api/chat            # draft askback.yaml (not in a release yet)
+askback --config my.yaml eval --suite orders  # chosen suites (repeatable)
+askback --config my.yaml eval --tag policy    # cases with a tag
+askback --config my.yaml eval --case return-window
+askback --config my.yaml eval --compare-baseline
+askback --config my.yaml baseline save        # promote the newest run to the baseline
+askback --config my.yaml calibrate            # measure the judge against human labels
+askback --version
+```
+
+`init` and `scan` are not in a release yet. `--config` goes before the subcommand. A path that does
+not exist is an error, never a quiet fallback. Per-suite floors (`evaluation.suite_must_pass`) are
+checked independently of the global rate; none are set by default
+([writing your first suite](first-suite.md#running-it)).
 
 ## Development: running from a clone
 

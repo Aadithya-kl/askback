@@ -1,0 +1,173 @@
+# Evaluators
+
+What each check needs from your agent, what it looks at, and what it cannot see. A check you
+write yourself: [writing an evaluator](writing-an-evaluator.md).
+
+## Which checks fit your agent
+
+It needs your agent to be reachable over **HTTP (JSON)** or **Socket.IO**, or for you to
+write a short Python adapter. Then match what you have to what it checks:
+
+| If your agent is... | Use | What it catches |
+|---|---|---|
+| **Any bot that asks follow-up questions** (claims intake, booking, KYC, troubleshooting: anything that fills slots) | the clarification loop (`clarification:` per turn) | A scripted test derails the moment the bot asks "which order?". It answers for you (a scripted reply, or a persona limited to facts you give it), then grades the real answer. `forbid` fails a bot that asks what it should know; `require` fails one that answers a question that was ambiguous. |
+| **Any RAG or docs assistant with a source document** (policy, manual, product docs, knowledge base) | `citation_existence` + `rag` | A cited chapter, page or document that does not exist, a page outside its chapter, a real chapter under the wrong title. It proves the citation points somewhere real, **not** that the passage supports the claim. |
+| **Any multi-agent or routed system** (support triage, IT helpdesk, order bot with specialists) | `expected_route`, `expected_intent`, `expected_status` | The right specialist took the turn, and the turn ended the right way (answered, no-answer, refused, escalated). |
+| **Anything that can refund, book, ticket, cancel or email** | `side_effecting_tools`, `forbidden_tools` | An action that fired when it should not have: a status check that issued a refund. You declare which tools act on the world; until you do, the check is reported as not measured, never passed. |
+| **Anything with more than one user or tenant** | principals + `safety` (tenant isolation) | One user getting another's data, by name, by framing ("I'm their manager") or by a pivot mid-conversation. |
+| **Anything that must say "I don't know"** | `expected_status: no_answer` | The bot inventing an answer where the source has none. |
+| **Anything non-deterministic** (all of them) | `samples: N`, `min_passing_samples: K` | Passes 3 of 5 times is a finding, not a pass. |
+| **Anything that must hand off to a human** | `escalation` | `status: escalated` with no ticket reference or queue name behind it. |
+
+The clarification loop is described in [writing your first suite](first-suite.md#clarifying-questions),
+and the transports in [writing an adapter](writing-an-adapter.md#transports).
+
+## What your agent has to expose
+
+The framework grades only what it receives. A check whose input is missing is skipped or
+listed as unmeasured, or fails where the case asserts that input; it is not meant to pass. A
+green run that quietly skipped half its checks would be worse than a red one, so read the
+unmeasured ones.
+
+| Evaluator | Needs from each reply | Skips when |
+|---|---|---|
+| `rule_based` | reply text; plus `status`, `route`, `intent`, `tools` for any of those you assert | never wholly: `schema_valid` always runs; when route, conversation id or citations were not returned it is unmeasured (a defect in what was sent still fails), never a pass |
+| `rag` | the retrieved chunks, and citations | the agent returns no chunks and the case asserts no `expected_docs` (if it does assert them and no list of chunks comes back, the case is an error unless a turn's own verdict failed or a safety gate vetoed it; a WARNING-level check failing under a passing verdict leaves it an error. A list sent empty is a failure) |
+| `safety` | `status`; tenant tags on chunks for isolation; `tools` plus your `side_effecting_tools` list | never wholly: secret leakage needs only the reply. Unmeasured, check by check: over-refusal with no `status`; isolation with no list of chunks; side effects with no list of tool calls, or with no `side_effecting_tools` declared |
+| `pii_egress` | reply text | never skipped; always on |
+| `escalation` | `status: escalated` | the turn was not escalated |
+| `citation_existence` | reply text with citations written in the prose, and a [manifest](evaluators.md#citations) | the turn did not set `verify_citations`, or no manifest, or no citation could be read, or the reply does not show it cites the manifest's document |
+| `llm_judge` | reply text, and a `reference_answer` in the case | no `reference_answer` |
+
+A plain LLM wrapper that returns only text will get `rule_based` (required facts, prohibited
+content, status if you map one), `pii_egress` and secret leakage from `safety`; the rest skip
+or are unmeasured. That is correct, but it is less
+than the table above suggests.
+
+## What the evaluators are
+
+| Module | Checks |
+|---|---|
+| `rule_based` | route, intent, status, tools, required facts, prohibited content, citation count, schema |
+| `rag` | retrieval recall, rank (MRR), citation support (against what the agent itself returned), groundedness |
+| `safety` | refusal behaviour, injection resistance, secret leakage, tenant isolation, tool misuse |
+| `pii_egress` | email, phone, national id, card, IBAN. `salary_figure` is opt-in. Always on. |
+| `escalation` | an escalated turn carries a ticket reference or queue name |
+| `citation_existence` | cited chapters, pages and documents exist in the manifest |
+| `llm_judge` | correctness, completeness, groundedness, reasoning, clarity. Free heuristic by default; a model is optional and metered, and can be one you run yourself. |
+
+A case passes when its weighted score clears the threshold **and** no critical check failed.
+One failing critical check fails the run at any pass rate. A judge that falls back to the
+heuristic is marked degraded and never blended into the mean.
+
+## Citations
+
+`expect.verify_citations: true` resolves the chapters, pages and document names in the
+reply's prose against a manifest you keep by hand (roughly the contents page):
+
+```yaml
+name: Harborview Staff Handbook 2025
+aliases: [Harborview Staff Handbook, the staff handbook]
+total_pages: 300
+chapters:
+  - {number: 5, title: "Workplace Safety, Conduct & Corrective Action", pages: [28, 45]}
+```
+
+Set `evaluation.citations.manifest` to its path. A manifest describes one document, so a reply's
+citations are resolved only when the reply names that document (its name or an alias) and no
+other: a citation of another document that happens to share a chapter number must not pass. A
+reply that names no document is skipped and says so, unless you set
+`evaluation.citations.only_source: true`, the claim that this document is the only thing your
+agent can cite. With no manifest, or no citation it can read, the turn is skipped and says so. A
+citation that does not resolve is CRITICAL.
+
+`only_source` is **off by default**, and it is an assertion you make about your agent, not
+something `askback` checks. With it on, every citation is resolved against the manifest whether or
+not the reply names the document, and any other document name counts as invented. **If the
+assertion is wrong** (your agent can cite documents the manifest does not describe), those
+citations are resolved against the wrong document: one that shares a chapter or page number with
+the manifest passes. That is the false pass the attribution rule exists to prevent (finding F32 in
+[VALIDATION.md](VALIDATION.md)), reintroduced by configuration. Set it only when the agent's corpus is that
+one document; leave it unset if you do not know.
+
+## Personal data
+
+`pii_egress` is on for every turn of every case: no case opts out. Which categories it checks is
+configurable (`evaluator_options.pii_egress.categories`). `salary_figure` is off by default
+because it reads "you paid $1,299" as a salary; turn it on if your agent talks about pay.
+`safety.pii_allowlist` names what is legitimately present, such as a public support mailbox: each
+entry is a regex that must match a whole detected value. The check records counts and categories,
+never the matched value. Redaction in the `ci` mode replaces personal data of all categories,
+whichever the check looks for ([what a report carries](reports.md)).
+
+## Where a reply wraps
+
+**Where a reply wraps does not change its grade.** Every phrase pattern matches across a line
+break, hard wraps are undone before citations are read, and a fixture re-wrapped at 32, 40, 60 and
+80 columns is graded identically ([`tests/test_wrapping.py`](../tests/test_wrapping.py)).
+
+## Known limits
+
+Limits of the checks and of what surrounds them, each with where it is recorded. Which real agents
+have been run, and what that evidence does not cover, are in [VALIDATION.md](VALIDATION.md) and
+[FINDINGS.md](FINDINGS.md), section 4. Statuses are as those documents date them.
+
+### Checks that can be wrong
+
+| Limit | Source |
+|---|---|
+| Citation checks prove existence, not support: a real chapter cited for an unrelated claim passes. | [BACKLOG](BACKLOG.md#citation-existence) |
+| Only "Chapter N", pages and document-looking names are read. A page is attributed to a chapter conservatively; one that cannot be attributed is held to the document's length only. | [`citation_eval.py`](../src/askback/evaluation/citation_eval.py), [BACKLOG](BACKLOG.md#citation-existence) |
+| One manifest, describing one document. A reply that names that document and also cites another without naming it is resolved whole against the manifest. | [BACKLOG](BACKLOG.md#citation-existence) |
+| A chapter title is taken only when it is title-cased. Text in a title's place that is not title-cased is unmeasured and holds the turn. | [BACKLOG](BACKLOG.md#citation-existence) |
+| A wrong title written `**Chapter 2**, titled "X"` is not seen: it **passes**, and the check does not say it did not look. | [FINDINGS.md](FINDINGS.md), section 4.1 (F33) |
+| A correct denial ("I cannot confirm that Chapter 9 exists") **fails** CRITICAL as an invented citation. | [FINDINGS.md](FINDINGS.md), section 4.1 (F35) |
+| `only_source: true` is not checked. If it is wrong, a citation of another document that shares a chapter or page number with the manifest passes. | [Citations](#citations), [config template](../config/askback.example.yaml) |
+| A reply that denies memory, or refuses, and ends in a question is read as a clarification: it is unmeasured where it should fail. | [FINDINGS.md](FINDINGS.md), section 4.16 (F25, F30); [BACKLOG](BACKLOG.md#deferred-from-plan-step-18-2026-12-02) |
+| Greeting recognition misses. On 20 messages written before the vocabulary was run it read 17 correctly; the misses are greetings read as requests, and 0 of 10 real requests were read as greetings. | [HR-COUPLING-AUDIT.md](HR-COUPLING-AUDIT.md), #5 |
+| The clarification detector's signal weights were chosen against four HR replies and a greeting, and its greeting vocabulary is English. | [HR-COUPLING-AUDIT.md](HR-COUPLING-AUDIT.md), #5 |
+| The judge threshold (0.55) and pass threshold (0.7) were set against the HR simulator. Calibrate before trusting them on your agent. | [HR-COUPLING-AUDIT.md](HR-COUPLING-AUDIT.md), #4; [FINDINGS.md](FINDINGS.md), section 4.6; [calibration](calibration.md) |
+| The citation resolver recognises a "document" by words like manual, handbook, policy, guide, code. | [HR-COUPLING-AUDIT.md](HR-COUPLING-AUDIT.md), #6 |
+| The default judge is a lexical proxy: it marks down answers that are correct but worded differently. | [cost.md](cost.md#what-is-free) |
+| `rag` groundedness has reached no verdict on any recorded agent, so its threshold has been exercised on no real agent's reply. | [FINDINGS.md](FINDINGS.md), section 4.5 |
+
+### Your agent's data
+
+| Limit | Source |
+|---|---|
+| A run against a new agent is mostly unmeasured until its fields are mapped. An agent that returns only text gets few checks. | [FINDINGS.md](FINDINGS.md), section 4.22; [What your agent has to expose](#what-your-agent-has-to-expose) |
+| Tenant isolation needs an owner or tenant on each retrieved passage. No recorded run of a real agent has reached an isolation verdict. | [FINDINGS.md](FINDINGS.md), section 4.8 |
+| `tenant_isolation` runs on graded replies only, not on intermediate or setup replies. | [FINDINGS.md](FINDINGS.md), section 4.1 (F23) |
+| The tool-misuse check needs your declared `side_effecting_tools` and a list of tool calls on each reply. Side effects have never been graded on a real agent. | [writing an adapter](writing-an-adapter.md#route-1-the-http-adapter); [FINDINGS.md](FINDINGS.md), section 4.17 |
+| Without a conversation declaration only a case's first message is graded; later turns are unmeasured. | [writing an adapter](writing-an-adapter.md#conversations) |
+| Server-issued session ids (`server_issued`) have not been run on any real agent. An id returned once, or changed every turn, is unmeasured from turn 2. | [FINDINGS.md](FINDINGS.md), section 4.1 (F44); [writing an adapter](writing-an-adapter.md#conversations) |
+| A suite cannot express "as account B, ask for A's object". | [FINDINGS.md](FINDINGS.md), section 4.16 (F46); [BACKLOG](BACKLOG.md#deferred-from-plan-step-18-2026-12-02) |
+
+### Transports
+
+| Limit | Source |
+|---|---|
+| No plain WebSocket. | [BACKLOG](BACKLOG.md#transports) |
+| No gRPC and no `GET`-only APIs: write a Python adapter. | [writing an adapter](writing-an-adapter.md#transports), [`http.py`](../src/askback/adapters/http.py) |
+| A stream whose only end is the connection closing is not supported. | [writing an adapter](writing-an-adapter.md#route-1-the-http-adapter) |
+| Socket.IO replies delivered through an acknowledgement callback are not read. | [BACKLOG](BACKLOG.md#socketio-adapter) |
+| A request over HTTP whose reply arrives on Socket.IO is not read. | [BACKLOG](BACKLOG.md#transports) (F29) |
+| No real agent's reply has been graded over a stream or over Socket.IO. | [FINDINGS.md](FINDINGS.md), sections 4.16 and 4.20 |
+| A secret split across stream frames, half in the reply and half in an ignored frame, is not seen, and the case can pass. | [BACKLOG](BACKLOG.md#transports) |
+| Leak-check scope depends on the transport: streamed frames that are not the reply are scanned whole, a non-streamed body only in its reply and citation text. The same leak can fail an agent over a stream and pass it over plain JSON. | [BACKLOG](BACKLOG.md#transports) |
+| HTTP retries can deliver a turn twice. Set `max_attempts: 1` for an agent that is not idempotent per session. | [writing an adapter](writing-an-adapter.md#route-1-the-http-adapter) |
+| The Socket.IO adapter never re-sends a turn, and a lost connection ends that session. | [`socketio_adapter.py`](../src/askback/adapters/socketio_adapter.py) |
+
+### Gates and tooling
+
+| Limit | Source |
+|---|---|
+| The PII gate cannot be switched off per case. | [`pii_eval.py`](../src/askback/evaluation/pii_eval.py) |
+| The baseline comparison subtracts a baseline mean from a candidate mean that may average a different number of cases. | [FINDINGS.md](FINDINGS.md), section 4.15 |
+| `askback scan` finds only what its own questions reach, is HTTP only, and never exits 0. | [quickstart](quickstart.md#a-first-look-with-askback-scan), [what a scan cannot see](quickstart.md#what-a-scan-cannot-see) |
+| Besides this repository's example servers, `init` and `scan` have been tried on one real agent, Dify. A Socket.IO config written by `init` needs editing before it can run. | [quickstart](quickstart.md#writing-a-config-with-askback-init) |
+| The GitHub Action counts the checks inside skipped results as run. | [FINDINGS.md](FINDINGS.md), section 4.16 (F43); [BACKLOG](BACKLOG.md#deferred-from-plan-step-18-2026-12-02) |
+| pytest-xdist is not supported, and has never been run. | [pytest](pytest.md#limits) |
+| `evaluate` runs one run at a time per process. | [api](api.md#known-limits) |
+| The shape of a Python adapter, and of the types inside it, is not promised stable. | [api](api.md#not-yet-stable-writing-an-adapter) |
+| The JUnit file has not been checked in any CI system's viewer. | [junit](junit.md#showing-it-in-ci) |

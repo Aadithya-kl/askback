@@ -11,6 +11,18 @@ You have two routes, and usually the first is enough.
 2. **Write an adapter** for anything else: a library call, a CLI, a message queue, a gRPC
    service, an SDK.
 
+## Transports
+
+| Supported | Not supported |
+|---|---|
+| HTTP, `POST` with a JSON body and a JSON reply; request and response shape are config. | Raw WebSocket, gRPC, `GET`-only APIs. Write a short [Python adapter](#route-2-write-an-adapter). |
+| HTTP, `POST` with a reply streamed as Server-Sent Events or newline-delimited JSON, once you [declare](#route-1-the-http-adapter) how it ends: an end frame, a sentinel or a quiet period. | A stream whose only end is the connection closing. Onyx's streamed reply is [recorded](../examples/validation/onyx/RECORD.md) as ending that way. |
+| Socket.IO (Flask-SocketIO and the like): namespace, event names, metadata-before-text, terminator or idle completion, JWT sign-in hook, rate limits. One connection per session. | Replies delivered through an acknowledgement callback instead of events. |
+| Python: implement `AgentAdapter` (`send`, `describe`, enter/exit). | |
+
+The Socket.IO adapter never re-sends a turn, and a lost connection ends that session. HTTP
+retries can deliver a turn twice: see [Route 1](#route-1-the-http-adapter).
+
 ## Route 1: the `http` adapter
 
 ```bash
@@ -58,6 +70,20 @@ agent:
   max_attempts: 3
   backoff_s: 0.5
 ```
+
+### Starting your config
+
+Install the transport you need, `askback[http]` or `askback[socketio]`, and start from the
+template, [`config/askback.example.yaml`](../config/askback.example.yaml). `{message}` and
+`{session_id}` are the request placeholders; an agent that issues its own session id adds
+`{server_session_id}` ([Conversations](#conversations)). `response_mapping` takes dotted paths
+(`choices.0.message.content`); only `text` is required. For Socket.IO, copy
+[`examples/socketio-agent/config.yaml`](../examples/socketio-agent/config.yaml): you name the
+events that carry text, metadata, the terminator and errors, plus the login hook and rate
+limits. Secrets come from the environment (`${VAR}`), never from the file. askback does not
+read a `.env` file: export the variables. A relative path in a config starts at that config's
+folder, also when a `${VAR}` supplies it. A relative path on the command line starts at the
+current folder.
 
 What to know before you point it at something real:
 
@@ -185,6 +211,45 @@ Then run it:
 ```bash
 askback --config my-config.yaml eval --suite smoke
 ```
+
+## When you don't control the agent
+
+Often the agent runs on someone else's machine, behind a VPN. Send them
+**[`tools/probe_agent.py`](../tools/probe_agent.py)**: one standalone file that imports nothing
+from this repository.
+
+```bash
+pip install "python-socketio[client]"        # only for Socket.IO;  "websockets>=14" for plain WebSocket
+python probe_agent.py http://HOST:PORT "a question the agent can answer" --socketio --namespace /chat
+python probe_agent.py http://HOST:PORT/api/chat "a question the agent can answer"
+python probe_agent.py http://HOST:PORT "a question..." --discover       # HTTP: try common paths
+python probe_agent.py http://HOST:PORT/api/chat "a question..." --field stream=false   # a body field it needs
+```
+
+It tries the common request shapes (and, for Socket.IO, the common event names), records
+**every event the server sends, by name**, and writes `probe-result.json`. They review it and
+send it back: no repository, no credentials, no access granted. It contains the agent's reply,
+which may be internal content, so they should read it first.
+
+Its "draft event classification" is a guess to be corrected, not trusted. Against our own
+example server it picks the wrong content event. The transcript is the useful part.
+
+There is no separate questionnaire in this repository. These are the facts a working config
+needs, and what to ask for if the probe cannot get them:
+
+| Fact | Why |
+|---|---|
+| Transport, URL, namespace | which adapter |
+| Request shape, or event name and payload | `request_template` |
+| Where the reply text, status, route, citations, retrieved chunks and tool calls live | `response_mapping`, and which evaluators can run at all |
+| How a reply ends (terminator event, or a quiet period) | Socket.IO `terminator` / `idle_timeout_s`; there is no default |
+| Whether history is kept per session id or per connection | multi-turn |
+| Auth: static token, or sign-in (OTP?) with refresh; token lifetime | `principal_headers` or the `auth` hook |
+| Two or more test identities with different entitlements | isolation suites |
+| Rate limits | `rate_limit` |
+| Slowest observed reply | `timeout_s` (default 30 over HTTP, 120 over Socket.IO) |
+| Which tools act on the world | `side_effecting_tools` |
+| The structure of the source document, if it cites one | the citation manifest |
 
 ## Route 2: write an adapter
 

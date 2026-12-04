@@ -25,6 +25,26 @@ Python 3.11 or newer (CI runs 3.11, 3.12, 3.13, 3.14 and 3.15). `constraints.txt
 pytest to the versions the checks were verified against, so a tool release cannot turn CI red
 for a reason that is not in your diff.
 
+## Layout
+
+```
+src/askback/       the framework (core, datasets, adapters, evaluation, runner, reporting, providers, demo, api)
+src/askback_sim/        the HR example's simulator (source checkout only; not in the wheel)
+config/              askback.example.yaml, the template to copy
+tools/               probe_agent.py, the standalone wire-format probe
+examples/hr/         the HR example: simulator config, 101 cases, corpus, baseline (red on purpose)
+examples/            toy HTTP agent, Socket.IO agent (with login hook), a Python adapter, a custom evaluator
+docs/                quickstart, first suite, adapters, evaluators, reports, calibration, cost, the HR audit, backlog
+```
+
+For the quickstart alone, `pip install -e ".[http]"` is enough. Extras: `http`, `socketio`,
+`socketio-server` (for the example server's tests), `probe`, `excel`, `server`, `llm`, `all`, and
+`dev` for the tools. The HR example's simulator is not in the package: the simulator commands
+(`ask`, `chat`, `info`, `serve`) and the HR example need `pip install -e .` from a clone. What CI
+runs, job by job, is described at the top of
+[`.github/workflows/evaluate.yml`](.github/workflows/evaluate.yml) and in
+[docs/cost.md](docs/cost.md#in-ci).
+
 ## Run the checks
 
 Everything CI runs, in the order to run it:
