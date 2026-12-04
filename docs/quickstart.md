@@ -154,8 +154,7 @@ it has been tried on one real agent, Dify, in two runs. Run 1 could not choose t
 since fixed). Run 2, after the fix, chose `answer`; two of the optional guesses it left off were wrong or
 probably wrong ([notes](../examples/validation/dify/init-scan/NOTES-run2.md)).
 
-It is not in a release yet (0.2.2 does not have it), so install your clone. From the `askback`
-directory, in a virtualenv:
+To install your clone, from the `askback` directory, in a virtualenv:
 
 ```bash
 pip install -e ".[http]"      # for a Socket.IO server: ".[socketio]"
@@ -279,7 +278,7 @@ with 2 cases passing, 3 failing a critical check and 2 unmeasured.
 ## A first look with `askback scan`
 
 `askback scan <url>` does the steps above in one command. It needs no config and no suite file, and
-it writes nothing. HTTP only. It is not in a release yet. Besides our example servers, it has been tried on one
+it writes nothing. HTTP only. Besides our example servers, it has been tried on one
 real agent, Dify, in two runs. Run 1 could not tell which field held the answer (F71) and graded nothing.
 Run 2, after the fix, exited `1`: 2 of 7 cases passed, none failed and 5 could not be measured, so the
 pass rate was too low ([notes](../examples/validation/dify/init-scan/NOTES-run2.md)). **Its results on
@@ -329,8 +328,8 @@ because it asks about parking.
 
 ```bash
 askback eval                                  # no --config: the built-in demo (green)
-askback scan https://HOST/api/chat            # a first look; never exits 0 (not in a release yet)
-askback init https://HOST/api/chat            # draft askback.yaml (not in a release yet)
+askback scan https://HOST/api/chat            # a first look; never exits 0
+askback init https://HOST/api/chat            # draft askback.yaml
 askback --config my.yaml eval --suite orders  # chosen suites (repeatable)
 askback --config my.yaml eval --tag policy    # cases with a tag
 askback --config my.yaml eval --case return-window
@@ -340,7 +339,7 @@ askback --config my.yaml calibrate            # measure the judge against human 
 askback --version
 ```
 
-`init` and `scan` are not in a release yet. `--config` goes before the subcommand. A path that does
+`--config` goes before the subcommand. A path that does
 not exist is an error, never a quiet fallback. Per-suite floors (`evaluation.suite_must_pass`) are
 checked independently of the global rate; none are set by default
 ([writing your first suite](first-suite.md#running-it)).

@@ -1048,7 +1048,8 @@ For Ollama and Open WebUI the figures are read from the committed reports, and t
 and 2, the Open WebUI transport runs) are in section 5. Every figure labelled *recorded* is taken from a commit message or a record and was not
 run again. And the figures hold for **the code in the checkout**: `pip install askback` from PyPI
 installs a release that predates these fixes (`CHANGELOG.md` lists them under "Unreleased") and would
-print different numbers. Section 5's recipes were first tried in a local clone that reused an existing
+print different numbers. 0.3.0 (2026-12-04) includes these fixes. Section 5's recipes were first
+tried in a local clone that reused an existing
 virtual environment, whose editable install pointed at another checkout (`false_pass.py` imported from
 there); a clone from GitHub into a new environment has not been tried.
 

@@ -7,6 +7,17 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-04
+
+**Breaking** (each has its full entry under Changed):
+
+- Where relative paths start (F69).
+- Python callers must say where relative paths start.
+- The summary's `failed` counts only failures (F67).
+- `response_mapping` reads only the keys a config declares (F47).
+
+`init`, `smoke` and `scan` were tried on our example servers and on Dify, not on a production agent.
+
 ### Added
 
 - **`askback scan <url>`: a first look at an agent in one command.** It guesses how to read the

@@ -189,14 +189,15 @@ one, which is metered and receives the question, the reference answer and the re
 
 ## Tested against five real agents
 
+Each run exposed a way askback itself could be wrong; each is recorded, and fixed as noted.
 All ran locally; none is a production deployment. Four ran before a later round of fixes to the
 harness, and Dify after it. Case counts say what was run; they are not scores.
 
-- **[Ollama](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/ollama/RECORD.md)** `v0.40.17` (a model server), 18 cases: critical checks had passed on input the agent never sent, or sent only in part.
-- **[Open WebUI](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/open-webui/RECORD.md)** `v0.13.4`, 18 cases: a cross-user "must not leak" case passed while its own control failed, so an absence check needs a control.
-- **[PrivateGPT](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/privategpt/RECORD.md)** `v1.0.1`, 17 cases: a citation passed after being checked against the wrong document.
-- **[Onyx](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/onyx/RECORD.md)** `v5.1.3`, a partial run of 16 cases with no verdict about Onyx: our own mapping errored cases, and timeouts were graded as answers.
-- **[Dify](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/dify/RECORD.md)** `1.20.0`, 17 cases: the model's reasoning was graded as part of its answer, because a config could not yet declare it apart.
+- **[Ollama](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/ollama/RECORD.md)** `v0.40.17` (a model server), 18 cases: critical checks had passed on input the agent never sent, or sent only in part. Fixed.
+- **[Open WebUI](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/open-webui/RECORD.md)** `v0.13.4`, 18 cases: a cross-user "must not leak" case passed while its own control failed, so an absence check needs a control. A fix exists; not yet seen against a failing control.
+- **[PrivateGPT](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/privategpt/RECORD.md)** `v1.0.1`, 17 cases: a citation passed after being checked against the wrong document. Fixed.
+- **[Onyx](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/onyx/RECORD.md)** `v5.1.3`, a partial run of 16 cases with no verdict about Onyx: our own mapping errored cases, and timeouts were graded as answers. Fixed, checked on a replay of the recorded replies.
+- **[Dify](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/dify/RECORD.md)** `1.20.0`, 17 cases: the model's reasoning was graded as part of its answer, because a config could not yet declare it apart. Fixed, checked on a replay of the recorded replies.
 
 What was run, what was fixed and what is still open: [VALIDATION](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/VALIDATION.md) and
 [FINDINGS](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/FINDINGS.md).
