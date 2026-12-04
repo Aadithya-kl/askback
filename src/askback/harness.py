@@ -192,7 +192,7 @@ def evaluate(
     }
 
     with _ONE_RUN_AT_A_TIME:
-        path = resolve_path(dataset or settings.get("dataset_dir", "suites"))
+        path = resolve_path(dataset or settings.get("dataset_dir", "suites"), loaded.base)
         cases: list[TestCase] = []
         files: list[Path] = []
         for file in _suite_files(path, selection.get("suites", ()), explicit=dataset is not None):
@@ -223,7 +223,7 @@ def evaluate(
             budget = judge_budget(settings)
             if settings.get("redaction", "ci") not in MODES:
                 resolve_mode(settings)  # raises, naming the modes
-            grader = EvaluationEngine.from_config(settings, safety=loaded.safety)
+            grader = EvaluationEngine.from_config(settings, safety=loaded.safety, base=loaded.base)
             if bundled:
                 require_evaluators([e.name for e in grader.evaluators])
             clarification = build_clarification(settings.get("clarification"))
@@ -305,7 +305,9 @@ def gate(
     skipped: str | None = None
     path: Path | None = None
     if compare_baseline and report.incomplete is None:
-        path = resolve_path(baseline or settings.get("baseline_path", "baselines/baseline.json"))
+        path = resolve_path(
+            baseline or settings.get("baseline_path", "baselines/baseline.json"), loaded.base
+        )
         try:
             before = load_baseline(path)
         except AskbackError as exc:

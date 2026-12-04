@@ -44,6 +44,7 @@ import re
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from ..core.config import judge_number, resolve_path
@@ -380,8 +381,10 @@ class LLMJudgeEvaluator(Evaluator):
 # --------------------------------------------------------------------------- #
 
 
-def build_judge(config: Mapping[str, Any] | None = None) -> Judge:
+def build_judge(config: Mapping[str, Any] | None = None, *, base: Path) -> Judge:
     """Build the judge named by the `evaluation.judge` block.
+
+    `base` is the folder a relative `cache_path` starts from: `AppConfig.base`.
 
     No block, or no `llm` in it, is the heuristic judge. An `llm` that is
     present is a request for a model judge and is honoured or refused: an
@@ -463,7 +466,7 @@ def build_judge(config: Mapping[str, Any] | None = None) -> Judge:
         )
     return ModelJudge(
         provider,
-        cache=VerdictCache(resolve_path(cache_path), DIMENSIONS),
+        cache=VerdictCache(resolve_path(cache_path, base), DIMENSIONS),
         price_per_1k_prompt=judge_number(config, "price_per_1k_prompt") or 0.0,
         price_per_1k_completion=judge_number(config, "price_per_1k_completion") or 0.0,
     )

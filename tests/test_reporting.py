@@ -15,6 +15,7 @@ from test_safety_evaluators import EMAIL, SALARY, SSN
 
 from askback.adapters.scripted import ScriptedAdapter
 from askback.cli import _print_verdict
+from askback.core.config import PROJECT_ROOT
 from askback.core.contracts import ChatResponse, ResponseStatus, RetrievedChunk
 from askback.core.errors import ConfigError, DatasetError
 from askback.datasets.schema import Expectations, TestCase, Turn
@@ -66,7 +67,8 @@ def leaky_run(*, samples: int = 1) -> RunReport:
         {
             "evaluators": ["rag", "pii_egress"],
             "evaluator_options": {"pii_egress": {"categories": list(ALL_CATEGORIES)}},
-        }
+        },
+        base=PROJECT_ROOT,
     )
     runner = TestRunner(ScriptedAdapter(replies={}, default=answer), engine, workers=1)
     return runner.run([case], run_id="run_fixed")
@@ -182,7 +184,7 @@ class TestRoundTrip:
             samples=3,
             min_passing_samples=2,
         )
-        engine = EvaluationEngine.from_config({"evaluators": ["rule_based"]})
+        engine = EvaluationEngine.from_config({"evaluators": ["rule_based"]}, base=PROJECT_ROOT)
         return TestRunner(ScriptedAdapter(responder=respond), engine, workers=1).run([case])
 
     def test_a_sampled_report_round_trips_samples_and_flaky(self, tmp_path: Path) -> None:

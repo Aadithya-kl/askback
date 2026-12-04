@@ -19,6 +19,7 @@ from optional_deps import requires
 
 requires("httpx", extra="http", test_module="tests/test_providers.py")
 
+from askback.core.config import PROJECT_ROOT  # noqa: E402
 from askback.core.contracts import Message, Role  # noqa: E402
 from askback.core.errors import ConfigError, ProviderError  # noqa: E402
 from askback.evaluation.llm_judge import build_judge  # noqa: E402
@@ -149,13 +150,14 @@ class TestOpenAICompatible:
             {
                 "llm": {"provider": "openai", "base_url": gateway.url, "model": "llama3"},
                 "cache_path": str(tmp_path / "cache"),
-            }
+            },
+            base=PROJECT_ROOT,
         )
         assert judge.identity == "model:openai/llama3"
 
     def test_a_judge_config_naming_no_model_for_a_custom_server_is_refused_by_setting(self) -> None:
         with pytest.raises(ConfigError, match=r"model \(set evaluation.judge.llm.model or JUDGE_OPENAI_MODEL\)"):
-            build_judge({"llm": {"provider": "openai", "base_url": "http://localhost:1/v1"}})
+            build_judge({"llm": {"provider": "openai", "base_url": "http://localhost:1/v1"}}, base=PROJECT_ROOT)
 
 
 class TestAnthropic:

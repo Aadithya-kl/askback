@@ -29,6 +29,7 @@ from __future__ import annotations
 
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 from ..core.config import resolve_path
@@ -107,11 +108,16 @@ class EvaluationEngine:
 
     @classmethod
     def from_config(
-        cls, config: dict[str, Any] | None = None, *, safety: Mapping[str, Any] | None = None
+        cls,
+        config: dict[str, Any] | None = None,
+        *,
+        safety: Mapping[str, Any] | None = None,
+        base: Path,
     ) -> EvaluationEngine:
         """Build from the `evaluation:` section of your config file.
 
-        `safety` is the top-level `safety:` section, which holds `pii_allowlist`.
+        `safety` is the top-level `safety:` section, which holds `pii_allowlist`. `base` is the
+        folder relative paths in the section start from: `AppConfig.base`.
 
         Takes no model from the caller. The judge is built from
         `evaluation.judge`, so the harness never grades with the LLM of the
@@ -137,7 +143,7 @@ class EvaluationEngine:
                 # through the registry.
                 from .llm_judge import build_judge
 
-                kwargs["judge"] = build_judge(cfg.get("judge"))
+                kwargs["judge"] = build_judge(cfg.get("judge"), base=base)
             if name == CITATION_EXISTENCE and "manifest" not in kwargs and citations is not None:
                 path = citations.get("manifest") if isinstance(citations, Mapping) else None
                 if not isinstance(path, str) or not path:
@@ -152,7 +158,7 @@ class EvaluationEngine:
                     raise ConfigError(
                         f"evaluation.citations.only_source must be true or false, got {only_source!r}"
                     )
-                kwargs["manifest"] = load_manifest(resolve_path(path))
+                kwargs["manifest"] = load_manifest(resolve_path(path, base))
                 kwargs["only_source"] = only_source
             if name == "pii_egress" and "allowlist" not in kwargs and safety:
                 kwargs["allowlist"] = safety.get("pii_allowlist")

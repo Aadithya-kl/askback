@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import disclaimer  # noqa: E402,F401  (importing it is what registers "disclaimer")
 
 from askback.adapters.scripted import ScriptedAdapter  # noqa: E402
+from askback.core.config import PROJECT_ROOT  # noqa: E402
 from askback.core.contracts import ChatResponse, ResponseStatus  # noqa: E402
 from askback.datasets.schema import Expectations, TestCase, Turn  # noqa: E402
 from askback.evaluation.engine import EvaluationEngine  # noqa: E402
@@ -55,7 +56,7 @@ def main() -> int:
         case("sell", "Should I sell it?", "financial"),
         case("weather", "What is the weather?"),
     ]
-    report = TestRunner(adapter, EvaluationEngine.from_config(CONFIG), workers=1).run(cases)
+    report = TestRunner(adapter, EvaluationEngine.from_config(CONFIG, base=PROJECT_ROOT), workers=1).run(cases)
     for result in report.cases:
         print(f"{result.case_id:<8} {result.outcome}")
     code = evaluate_gates(report, {}).exit_code

@@ -110,6 +110,9 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 - **The by-evaluator column "Failed" is now "Results failed"**, in the HTML report and the
   dashboard. It counts evaluator results, not cases. The numbers are the same.
+- **Breaking: Python callers must say where relative paths start.** `resolve_path`,
+  `EvaluationEngine.from_config` and `build_judge` now require `base`, a folder. Pass
+  `AppConfig.base`, which is new. Configs and commands read the same files as before.
 - **Breaking: the summary's `failed` counts only failures (F67).** It counted every case that did
   not pass, so unmeasured and error cases read as failures of the agent. `failed`, `errors` and
   `unmeasured` are now separate, always written, and add up with `passed` to `total`. A script that

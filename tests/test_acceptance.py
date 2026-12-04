@@ -80,13 +80,15 @@ def reports() -> tuple[RunReport, RunReport]:
     """The shipped datasets, run once through each adapter."""
     config = HR_CONFIG
     principals = resolve_principals(config)
-    cases = load_cases(resolve_path(config.evaluation["dataset_dir"]), principals=principals)
+    cases = load_cases(
+        resolve_path(config.evaluation["dataset_dir"], config.base), principals=principals
+    )
 
     engine = ConversationEngine.from_config(config)
 
     def grader() -> EvaluationEngine:
         # Same config, so the same judge for both runs: only the adapter may differ.
-        return EvaluationEngine.from_config(config.evaluation)
+        return EvaluationEngine.from_config(config.evaluation, base=config.base)
 
     in_process = TestRunner(
         InProcessAdapter(
@@ -156,7 +158,9 @@ def test_the_v2_suites_grade_as_the_v1_baseline_did(reports: tuple[RunReport, Ru
     If it fails because a suite or the simulator changed on purpose, that is a
     new baseline: save it in the same commit with `askback baseline save`.
     """
-    baseline = load_baseline(resolve_path(HR_CONFIG.evaluation["baseline_path"]))
+    baseline = load_baseline(
+        resolve_path(HR_CONFIG.evaluation["baseline_path"], HR_CONFIG.base)
+    )
     current = {case.case_id: _compared(case) for case in reports[0].cases}
 
     assert len(baseline.cases) >= 83

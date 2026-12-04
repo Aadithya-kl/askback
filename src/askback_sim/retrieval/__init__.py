@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from askback.core.config import resolve_path
@@ -12,8 +13,8 @@ from .bm25 import BM25Retriever
 from .corpus import chunk_documents, corpus_stats, load_documents
 
 
-def build_retriever(config: dict[str, Any] | None = None) -> Retriever:
-    """Create and populate the retriever named in config.
+def build_retriever(config: dict[str, Any] | None = None, *, base: Path) -> Retriever:
+    """Create and populate the retriever named in config. `base` is where its paths start.
 
     Example config section::
 
@@ -28,7 +29,7 @@ def build_retriever(config: dict[str, Any] | None = None) -> Retriever:
     settings.pop("top_k", None)  # consumed by the engine, not the retriever
 
     retriever: Retriever = RETRIEVERS.get(backend)(**settings)
-    retriever.index(load_documents(resolve_path(corpus_path)))
+    retriever.index(load_documents(resolve_path(corpus_path, base)))
     return retriever
 
 

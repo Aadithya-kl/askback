@@ -266,7 +266,7 @@ def pytest_configure(config: pytest.Config) -> None:
         loaded = AppConfig.load(path)
     except AskbackError as exc:
         raise pytest.UsageError(f"askback: {exc}") from exc
-    dataset = resolve_path(loaded.evaluation.get("dataset_dir", "suites")).resolve()
+    dataset = resolve_path(loaded.evaluation.get("dataset_dir", "suites"), loaded.base).resolve()
     # Nothing would be collected from it, and a run with other tests in it would be green (F70).
     if not dataset.exists():
         raise pytest.UsageError(f"askback: {path}: evaluation.dataset_dir does not exist: {dataset}")

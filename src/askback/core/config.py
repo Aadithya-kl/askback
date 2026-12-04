@@ -122,12 +122,17 @@ class AppConfig:
     server: dict[str, Any] = field(default_factory=dict)
     logging: dict[str, Any] = field(default_factory=lambda: {"level": "INFO"})
     raw: dict[str, Any] = field(default_factory=dict)
+    #: The folder relative paths in this config start from. Never read from the file itself.
+    base: Path = field(default_factory=lambda: PROJECT_ROOT)
 
     @classmethod
-    def from_mapping(cls, data: Mapping[str, Any]) -> AppConfig:
+    def from_mapping(cls, data: Mapping[str, Any], *, base: Path | None = None) -> AppConfig:
         """Build from an already-parsed mapping, keeping every key in `raw`."""
-        known = {f for f in cls.__slots__ if f != "raw"}
-        return cls(**{k: v for k, v in data.items() if k in known}, raw=dict(data))
+        known = {f for f in cls.__slots__ if f not in ("raw", "base")}
+        config = cls(**{k: v for k, v in data.items() if k in known}, raw=dict(data))
+        if base is not None:
+            config.base = base
+        return config
 
     @classmethod
     def load(cls, path: str | Path | None = None) -> AppConfig:
@@ -225,7 +230,12 @@ def min_kappa(evaluation: Mapping[str, Any]) -> float:
     return value
 
 
-def resolve_path(value: str | Path) -> Path:
-    """Resolve a config path against the project root unless it is absolute."""
+def resolve_path(value: str | Path, base: Path) -> Path:
+    """Resolve `value` against `base` unless it is absolute.
+
+    `base` has no default, so a call that leaves it out is a type error. That covers only paths
+    that come through here. `baseline save --report` does not: it is a command-line path, read
+    from the current folder, which is the rule F69 decided for every command-line path.
+    """
     p = Path(value)
-    return p if p.is_absolute() else (PROJECT_ROOT / p)
+    return p if p.is_absolute() else base / p

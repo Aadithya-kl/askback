@@ -399,7 +399,8 @@ A custom adapter is handed to the runner in Python, as the example does:
 
 ```python
 cases = load_cases("suites/")
-report = TestRunner(FunctionAdapter(), EvaluationEngine.from_config({})).run(cases)
+engine = EvaluationEngine.from_config({}, base=PROJECT_ROOT)  # from askback.core.config
+report = TestRunner(FunctionAdapter(), engine).run(cases)
 verdict = evaluate_gates(report, {})
 sys.exit(verdict.exit_code)
 ```

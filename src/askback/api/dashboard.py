@@ -92,13 +92,17 @@ def build_dashboard_router(
     router = APIRouter(prefix="/api", dependencies=[Depends(require_api_key)])
 
     evaluation = cfg.evaluation
-    reports_dir = resolve_path(evaluation.get("reports_dir", "reports"))
-    dataset_dir = resolve_path(evaluation.get("dataset_dir", "suites"))
+    reports_dir = resolve_path(evaluation.get("reports_dir", "reports"), cfg.base)
+    dataset_dir = resolve_path(evaluation.get("dataset_dir", "suites"), cfg.base)
     baseline_path = resolve_path(
-        evaluation.get("baseline_path", "baselines/baseline.json")
+        evaluation.get("baseline_path", "baselines/baseline.json"), cfg.base
     )
-    corpus = CorpusStore(resolve_path(cfg.retrieval.get("corpus_path", "examples/hr/corpus")))
-    intents_path = resolve_path(cfg.routing.get("intents_path", "examples/hr/intents.yaml"))
+    corpus = CorpusStore(
+        resolve_path(cfg.retrieval.get("corpus_path", "examples/hr/corpus"), cfg.base)
+    )
+    intents_path = resolve_path(
+        cfg.routing.get("intents_path", "examples/hr/intents.yaml"), cfg.base
+    )
     reload_allowed = bool(cfg.server.get("allow_runtime_reload", False))
 
     def require_reload_allowed() -> None:
@@ -281,7 +285,7 @@ def build_dashboard_router(
         name = safe_name(payload.name) if payload.name else None
         runner = TestRunner(
             holder.adapter,
-            EvaluationEngine.from_config(evaluation, safety=cfg.safety),
+            EvaluationEngine.from_config(evaluation, safety=cfg.safety, base=cfg.base),
             workers=int(payload.workers or evaluation.get("parallel_workers", 4)),
         )
         report = runner.run(cases, run_id=name)

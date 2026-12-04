@@ -190,7 +190,8 @@ def _mount_dashboard(app: FastAPI, cfg: AppConfig) -> None:
     @app.get("/reports/{name}.html", include_in_schema=False)
     def report_page(name: str) -> FileResponse:
         """Open a generated HTML report from the dashboard's run list."""
-        path = resolve_path(cfg.evaluation.get("reports_dir", "reports")) / f"{safe_name(name)}.html"
+        reports = resolve_path(cfg.evaluation.get("reports_dir", "reports"), cfg.base)
+        path = reports / f"{safe_name(name)}.html"
         if not path.exists():
             raise HTTPException(status.HTTP_404_NOT_FOUND, f"No HTML report named {name!r}.")
         return FileResponse(path)

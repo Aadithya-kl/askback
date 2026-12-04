@@ -266,7 +266,7 @@ def cmd_eval(args: argparse.Namespace) -> int:
             _print_summary(report, decision.verdicts if decision is not None else None)
         written = write_reports(
             report,
-            resolve_path(args.reports_dir or settings.get("reports_dir", "reports")),
+            resolve_path(args.reports_dir or settings.get("reports_dir", "reports"), config.base),
             formats=formats,
             stem=args.name,
             redaction=redaction,
@@ -493,7 +493,8 @@ def cmd_calibrate(args: argparse.Namespace) -> int:
     Needs no agent: the replies are in the records. The threshold is the one
     `eval` gates with, so the agreement measured is the agreement that matters.
     """
-    settings = AppConfig.load(args.config).evaluation
+    config = AppConfig.load(args.config)
+    settings = config.evaluation
     bar, allowed = min_kappa(settings), max_degraded(settings)
     records = args.records or settings.get("calibration_records")
     if not records:
@@ -501,8 +502,8 @@ def cmd_calibrate(args: argparse.Namespace) -> int:
             "no labelled records: pass --records PATH, or set evaluation.calibration_records "
             "in your config (examples/hr/calibration/seed.yaml is a SYNTHETIC set for the HR example)"
         )
-    calibration = load_calibration(resolve_path(records))
-    judge = build_judge(settings.get("judge"))
+    calibration = load_calibration(resolve_path(records, config.base))
+    judge = build_judge(settings.get("judge"), base=config.base)
     threshold = float(
         (settings.get("evaluator_options") or {})
         .get("llm_judge", {})
@@ -520,13 +521,13 @@ def cmd_baseline(args: argparse.Namespace) -> int:
     config = AppConfig.load(args.config)
     settings = config.evaluation
     baseline_path = resolve_path(
-        args.output or settings.get("baseline_path", "baselines/baseline.json")
+        args.output or settings.get("baseline_path", "baselines/baseline.json"), config.base
     )
 
     if args.report:
         source = Path(args.report)
     else:
-        reports_dir = resolve_path(settings.get("reports_dir", "reports"))
+        reports_dir = resolve_path(settings.get("reports_dir", "reports"), config.base)
         candidates = sorted(reports_dir.glob("*.json"), key=lambda p: p.stat().st_mtime)
         if not candidates:
             print(f"No JSON reports found in {reports_dir}. Run `askback eval` first.", file=sys.stderr)

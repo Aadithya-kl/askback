@@ -33,7 +33,7 @@ def main() -> None:
         if case.id.startswith("multiturn")
     ]
     runner = TestRunner(
-        build_adapter(config), EvaluationEngine.from_config(config.evaluation), workers=1
+        build_adapter(config), EvaluationEngine.from_config(config.evaluation, base=config.base), workers=1
     )
     results = {}
     for result in runner.run(cases).cases:

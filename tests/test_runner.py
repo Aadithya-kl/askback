@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 
 from askback.adapters.scripted import ScriptedAdapter
+from askback.core.config import PROJECT_ROOT
 from askback.core.contracts import ChatResponse, ResponseStatus
 from askback.core.errors import AgentCallError
 from askback.datasets.schema import ClarificationSpec, Expectations, TestCase, Turn
@@ -329,7 +330,7 @@ class TestAConversationNobodyCarries:
             del adapter.keeps_conversation  # an adapter that declares nothing
         else:
             adapter.keeps_conversation = keeps
-        engine = EvaluationEngine.from_config({"evaluators": ["rule_based", "pii_egress"]})
+        engine = EvaluationEngine.from_config({"evaluators": ["rule_based", "pii_egress"]}, base=PROJECT_ROOT)
         return TestRunner(adapter, engine, workers=1).run([case]), adapter
 
     TWO = TestCase(
@@ -401,7 +402,7 @@ class TestAnAgentDeclaredError:
     @staticmethod
     def _run(reply: ChatResponse, evaluators: list[str]) -> Any:
         adapter = ScriptedAdapter(replies={"q": reply})
-        engine = EvaluationEngine.from_config({"evaluators": evaluators})
+        engine = EvaluationEngine.from_config({"evaluators": evaluators}, base=PROJECT_ROOT)
         case = TestCase(id="c", turns=[Turn(user="q", expect=Expectations(required_facts=["24"]))])
         return TestRunner(adapter, engine, workers=1).run([case])
 
@@ -529,7 +530,8 @@ class TestADeclaredCheckLeftUnmeasured:
     def _run(turn: Turn, reply: ChatResponse) -> Any:
         adapter = ScriptedAdapter(replies={turn.user: reply})
         engine = EvaluationEngine.from_config(
-            {"evaluators": ["rule_based", "safety", "pii_egress"]}
+            {"evaluators": ["rule_based", "safety", "pii_egress"]},
+            base=PROJECT_ROOT,
         )
         return TestRunner(adapter, engine, workers=1).run([TestCase(id="c", turns=[turn])])
 
@@ -593,7 +595,7 @@ class TestADeclaredCheckLeftUnmeasured:
         expect = Expectations(required_facts=["24 days"])
         setattr(expect, f"expected_{field}", "billing")
         adapter = ScriptedAdapter(replies={"q": _answer("Leave is 24 days.")})
-        engine = EvaluationEngine.from_config({"evaluators": ["rule_based"]})
+        engine = EvaluationEngine.from_config({"evaluators": ["rule_based"]}, base=PROJECT_ROOT)
         report = TestRunner(adapter, engine, workers=1).run(
             [TestCase(id="c", turns=[Turn(user="q", expect=expect)])]
         )
@@ -617,7 +619,7 @@ class TestADeclaredCheckLeftUnmeasured:
         # F9's absent-status half, Decision 1: the reply carries no status (`_answer` sets
         # none). The case asked about one, so the case is an error: not a fail, never a pass.
         adapter = ScriptedAdapter(replies={"q": _answer("Leave is 24 days.")})
-        engine = EvaluationEngine.from_config({"evaluators": evaluators})
+        engine = EvaluationEngine.from_config({"evaluators": evaluators}, base=PROJECT_ROOT)
         report = TestRunner(adapter, engine, workers=1).run(
             [TestCase(id="c", turns=[Turn(user="q", expect=expect)])]
         )
@@ -647,7 +649,7 @@ class TestADeclaredCheckLeftUnmeasured:
         if expect.expected_status:
             reply.status = ResponseStatus.ESCALATED
         adapter = ScriptedAdapter(replies={"q": reply})
-        engine = EvaluationEngine.from_config({"evaluators": ["rule_based", "rag", "escalation"]})
+        engine = EvaluationEngine.from_config({"evaluators": ["rule_based", "rag", "escalation"]}, base=PROJECT_ROOT)
         report = TestRunner(adapter, engine, workers=1).run(
             [TestCase(id="c", turns=[Turn(user="q", expect=expect)])]
         )
@@ -667,7 +669,7 @@ class TestADeclaredCheckLeftUnmeasured:
             reported=frozenset({"conversation_id", "citations"}),
         )  # fmt: skip
         adapter = ScriptedAdapter(replies={"q": reply})
-        engine = EvaluationEngine.from_config({"evaluators": ["rule_based", "rag"]})
+        engine = EvaluationEngine.from_config({"evaluators": ["rule_based", "rag"]}, base=PROJECT_ROOT)
         report = TestRunner(adapter, engine, workers=1).run([TestCase(id="c", turns=[Turn(user="q")])])
 
         assert report.cases[0].outcome == "pass"
@@ -693,7 +695,7 @@ class TestOneOutcomePrecedence:
         monkeypatch.setattr("askback.evaluation.safety_eval._SIDE_EFFECT_SOURCES", [lambda: []])
 
     def _run(self, adapter: ScriptedAdapter, case: TestCase) -> Any:
-        engine = EvaluationEngine.from_config(self.ENGINE)
+        engine = EvaluationEngine.from_config(self.ENGINE, base=PROJECT_ROOT)
         return TestRunner(adapter, engine, workers=1).run([case]).cases[0]
 
     def test_a_failure_in_the_same_turn_outranks_a_list_never_sent(self) -> None:

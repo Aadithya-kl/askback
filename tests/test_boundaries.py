@@ -150,6 +150,7 @@ cli.build_parser()
 
 # Run an evaluation end to end: scripted agent, default evaluators, real gates.
 from {framework}.adapters.scripted import ScriptedAdapter
+from {framework}.core.config import PROJECT_ROOT
 from {framework}.core.contracts import ChatResponse
 from {framework}.datasets.schema import Expectations, TestCase, Turn
 from {framework}.evaluation.engine import EvaluationEngine
@@ -159,7 +160,7 @@ from {framework}.runner import TestRunner
 adapter = ScriptedAdapter(
     replies={{}}, default=ChatResponse(reply="You get 24 days of leave.", conversation_id="s")
 )
-engine = EvaluationEngine.from_config({{}})
+engine = EvaluationEngine.from_config({{}}, base=PROJECT_ROOT)
 report = TestRunner(adapter, engine, workers=1).run(
     [TestCase(id="c1", turns=[Turn(user="leave?", expect=Expectations(required_facts=["24 days"]))])]
 )

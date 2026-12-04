@@ -17,7 +17,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from askback.core.config import AppConfig, load_mapping, resolve_path
+from askback.core.config import PROJECT_ROOT, AppConfig, load_mapping, resolve_path
 from askback.core.contracts import (
     ChatRequest,
     ChatResponse,
@@ -220,13 +220,13 @@ class ConversationEngine:
         cfg = config if isinstance(config, AppConfig) else AppConfig.load(config)
 
         llm = build_provider(cfg.llm)
-        retriever = build_retriever(cfg.retrieval)
+        retriever = build_retriever(cfg.retrieval, base=cfg.base)
         # knowledge_search needs the retriever, so tools are built after it.
         tools = build_toolbox({"retriever": retriever})
 
         routing = cfg.routing or {}
         intent_specs = load_intent_specs(
-            intents_path or routing.get("intents_path", DEFAULT_INTENTS_PATH)
+            intents_path or routing.get("intents_path", DEFAULT_INTENTS_PATH), base=cfg.base
         )
         frontline = FrontLineAgent.from_config(intent_specs, routing, llm)
 
@@ -247,9 +247,9 @@ class ConversationEngine:
         )
 
 
-def load_intent_specs(path: str | Path) -> list[IntentSpec]:
+def load_intent_specs(path: str | Path, *, base: Path = PROJECT_ROOT) -> list[IntentSpec]:
     """Read the intents file into `IntentSpec` objects."""
-    data = load_mapping(resolve_path(path))
+    data = load_mapping(resolve_path(path, base))
     entries: Sequence[dict[str, Any]] = data.get("intents", [])
     if not entries:
         raise ConfigError(f"{path} declares no intents.")
