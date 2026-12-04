@@ -15,6 +15,8 @@ config key, an endpoint or a report field, and when it does the entry says so.
 - Python callers must say where relative paths start.
 - The summary's `failed` counts only failures (F67).
 - `response_mapping` reads only the keys a config declares (F47).
+- An undeclared `side_effecting_tools` is unmeasured, not failed, so a run red only on it can exit 0;
+  `--fail-on-unmeasured` keeps it red (F52).
 
 `init`, `smoke` and `scan` were tried on our example servers and on Dify, not on a production agent.
 
@@ -160,7 +162,7 @@ config key, an endpoint or a report field, and when it does the entry says so.
   existing config reading what it read**, write out the keys your agent sends; the old defaults
   in full are `{text: reply, route: route, status: status, intent: intent.name, citations:
   citations, retrieved: retrieved, tools: tool_calls, session: conversation_id}`.
-- **An undeclared `side_effecting_tools` leaves `tool_side_effects` unmeasured; it no longer
+- **Breaking: an undeclared `side_effecting_tools` leaves `tool_side_effects` unmeasured; it no longer
   fails (F52).** With no declaration of which tools act on the world the check has nothing to
   judge with, and it failed every case CRITICALLY, charging the agent with the config's
   silence: on the Onyx replay, 12 of 16 cases failed it and 6 failed nothing else. It is now
