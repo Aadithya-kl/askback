@@ -1546,19 +1546,31 @@ and no exit code changed. HR 80 of 101, 1 unmeasured, 28 critical, so no baselin
 **What those runs cannot show.** A custom evaluator's CRITICAL failed check inside a skipped result
 used to fail the build and no longer does. No built-in evaluator returns one, so only tests cover it.
 
-### F69 (2026-12-03): relative paths are read from the checkout. OPEN, release blocker
+### F69 (2026-12-03): relative paths were read from the checkout. Fixed, `498f0a0`
 
-`PROJECT_ROOT` (`src/askback/core/config.py`, lines 22 to 45) is the checkout's folder whenever
-askback runs from a source checkout and `ASKBACK_HOME` is not set. `resolve_path` (line 228) joins
-every relative path to it, whether it came from a config file or from an option such as `--dataset`.
-A plain install is different: it uses the current directory.
+At `bbcb100`, `PROJECT_ROOT` (`src/askback/core/config.py`) was the checkout's folder when askback
+ran from a source checkout with `ASKBACK_HOME` not set. `resolve_path` joined relative paths to it,
+those from a config file and those from an option such as `--dataset`. `--config` and
+`baseline save --report` already used the current folder. A plain install used the current folder.
 
 **Observed at `bbcb100`:** a project in another folder had its own suite at the path its config
 named. The checkout has a suite at the same relative path. `eval`, run from the project's folder,
 graded the checkout's suite (4 of 4 passed) and exited 0. The project's own suite was never read.
 
-**Decided, not built:** a path in a config file is read from that file's folder. A path on the
-command line is read from the current directory.
+**Fixed 2026-12-03,** after `4e6b8ac` made `resolve_path` take the folder a path starts from. A
+path in a config starts at that config's folder, also when a `${VAR}` supplies it. A path on the
+command line, or given to `evaluate()` or `gate()`, starts at the current folder. `ASKBACK_HOME`
+is refused when a config is loaded or `init` runs, and `PROJECT_ROOT` is gone from `core.config`.
+**Breaking:** the CHANGELOG says what a config or a Python caller must change.
+
+**Failed first.** The first two tests in `tests/test_path_bases.py` were run against `56d014e`, the
+commit before the fix, and failed there: `eval` graded the checkout's suite and exited 0, both from
+the project's folder and from a third one, and `baseline save --output` did not write in the
+current folder. The suite holds 2,375 tests at `498f0a0`.
+
+**Verdicts moved**, `scripts/verdict_moves.py`, `56d014e` to `498f0a0`, 9 runs: **0 cases,
+0 checks**, and no exit code changed. HR 80 of 101, 1 unmeasured, 28 critical. Test-verified: no
+new run against a real agent; the Onyx, PrivateGPT and Dify rows are replays.
 
 **Siblings, fixed 2026-12-03.** Both were observed at `bbcb100`:
 
@@ -1586,11 +1598,17 @@ command line is read from the current directory.
 **What was shown:** tests that failed before each change and pass after it. No grading code changed.
 Test-verified: no run against a real agent.
 
-**What this does not cover.** A run given only paths outside `dataset_dir` still loads every file
-there but runs no case of askback's, and can exit 0. So can a run whose only cases are in a folder
-pytest does not enter, such as `build/`. And a file with no case beside files with cases is not a
-usage error: it collects only its `askback gates` test, and deselecting that test leaves the run
-green.
+**What this does not cover.**
+
+- A pytest run given only paths outside `dataset_dir` still loads every file there but runs no case
+  of askback's, and can exit 0. So can a run whose only cases are in a folder pytest does not enter,
+  such as `build/`.
+- A file with no case beside files with cases is not a usage error: it collects only its
+  `askback gates` test, and deselecting that test leaves the run green.
+- The copy that `scripts/ci_judge_config.py` writes keeps `${VAR:default}`. When that variable is
+  set to a relative value, it starts at the copy's folder, not the source config's.
+- The test of a relative `${VAR}` value has no file at that relative path in the checkout. Its
+  decoy is in the current folder, so it does not show a checkout file being passed over.
 
 ### F70 (2026-12-03): a missing `dataset_dir` is not an empty collection
 

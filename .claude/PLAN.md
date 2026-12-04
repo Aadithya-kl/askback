@@ -878,16 +878,15 @@ the step resumes: F42 first, then F40 (which needs F42 before its 0.55 is judged
   skipped result's rows counted as failures. One rule, `graded_failures`, now decides. Moved over
   9 runs: 0 cases, 0 checks. The first hypothesis, that the by-evaluator "Failed" was inflated, was
   investigated and was false. `docs/VALIDATION.md`, "F68".
-- **F69** — *added 2026-12-03.* **OPEN, release blocker.** From a source checkout, every relative
-  path is read from the checkout, wherever the command is run. `eval` in another folder graded the
-  checkout's suite and exited 0. *Decided, not built:* a path in a config is read from the config
-  file's folder, and a path on the command line from the current directory. *Siblings, fixed
-  2026-12-03:* a `dataset_dir` that holds no case is now a pytest usage error (F70's sibling), and
-  `baseline save --report` on a file that is not valid JSON exits 3 naming it. Also fixed
-  2026-12-03: any dataset file under `dataset_dir` that does not load is a pytest usage error naming
-  it, reached by collection or not; and `baseline save` on a file that is not a run report, or holds
-  no cases, exits 3 and writes nothing. The path rule above is still open. Test-verified.
-  `docs/VALIDATION.md`, "F69".
+- **F69** — *added 2026-12-03. Fixed 2026-12-03, `4e6b8ac`, `498f0a0`.* From a source checkout,
+  relative paths were read from the checkout, and `eval` in another folder graded the checkout's
+  suite and exited 0. A path in a config now starts at the config's folder, and a path on the
+  command line at the current folder. **Breaking.** Tests 1 and 2 of `tests/test_path_bases.py`
+  failed on `56d014e` first; 2,375 tests. Moved over 9 runs: 0 cases, 0 checks, no exit code.
+  *Siblings, fixed the same day:* a `dataset_dir` that holds no case is a pytest usage error (F70's
+  sibling), as is any dataset file under it that does not load, reached by collection or not; and
+  `baseline save` on a file that is not valid JSON, is not a run report, or holds no cases exits 3
+  and writes nothing. Test-verified. What it does not cover: `docs/VALIDATION.md`, "F69".
 - **F70** — *added 2026-12-03. Fixed 2026-12-03.* The pytest plugin collected nothing, without a
   word, when the configured `dataset_dir` did not exist, so a run with other passing tests was
   green. It is now a usage error naming the resolved path. Test-verified. `docs/VALIDATION.md`,
