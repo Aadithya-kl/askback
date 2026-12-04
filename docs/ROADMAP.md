@@ -112,23 +112,23 @@ Fix what the exercise breaks. Expect the clarification detector, the greeting ru
 `response_mapping` to take most of the damage. Keep the known miss rates rather than chasing
 100% — invariant 9 governs: a verdict that changes is data, not a regression to undo.
 
-**Done when:** `docs/VALIDATION.md` describes five real agents, the README's Status table
-says "run against N real agents, here is what it found and what it got wrong," and the
-compatibility matrix below is real.
+**Done when:** `docs/VALIDATION.md` describes five real agents, the README's "Tested against five
+real agents" section says "run against N real agents, here is what it found and what it got
+wrong," and the compatibility matrix below is real.
 
-*Where the count lives (amended 2026-12-02, step 1.9):* in `docs/VALIDATION.md`, the README Status
-table, `docs/FINDINGS.md` and the matrix below, and nowhere else. Change them together. Every other
-sentence points at `docs/VALIDATION.md` and states no number.
+*Where the count lives (amended 2026-12-02, step 1.9):* in `docs/VALIDATION.md`, the README section
+"Tested against five real agents", `docs/FINDINGS.md` and the matrix below, and nowhere else.
+Change them together. Every other sentence points at `docs/VALIDATION.md` and states no number.
 
 "Verified" means only that graded replies, or recorded errors, came back this way. It does not mean
 the agent, or askback on that agent, is correct. Step 1.8 is closed; what is open is deferred, with reasons, in [BACKLOG.md](BACKLOG.md) or the plan.
 
 | Agent / stack | Transport | Verified | Findings |
 |---|---|---|---|
-| [Ollama](../examples/validation/ollama/RECORD.md) `v0.40.17` | HTTP, plain JSON (`stream: false`) | Before 1.8. 18 cases, 0 passed. Multi-turn needs askback to resend the history | 67 of 110 passing checks had missing or partial input: F1 to F4, fixed. Open: F8, F25 |
+| [Ollama](../examples/validation/ollama/RECORD.md) `v0.40.17` | HTTP, plain JSON (`stream: false`) | Before 1.8. 18 cases, 0 passed. Multi-turn needs askback to resend the history | 67 of 110 passing checks had missing or partial input: F1 to F4, fixed. F8 fixed in plan step 2.1. Open: F25 |
 | [Open WebUI](../examples/validation/open-webui/RECORD.md) `v0.13.4` | HTTP, plain JSON. **Not** SSE, its web UI's Socket.IO replies or the `socketio` adapter: each is an error | Before 1.8. 18 cases, 11 passed, all on reply text alone | F26 and F27 fixed; F28 fixed, failing control not yet seen. Open: F29, F30 |
 | [PrivateGPT](../examples/validation/privategpt/RECORD.md) `v1.0.1` | HTTP, plain JSON | Before 1.8. 17 cases, 0 passed, 2 errored. Passages and citations could not be mapped in the run | F32, F34, F36, F38, F41, F42 fixed; F33 in part; F37 and F39 in tests only. Open: F35, F40 |
-| [Onyx](../examples/validation/onyx/RECORD.md) `v5.1.3` | HTTP, plain JSON (`stream: false`) | Before 1.8. **Partial:** 16 cases, no verdict about Onyx. Fixed config never run live | F47, F48, F52, F38, F54 fixed, checked on a replay only. Open: F45, F46. Built, not run live: F44 |
+| [Onyx](../examples/validation/onyx/RECORD.md) `v5.1.3` | HTTP, plain JSON (`stream: false`) | Before 1.8. **Partial:** 16 cases, no verdict about Onyx. Fixed config never run live | F47, F48, F52, F38, F54 fixed, checked on a replay only. F45 fixed in plan step 2.1. Open: F46. Built, not run live: F44 |
 | [Dify](../examples/validation/dify/RECORD.md) `1.20.0` | HTTP, plain JSON (`blocking` mode) | **After 1.8**, so not comparable. 17 cases: 7 passed, 4 failed, 4 errored, 2 unmeasured | Reasoning graded as the answer: F59, F60, fixed, checked on a replay only; F61 fixed, in tests only. Built, not run live: F44 |
 
 **Not covered:** deployed production agents, models above 4B, an isolation verdict, side effects, or

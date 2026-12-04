@@ -52,9 +52,9 @@ the framework must still import and run, including the default `askback eval`.
 the framework has been run against, what each run found, and what that evidence does not cover are
 in `docs/VALIDATION.md`: read it before stating any of them.
 
-**The agent count appears in `docs/VALIDATION.md`, the README Status table, `docs/FINDINGS.md` and
-the compatibility matrix in `docs/ROADMAP.md`, and nowhere else.** Everywhere else points at
-`docs/VALIDATION.md`. `.claude/PLAN.md` is exempt: its step text states targets, not evidence.
+**The agent count appears in `docs/VALIDATION.md`, the README section "Tested against five real
+agents", `docs/FINDINGS.md` and the compatibility matrix in `docs/ROADMAP.md`, and nowhere else.**
+Everywhere else points at `docs/VALIDATION.md`. `.claude/PLAN.md` is exempt: its step text states targets, not evidence.
 
 ---
 
