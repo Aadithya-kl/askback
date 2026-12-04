@@ -252,10 +252,13 @@ def measure(name: str, tree: Path, work: Path) -> Run:
             done = call(cli("--config", str(examples / "toy-agent" / "config.yaml")))
     elif name == "socketio":
         # That config names no suite; the toy agent's is the one the record uses.
+        # Absolute: F69 stage 2 will read a config's relative paths from the config's own folder,
+        # and this copy is not in the tree.
         config = out / "config.yaml"
+        suites = json.dumps(str(examples / "toy-agent" / "suites"))
         config.write_text(
             (examples / "socketio-agent" / "config.yaml").read_text(encoding="utf-8")
-            + "\nevaluation:\n  dataset_dir: examples/toy-agent/suites\n  default_suites: [faq]\n",
+            + f"\nevaluation:\n  dataset_dir: {suites}\n  default_suites: [faq]\n",
             encoding="utf-8",
         )
         with _server(examples / "socketio-agent" / "server.py", 9100, env):
