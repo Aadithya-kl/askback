@@ -1055,7 +1055,8 @@ there); a clone from GitHub into a new environment has not been tried.
 ## 5. Evidence index: finding, commit, measurement, commands
 
 One setup, once, then two commands per row. The figures hold for **the code in the checkout**:
-`pip install askback` from PyPI predates these fixes (`CHANGELOG.md`, "Unreleased").
+releases before 0.3.0 predate some or all of these fixes (0.2.2 already has the step 1.3d ones);
+0.3.0 (2026-12-04) includes them.
 
 ```bash
 git clone https://github.com/Raj-Purohith-Arjun/askback && cd askback

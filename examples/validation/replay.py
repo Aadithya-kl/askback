@@ -23,7 +23,8 @@ What this is, and is not:
 Reports go to `reports/replay-<agent>/`, which git ignores, never to the committed `report/`.
 
 Standard library only, apart from `askback` and its `http` extra (`httpx`). It grades with the
-code in this checkout, not an installed `askback`: the PyPI release predates the fixes.
+code in this checkout, not an installed `askback`: releases before 0.3.0 predate the step 1.8
+fixes; 0.3.0 (2026-12-04) includes them.
 """
 
 from __future__ import annotations
@@ -115,7 +116,8 @@ def main() -> int:
     server = serve(agent)
     env = {**os.environ, **placeholders(agent), url_var: f"http://127.0.0.1:{server.server_port}{path}"}
     # This checkout's code, whatever else is installed: the numbers in docs/FINDINGS.md are
-    # measured on the repository, and the PyPI release does not contain the 1.8 fixes.
+    # measured on the repository. Releases before 0.3.0 predate the 1.8 fixes; 0.3.0 (2026-12-04)
+    # includes them.
     env["PYTHONPATH"] = os.pathsep.join([str(ROOT / "src"), env.get("PYTHONPATH", "")]).rstrip(
         os.pathsep
     )
