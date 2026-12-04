@@ -101,7 +101,8 @@ finding from what you committed plus one `docker run`.
 
 Commit message: `docs(validation): <agent> — N findings (A agent, B harness, C suite)`.
 
-Then follow `.claude/commands/stage.md`, steps 5 to 8: rebase, gate, review, push.
+Then follow `.claude/commands/stage.md`, steps 4 to 8: check your prose and commit, rebase, gate,
+review, push.
 
 ## 6. Report
 
