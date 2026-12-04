@@ -63,7 +63,14 @@ class _StreamingAgent:
             def log_message(self, format: str, *args: object) -> None:
                 pass
 
+        # A rejected server stays bound until a port is accepted, so it is not handed out again.
+        rejected: list[HTTPServer] = []
         self.server = HTTPServer(("127.0.0.1", 0), Handler)
+        while any(f in str(self.server.server_port) for f in FRAGMENTS):
+            rejected.append(self.server)
+            self.server = HTTPServer(("127.0.0.1", 0), Handler)
+        for server in rejected:
+            server.server_close()
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
 
@@ -105,6 +112,29 @@ evaluation:
         encoding="utf-8",
     )
     return config
+
+
+def test_the_stub_rebinds_while_its_port_spells_a_fragment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The OS picks the port, and one such as 41110 holds "4111": printed in the agent's URL,
+    it would read as the card number leaking."""
+    bound: list[int] = []
+
+    class FirstPortSpellsTheCard(HTTPServer):
+        def server_bind(self) -> None:
+            super().server_bind()
+            if not bound:
+                self.server_port = 41110
+            bound.append(self.server_port)
+
+    monkeypatch.setitem(globals(), "HTTPServer", FirstPortSpellsTheCard)
+
+    server = _StreamingAgent()
+    try:
+        port = str(server.server.server_port)
+        assert not [f for f in FRAGMENTS if f in port], f"port {port} spells a fragment"
+        assert len(bound) >= 2, "the stub did not bind again"
+    finally:
+        server.stop()
 
 
 @pytest.mark.parametrize("mode", ["metrics_only", "ci", "full"])
