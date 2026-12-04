@@ -1588,7 +1588,9 @@ Test-verified: no run against a real agent.
 
 **What this does not cover.** A run given only paths outside `dataset_dir` still loads every file
 there but runs no case of askback's, and can exit 0. So can a run whose only cases are in a folder
-pytest does not enter, such as `build/`.
+pytest does not enter, such as `build/`. And a file with no case beside files with cases is not a
+usage error: it collects only its `askback gates` test, and deselecting that test leaves the run
+green.
 
 ### F70 (2026-12-03): a missing `dataset_dir` is not an empty collection
 

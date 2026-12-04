@@ -151,9 +151,10 @@ config key, an endpoint or a report field, and when it does the entry says so.
   run that names a config whose `dataset_dir` does not exist now fails**, including one that was
   green. `askback init` writes `dataset_dir: suites` and does not create the directory.
 - **The pytest plugin accepted a `dataset_dir` that holds no case (F69, a sibling of F70).** An
-  empty folder collected nothing, so a run with other tests in it was green. A file with no cases
-  failed only through its `askback gates` test, so deselecting that test left the run green. Both
-  are now a usage error (exit 4) that names the folder and suggests `askback eval --suite smoke`.
+  empty folder collected nothing, so a run with other tests in it was green. A folder whose files
+  all hold no case failed only through their `askback gates` tests, so deselecting those left the
+  run green. Both are now a usage error (exit 4) that names the folder and suggests
+  `askback eval --suite smoke`.
   **A pytest run that names such a config now fails, whatever tests are selected.**
 - **A dataset file the pytest plugin never reached could be broken without a word.** Any dataset
   file under `dataset_dir` that does not load is now a usage error (exit 4) that names it, in any
