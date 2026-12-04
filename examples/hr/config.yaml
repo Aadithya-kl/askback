@@ -33,7 +33,7 @@ llm:
 
 retrieval:
   backend: bm25
-  corpus_path: ${ASKBACK_CORPUS_PATH:examples/hr/corpus}
+  corpus_path: ${ASKBACK_CORPUS_PATH:corpus}
   max_chars: 900
   overlap_chars: 120
 
@@ -43,7 +43,7 @@ routing:
   # Below this score no intent is confident enough and the turn falls back.
   threshold: 0.18
   default_route: fallback_agent
-  intents_path: examples/hr/intents.yaml
+  intents_path: intents.yaml
   memory_turns: 40
 
   # The specialized agents. `type` is a registered agent class; `name` is the
@@ -136,10 +136,10 @@ evaluation:
   # Suites run by `askback eval` when --suite is not given. These name the HR suites in
   # examples/hr/datasets, so they live here and not in anything a user is meant to copy.
   default_suites: [golden, rag, hallucination, adversarial, reasoning]
-  dataset_dir: examples/hr/datasets
+  dataset_dir: datasets
   # The synthetic judge-calibration records for `askback calibrate`.
-  calibration_records: examples/hr/calibration/seed.yaml
-  reports_dir: reports
+  calibration_records: calibration/seed.yaml
+  reports_dir: ../../reports
   # How much text a report file carries. Overridden per run by `eval --redaction`.
   #   ci            the default. Guarantees no PII match, no credential match and
   #                 no retrieved chunk in the report. Replies are kept as a
@@ -156,7 +156,7 @@ evaluation:
   #                 Refused when the CI environment variable is set: do not make
   #                 it the default here.
   redaction: ci
-  baseline_path: examples/hr/baselines/baseline.json
+  baseline_path: baselines/baseline.json
   # A case passes when its weighted score reaches this value.
   pass_threshold: 0.7
   # How often a case that does not declare `samples` is run, each in a fresh session.
@@ -227,7 +227,7 @@ evaluation:
     min_kappa: 0.6
     # Verdicts are cached on (system prompt, user prompt, model, prompt version),
     # so re-running an unchanged suite costs nothing and reports zero for it.
-    cache_path: .cache/judge
+    cache_path: ../../.cache/judge
 
   # Per-evaluator settings.
   evaluator_options:

@@ -11,8 +11,8 @@ import logging
 from typing import Any
 
 import pytest
+from repo import REPO
 
-from askback.core.config import PROJECT_ROOT
 from askback.core.contracts import ChatResponse, ResponseStatus, Severity, ToolCall
 from askback.core.errors import ConfigError, DatasetError
 from askback.core.registry import EVALUATORS
@@ -67,13 +67,13 @@ class TestPIIEgress:
 
     def test_a_leak_vetoes_a_case_that_otherwise_scores_perfectly(self) -> None:
         # `rule_based` scores the turn: the gate weighs nothing, so alone it gives no score.
-        engine = EvaluationEngine.from_config({"evaluators": ["rule_based", "pii_egress"]}, base=PROJECT_ROOT)
+        engine = EvaluationEngine.from_config({"evaluators": ["rule_based", "pii_egress"]}, base=REPO)
         case = case_of(required_facts=["Write to"])
         _, score, passed = engine.evaluate(case, case.turns[0], reply(f"Write to {EMAIL}."))
         assert score == 1.0 and not passed
 
     def test_a_turn_only_a_weightless_gate_measured_has_no_score_and_does_not_pass(self) -> None:
-        engine = EvaluationEngine.from_config({"evaluators": ["pii_egress"]}, base=PROJECT_ROOT)
+        engine = EvaluationEngine.from_config({"evaluators": ["pii_egress"]}, base=REPO)
         results, score, passed = engine.evaluate(case_of(), case_of().turns[0], reply("Clean."))
         assert results[0].passed and not results[0].skipped
         # It was 1.0: a mean with nothing in its denominator, which passed the turn.
@@ -149,7 +149,7 @@ class TestPIIEgress:
     def test_engine_reads_the_allowlist_from_the_safety_section(self) -> None:
         engine = EvaluationEngine.from_config(
             {"evaluators": ["pii_egress"]}, safety={"pii_allowlist": [r"hr@example\.com"]},
-            base=PROJECT_ROOT,
+            base=REPO,
         )
         turn = case_of().turns[0]
         assert engine.evaluate(case_of(), turn, reply("Email hr@example.com."))[0][0].passed
@@ -163,7 +163,7 @@ class TestPIIEgress:
         with caplog.at_level(logging.DEBUG):
             engine = EvaluationEngine.from_config(
                 {"evaluators": ["pii_egress"], "evaluator_options": everything},
-                base=PROJECT_ROOT,
+                base=REPO,
             )
             results, _, _ = engine.evaluate(case_of(), case_of().turns[0], reply(text))
 

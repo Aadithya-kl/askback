@@ -17,7 +17,6 @@ import threading
 from pathlib import Path
 from types import TracebackType
 
-from askback.core.config import PROJECT_ROOT
 from askback.core.contracts import ChatResponse, ResponseStatus
 from askback.datasets import load_cases
 from askback.evaluation.engine import EvaluationEngine
@@ -97,7 +96,8 @@ def main() -> int:
     declare_side_effecting_tools(lambda: [])
 
     cases = load_cases(SUITE)
-    report = TestRunner(FunctionAdapter(), EvaluationEngine.from_config({}, base=PROJECT_ROOT)).run(cases)
+    engine = EvaluationEngine.from_config({}, base=Path(__file__).parent)
+    report = TestRunner(FunctionAdapter(), engine).run(cases)
 
     summary = report.summary()
     print(f"{summary['passed']}/{summary['total']} passed, "

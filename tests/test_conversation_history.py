@@ -20,9 +20,11 @@ from wire_shapes import OWN_SHAPE
 
 requires("httpx", extra="http", test_module="tests/test_conversation_history.py")
 
+from repo import REPO  # noqa: E402
+
 from askback.adapters.factory import build_adapter  # noqa: E402
 from askback.adapters.http import HTTPAdapter  # noqa: E402
-from askback.core.config import PROJECT_ROOT, AppConfig  # noqa: E402
+from askback.core.config import AppConfig  # noqa: E402
 from askback.core.errors import AgentCallError, ConfigError  # noqa: E402
 from askback.datasets.schema import ClarificationSpec, Expectations, TestCase, Turn  # noqa: E402
 from askback.evaluation.engine import EvaluationEngine  # noqa: E402
@@ -166,7 +168,7 @@ class TestThroughTheRunner:
         )
         with_history = _adapter(agent, INCLUDED)
         report = TestRunner(with_history, EvaluationEngine.from_config(
-            {"evaluators": ["rule_based"]}, base=PROJECT_ROOT), workers=1).run([case])  # fmt: skip
+            {"evaluators": ["rule_based"]}, base=REPO), workers=1).run([case])  # fmt: skip
 
         assert report.cases[0].passed and report.cases[0].unmeasured is None
         assert [(e["who"], e["said"]) for e in agent.bodies[-1]["dialogue"]["events"]] == [
@@ -181,7 +183,7 @@ class TestThroughTheRunner:
 
     def test_each_sample_starts_empty(self, agent: Recorder) -> None:
         case = TestCase(id="again", turns=[Turn(user="only")], samples=2)
-        TestRunner(_adapter(agent, SEPARATE), EvaluationEngine.from_config({}, base=PROJECT_ROOT), workers=1).run([case])
+        TestRunner(_adapter(agent, SEPARATE), EvaluationEngine.from_config({}, base=REPO), workers=1).run([case])
 
         assert [body["past"] for body in agent.bodies] == [[], []]
 

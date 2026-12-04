@@ -7,6 +7,9 @@
 #
 # Every value supports ${ENV_VAR:default}. Secrets belong in the environment, never in this file.
 # askback does not read a .env file; export the variables yourself (see .env.example).
+#
+# A relative path in this file starts at this file's folder, also when a variable supplies it. A
+# relative path on the command line starts at the current folder.
 
 agent:
   # The system under test. Pick one adapter.

@@ -9,13 +9,14 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from repo import REPO
 
 from askback.adapters import AgentAdapter
 from askback.adapters.base import AdapterLifecycle
 from askback.adapters.factory import adapter_name, build_adapter
 from askback.adapters.in_process import DEFAULT_PRINCIPALS, InProcessAdapter
 from askback.adapters.scripted import ScriptedAdapter
-from askback.core.config import PROJECT_ROOT, AppConfig
+from askback.core.config import AppConfig
 from askback.core.contracts import ChatRequest, ChatResponse, ResponseStatus, Role, ToolCall
 from askback.core.errors import ConfigError
 from askback.datasets.schema import TestCase, Turn
@@ -25,7 +26,7 @@ from askback_sim.engine import ConversationEngine
 from askback_sim.llm.prompts import PROMPT_VERSION
 
 #: The HR simulator's config: the only shipped config that declares identities and an engine.
-HR_CONFIG = PROJECT_ROOT / "examples" / "hr" / "config.yaml"
+HR_CONFIG = REPO / "examples" / "hr" / "config.yaml"
 
 
 class RecordingEngine(ConversationEngine):

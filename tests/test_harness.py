@@ -13,12 +13,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from repo import REPO
 
 import askback
 from askback import Decision, RunPlan, evaluate, gate
 from askback.adapters.scripted import ScriptedAdapter
 from askback.cli import main
-from askback.core.config import PROJECT_ROOT, AppConfig
+from askback.core.config import AppConfig
 from askback.core.contracts import ChatResponse, ResponseStatus
 from askback.core.errors import AskbackError, ConfigError
 from askback.datasets.schema import Expectations, TestCase, Turn
@@ -174,7 +175,7 @@ class TestTheSelectionTravelsWithTheReport:
         self, tmp_path: Path
     ) -> None:
         case = TestCase(id="c", turns=[Turn(user="a", expect=Expectations())])
-        report = TestRunner(_agent(), EvaluationEngine.from_config({}, base=PROJECT_ROOT)).run([case])
+        report = TestRunner(_agent(), EvaluationEngine.from_config({}, base=REPO)).run([case])
 
         assert report.selection is None and "selection" not in report.to_dict()
         with pytest.raises(AskbackError, match="selected"):

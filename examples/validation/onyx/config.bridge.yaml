@@ -45,8 +45,8 @@ agent:
   # list can be mapped anyway (config.map-tools.yaml).
 
 evaluation:
-  dataset_dir: examples/validation/onyx/suites
-  reports_dir: examples/validation/onyx/report
+  dataset_dir: suites
+  reports_dir: report
   redaction: ci
   default_samples: 1
   # One CPU-only model; Onyx itself fans out to it.

@@ -16,7 +16,8 @@ askback_config = "askback.yaml"   # relative to the rootdir
 Then every dataset file (`.yaml`, `.yml`, `.json`, `.csv`, `.xlsx`) under the config's
 `dataset_dir` collects as a test module: one test per case, plus one `askback gates` test per
 file. YAML files anywhere else are left alone. The config says which agent to call; a suite
-file alone cannot.
+file alone cannot. A relative `dataset_dir` starts at the config's folder, also when a `${VAR}`
+supplies it, wherever pytest runs from.
 
 A `dataset_dir` that does not exist is a usage error (pytest exit 4) that names the resolved
 path, even when other tests in the run would pass. This includes a config that leaves

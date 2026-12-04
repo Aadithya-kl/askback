@@ -13,11 +13,12 @@ from typing import Any
 
 import pytest
 import yaml
+from repo import REPO
 from test_gates import case, gate_for, report
 
 from askback.adapters.scripted import ScriptedAdapter
 from askback.cli import main
-from askback.core.config import PROJECT_ROOT, AppConfig, judge_budget
+from askback.core.config import AppConfig, judge_budget
 from askback.core.contracts import ChatResponse
 from askback.core.errors import ConfigError
 from askback.datasets.schema import Expectations, TestCase, Turn
@@ -242,7 +243,7 @@ class TestCostAndBudget:
         with pytest.raises(ConfigError, match="budget_usd"):
             judge_budget({"judge": {"budget_usd": -1}})
         with pytest.raises(ConfigError, match="price_per_1k_prompt"):
-            build_judge({"llm": {"provider": "scripted-judge"}, "price_per_1k_prompt": -1}, base=PROJECT_ROOT)
+            build_judge({"llm": {"provider": "scripted-judge"}, "price_per_1k_prompt": -1}, base=REPO)
 
 
 def _cli(tmp_path: Path, judge: dict[str, Any], capsys: pytest.CaptureFixture[str]) -> tuple[int, str]:

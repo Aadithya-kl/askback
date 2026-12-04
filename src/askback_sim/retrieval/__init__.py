@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from askback.core.config import resolve_path
+from askback.core.errors import ConfigError
 
 from ..registry import RETRIEVERS
 from .base import Document, Retriever
@@ -20,12 +21,14 @@ def build_retriever(config: dict[str, Any] | None = None, *, base: Path) -> Retr
 
         retrieval:
           backend: bm25
-          corpus_path: examples/hr/corpus
+          corpus_path: corpus
           top_k: 5
     """
     settings = dict(config or {})
     backend = str(settings.pop("backend", "bm25"))
-    corpus_path = settings.pop("corpus_path", "examples/hr/corpus")
+    corpus_path = settings.pop("corpus_path", None)
+    if not corpus_path:
+        raise ConfigError("config retrieval.corpus_path is not set; there is nothing to retrieve from.")
     settings.pop("top_k", None)  # consumed by the engine, not the retriever
 
     retriever: Retriever = RETRIEVERS.get(backend)(**settings)

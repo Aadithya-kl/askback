@@ -171,7 +171,8 @@ def evaluate(
 
     `config` is a path, an `AppConfig`, or None for `ASKBACK_CONFIG` and, without that,
     the built-in demo. It has no default: grading the demo is something to ask for.
-    `dataset` replaces the config's `dataset_dir`. `suites`, `tags` and `case_ids`
+    `dataset` replaces the config's `dataset_dir`; a relative one starts at the current folder,
+    where the config's own paths start at the config's folder. `suites`, `tags` and `case_ids`
     narrow the run and are recorded on the report. `adapter` is your own `AgentAdapter`,
     used instead of the one the config names; `engine` is what an `in_process` config
     drives. `on_case` is called from worker threads.
@@ -192,7 +193,11 @@ def evaluate(
     }
 
     with _ONE_RUN_AT_A_TIME:
-        path = resolve_path(dataset or settings.get("dataset_dir", "suites"), loaded.base)
+        path = (
+            resolve_path(dataset, Path.cwd())
+            if dataset
+            else resolve_path(settings.get("dataset_dir", "suites"), loaded.base)
+        )
         cases: list[TestCase] = []
         files: list[Path] = []
         for file in _suite_files(path, selection.get("suites", ()), explicit=dataset is not None):
@@ -269,7 +274,8 @@ def gate(
     """Decide whether `report` passed, by the gates `config` sets.
 
     Pass the config the report was run with: its pass rate, suite floors and baseline are
-    what is being decided against. `compare_baseline` also fails a regression. A comparison
+    what is being decided against. A relative `baseline` starts at the current folder.
+    `compare_baseline` also fails a regression. A comparison
     that was asked for and cannot be made is exit 3, the run could not be judged, with the
     reason in `regression_skipped`: passing would vouch for a check that never ran. `redaction` is the mode the
     gate details are built in (default: the config's, else `ci`). `fail_on_unmeasured` adds a
@@ -305,8 +311,10 @@ def gate(
     skipped: str | None = None
     path: Path | None = None
     if compare_baseline and report.incomplete is None:
-        path = resolve_path(
-            baseline or settings.get("baseline_path", "baselines/baseline.json"), loaded.base
+        path = (
+            resolve_path(baseline, Path.cwd())
+            if baseline
+            else resolve_path(settings.get("baseline_path", "baselines/baseline.json"), loaded.base)
         )
         try:
             before = load_baseline(path)

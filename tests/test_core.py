@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from askback.core.config import AppConfig, _detect_project_root, default_samples, load_mapping
+from askback.core.config import AppConfig, default_samples, load_mapping
 from askback.core.errors import ConfigError, RegistryError
 from askback.core.registry import Registry
 from askback.core.text import (
@@ -95,16 +95,17 @@ class TestConfig:
         assert not AppConfig.is_builtin(None)
         assert AppConfig.load().evaluation["dataset_dir"] == "suites"
 
-    def test_home_env_var_overrides_root_detection(self, tmp_path, monkeypatch) -> None:
-        # Set by the container image, because an installed package cannot infer
-        # where config/ and data/ live.
-        monkeypatch.setenv("ASKBACK_HOME", str(tmp_path))
-        assert _detect_project_root() == tmp_path.resolve()
-
-    def test_source_checkout_is_detected_without_env(self, monkeypatch) -> None:
-        monkeypatch.delenv("ASKBACK_HOME", raising=False)
-        root = _detect_project_root()
-        assert (root / "pyproject.toml").is_file()
+    def test_a_config_starts_at_its_own_folder_and_one_in_no_file_at_the_current_one(
+        self, tmp_path, monkeypatch
+    ) -> None:
+        path = tmp_path / "app.yaml"
+        path.write_text("evaluation: {}\n", encoding="utf-8")
+        there = tmp_path / "there"
+        there.mkdir()
+        monkeypatch.chdir(there)
+        assert AppConfig.load(path).base == tmp_path
+        assert AppConfig.load("../app.yaml").base.resolve() == tmp_path.resolve()
+        assert AppConfig.from_mapping({}).base.resolve() == there.resolve()
 
     def test_unknown_sections_survive_in_raw(self, tmp_path) -> None:
         path = tmp_path / "app.yaml"

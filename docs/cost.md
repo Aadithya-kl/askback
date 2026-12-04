@@ -138,6 +138,8 @@ to run without prices (below).
     cache_path: .cache/judge
 ```
 
+A relative `cache_path` starts at the config's folder, also when a `${VAR}` supplies it.
+
 A verdict is a pure function of what the judge was asked and who was asked, so an
 unchanged case is not paid for twice. The cache key is the system prompt, the user prompt
 (which contains the question, the reference and the **agent's reply**), the model and the

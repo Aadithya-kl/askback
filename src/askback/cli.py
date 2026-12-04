@@ -37,7 +37,14 @@ from urllib.parse import urlsplit
 
 from . import __version__
 from .adapters.factory import adapter_name, unconfirmed
-from .core.config import AppConfig, max_degraded, min_kappa, parse_mapping, resolve_path
+from .core.config import (
+    AppConfig,
+    max_degraded,
+    min_kappa,
+    parse_mapping,
+    refuse_askback_home,
+    resolve_path,
+)
 from .core.contracts import ChatRequest
 from .core.errors import AskbackError, DatasetError
 from .core.logging import get_logger, setup_logging
@@ -266,7 +273,7 @@ def cmd_eval(args: argparse.Namespace) -> int:
             _print_summary(report, decision.verdicts if decision is not None else None)
         written = write_reports(
             report,
-            resolve_path(args.reports_dir or settings.get("reports_dir", "reports"), config.base),
+            _given_or_configured(args.reports_dir, settings.get("reports_dir", "reports"), config),
             formats=formats,
             stem=args.name,
             redaction=redaction,
@@ -292,6 +299,7 @@ def cmd_init(args: argparse.Namespace) -> int:
     exit 3: no config was written, or a person has to fill in the one that was.
     """
     # Everything that can be refused is refused before anything is sent.
+    refuse_askback_home()  # the config written below is loaded again at the end
     host = check_url(args.url, socketio=args.socketio)
     # Guessing event names can reach a real agent dozens of times, so a person has to ask for it.
     if args.socketio and not args.event and not args.guess_events:
@@ -479,6 +487,13 @@ def cmd_scan(args: argparse.Namespace) -> int:
     return decision.exit_code or EXIT_ERROR
 
 
+def _given_or_configured(given: str | None, configured: Any, config: AppConfig) -> Path:
+    """A path typed on the command line starts at the current folder, one in the config at its."""
+    if given:
+        return resolve_path(given, Path.cwd())
+    return resolve_path(configured, config.base)
+
+
 def _require_library(*, socketio: bool) -> None:
     module, package, extra = (
         ("socketio", "python-socketio", "socketio") if socketio else ("httpx", "httpx", "http")
@@ -496,13 +511,13 @@ def cmd_calibrate(args: argparse.Namespace) -> int:
     config = AppConfig.load(args.config)
     settings = config.evaluation
     bar, allowed = min_kappa(settings), max_degraded(settings)
-    records = args.records or settings.get("calibration_records")
-    if not records:
+    configured = settings.get("calibration_records")
+    if not (args.records or configured):
         raise AskbackError(
             "no labelled records: pass --records PATH, or set evaluation.calibration_records "
             "in your config (examples/hr/calibration/seed.yaml is a SYNTHETIC set for the HR example)"
         )
-    calibration = load_calibration(resolve_path(records, config.base))
+    calibration = load_calibration(_given_or_configured(args.records, configured, config))
     judge = build_judge(settings.get("judge"), base=config.base)
     threshold = float(
         (settings.get("evaluator_options") or {})
@@ -520,8 +535,8 @@ def cmd_calibrate(args: argparse.Namespace) -> int:
 def cmd_baseline(args: argparse.Namespace) -> int:
     config = AppConfig.load(args.config)
     settings = config.evaluation
-    baseline_path = resolve_path(
-        args.output or settings.get("baseline_path", "baselines/baseline.json"), config.base
+    baseline_path = _given_or_configured(
+        args.output, settings.get("baseline_path", "baselines/baseline.json"), config
     )
 
     if args.report:

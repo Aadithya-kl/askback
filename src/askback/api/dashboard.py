@@ -97,12 +97,9 @@ def build_dashboard_router(
     baseline_path = resolve_path(
         evaluation.get("baseline_path", "baselines/baseline.json"), cfg.base
     )
-    corpus = CorpusStore(
-        resolve_path(cfg.retrieval.get("corpus_path", "examples/hr/corpus"), cfg.base)
-    )
-    intents_path = resolve_path(
-        cfg.routing.get("intents_path", "examples/hr/intents.yaml"), cfg.base
-    )
+    # Both are set: the simulator's engine, built before this, refuses a config without them.
+    corpus = CorpusStore(resolve_path(cfg.retrieval["corpus_path"], cfg.base))
+    intents_path = resolve_path(cfg.routing["intents_path"], cfg.base)
     reload_allowed = bool(cfg.server.get("allow_runtime_reload", False))
 
     def require_reload_allowed() -> None:

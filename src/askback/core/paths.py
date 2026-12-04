@@ -14,14 +14,17 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from .config import PROJECT_ROOT
+#: This source checkout, or None in an installed package. Only for showing a path in a message:
+#: no file is found with it.
+_ABOVE = Path(__file__).resolve().parents[3]
+_CHECKOUT = _ABOVE if (_ABOVE / "pyproject.toml").is_file() else None
 
 
 def display_path(path: str | Path) -> str:
-    """`path` relative to the project or working directory, else its file name alone."""
+    """`path` relative to the checkout or the current folder, else its file name alone."""
     resolved = Path(path).resolve()
     home = Path.home().resolve()
-    for root in (PROJECT_ROOT.resolve(), Path.cwd().resolve()):
+    for root in (*([_CHECKOUT] if _CHECKOUT else []), Path.cwd().resolve()):
         # Relative to a directory above the home directory would still spell out whose it is.
         if root != home and home.is_relative_to(root):
             continue

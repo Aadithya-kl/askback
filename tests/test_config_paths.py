@@ -82,7 +82,7 @@ EXCLUDED = {
     ),
     "examples/socketio-agent/config.yaml": "it sets no path, so there is no value to check",
     "examples/validation/TEMPLATE/config.yaml": (
-        "a template: its paths hold the placeholder <slug>, so they name no file"
+        "a template: its paths are for the folder it is copied to, and it named no file at d596bd0"
     ),
     "examples/validation/dify/init-scan/guessed.yaml": (
         "a record of what `askback init` wrote here; the suites it names were never committed"

@@ -23,6 +23,10 @@ against, and building them on the simulator's replies would fit them to the simu
   they are made, and recorded, before any new live run the report quotes. Replays already quoted
   used the suites as committed (`docs/FINDINGS.md`, section 4.9).
 
+## From F69 (2026-12-03)
+
+- **`askback-action` may rely on the old path rule.** It is a separate repository and was not checked.
+
 ## Transports
 
 - **Plain WebSocket.** Deferred from plan step 2.0 on 2026-12-02. No agent in

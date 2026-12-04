@@ -32,7 +32,7 @@ evaluate(config, *, dataset=None, suites=None, tags=None, case_ids=None,
 | Argument | Meaning |
 |---|---|
 | `config` | **Required.** A path, an `AppConfig`, or `None` for `ASKBACK_CONFIG` and, without that, the built-in demo |
-| `dataset` | a suite file or directory, instead of the config's `dataset_dir` |
+| `dataset` | a suite file or directory, instead of the config's `dataset_dir`. A relative one starts at the current folder |
 | `suites`, `tags`, `case_ids` | narrow the run. Recorded as `report.selection` |
 | `adapter` | your own adapter object, used instead of the one the config names. The config's `side_effecting_tools` still applies |
 | `engine` | the in-process engine, for `agent.adapter: in_process` |
@@ -55,7 +55,7 @@ gate(report, config, *, compare_baseline=False, baseline=None, redaction=None,
      fail_on_unmeasured=False) -> Decision
 ```
 
-Pass the same config you ran with. `gate` reads `report.selection`, so you never repeat the
+Pass the same config you ran with. A relative `baseline` starts at the current folder. `gate` reads `report.selection`, so you never repeat the
 filter; a report that does not record one (built with the runner directly, or written by an
 earlier version) is refused.
 
@@ -119,7 +119,7 @@ and new fields may appear.
 | `evaluate`, `gate` | the signatures above and the meaning of the exit codes |
 | `Decision`, `RunPlan` | the fields listed |
 | `RunReport` | the members listed above |
-| `AppConfig` | `AppConfig.load(path)` and `AppConfig.from_mapping(data)`. The keys a config accepts may change, with a changelog entry |
+| `AppConfig` | `AppConfig.load(path)` and `AppConfig.from_mapping(data, base=None)`. Relative paths in it start at `base`: the file's folder after `load`, or the current folder when `from_mapping` is given none. This holds for a value from a `${VAR}` too. The keys a config accepts may change, with a changelog entry |
 | `AskbackError` | what the two functions raise for a run that cannot be made or judged |
 
 Also exported from `askback`, and older than this page: `ChatRequest`, `ChatResponse`,

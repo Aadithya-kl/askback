@@ -10,16 +10,16 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from repo import REPO
 from test_gates import KNOWN_CRITICAL_CASES, SETTINGS, case, floors_met, report
 
 from askback import __version__
 from askback.cli import _print_summary, _print_verdict, main
-from askback.core.config import PROJECT_ROOT
 from askback.evaluation.gates import EXIT_ERROR, EXIT_FAILED, EXIT_OK, evaluate_gates
 from askback.evaluation.results import SampleResult
 
 #: The HR example's config. A bare `askback eval` no longer runs it.
-HR_CONFIG = PROJECT_ROOT / "examples" / "hr" / "config.yaml"
+HR_CONFIG = REPO / "examples" / "hr" / "config.yaml"
 
 KNOWN_MULTITURN_CASES = (
     "mt-leave-memory",

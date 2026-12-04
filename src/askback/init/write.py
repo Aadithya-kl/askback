@@ -24,7 +24,7 @@ from .infer import Gap, Guess, Inference, Reply
 
 _FOOTER = """\
 
-evaluation:
+evaluation:                      # paths are relative to this file
   dataset_dir: suites            # your own suites. `--suite smoke` needs none
   reports_dir: reports
 """

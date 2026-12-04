@@ -34,8 +34,8 @@ agent:
   side_effecting_tools: []
 
 evaluation:
-  dataset_dir: examples/validation/open-webui/suites
-  reports_dir: examples/validation/open-webui/report
+  dataset_dir: suites
+  reports_dir: report
   redaction: ci
   default_samples: 3
   # One CPU-only model served one request at a time.

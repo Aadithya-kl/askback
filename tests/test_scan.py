@@ -260,7 +260,6 @@ class TestWhatIsSent:
         Path("suites/smoke.yaml").write_text(_one_passing_case().read_text(encoding="utf-8"), encoding="utf-8")
         Path("mine.yaml").write_text("not: a config\n", encoding="utf-8")
         monkeypatch.setenv("ASKBACK_CONFIG", str(tmp_path / "mine.yaml"))
-        monkeypatch.setattr("askback.core.config.PROJECT_ROOT", tmp_path)
         with _toy(fixed=False) as url:
             _, out, outcomes = _scan(url, capsys)
         assert "ASKBACK_CONFIG is set, and a scan does not read it." in out

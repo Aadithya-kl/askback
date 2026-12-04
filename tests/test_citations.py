@@ -16,10 +16,10 @@ from typing import Any
 
 import pytest
 import yaml
+from repo import REPO
 from test_clarification import ANSWER_1
 
 from askback.adapters.scripted import ScriptedAdapter
-from askback.core.config import PROJECT_ROOT
 from askback.core.contracts import ChatResponse, Citation, RetrievedChunk
 from askback.core.errors import ConfigError
 from askback.datasets.schema import Expectations, TestCase, Turn
@@ -253,8 +253,8 @@ class TestConfiguration:
         path.write_text(MANIFEST_YAML, encoding="utf-8")
 
         assert "citation_existence" not in DEFAULT_EVALUATORS
-        assert "citation_existence" not in EvaluationEngine.from_config({}, base=PROJECT_ROOT).describe()["evaluators"]
-        configured = EvaluationEngine.from_config({"citations": {"manifest": str(path)}}, base=PROJECT_ROOT).describe()
+        assert "citation_existence" not in EvaluationEngine.from_config({}, base=REPO).describe()["evaluators"]
+        configured = EvaluationEngine.from_config({"citations": {"manifest": str(path)}}, base=REPO).describe()
         assert "citation_existence" in configured["evaluators"]
         assert configured["weights"]["citation_existence"] == 0.0, "a gate: it vetoes, it does not dilute"
 
@@ -385,10 +385,10 @@ class TestACitationOfAnotherDocumentNeverPasses:
     def test_the_declaration_is_read_from_config(self, tmp_path: Path) -> None:
         path = tmp_path / "manifest.yaml"
         path.write_text(MANIFEST_YAML, encoding="utf-8")
-        engine = EvaluationEngine.from_config({"citations": {"manifest": str(path), "only_source": True}}, base=PROJECT_ROOT)
+        engine = EvaluationEngine.from_config({"citations": {"manifest": str(path), "only_source": True}}, base=REPO)
         (evaluator,) = [e for e in engine.evaluators if e.name == "citation_existence"]
         assert evaluator.only_source is True
-        default = EvaluationEngine.from_config({"citations": {"manifest": str(path)}}, base=PROJECT_ROOT)
+        default = EvaluationEngine.from_config({"citations": {"manifest": str(path)}}, base=REPO)
         assert [e for e in default.evaluators if e.name == "citation_existence"][0].only_source is False
 
     @pytest.mark.parametrize(
@@ -401,7 +401,7 @@ class TestACitationOfAnotherDocumentNeverPasses:
         path = tmp_path / "manifest.yaml"
         path.write_text(MANIFEST_YAML, encoding="utf-8")
         with pytest.raises(ConfigError, match=message):
-            EvaluationEngine.from_config({"citations": {"manifest": str(path), **block}}, base=PROJECT_ROOT)
+            EvaluationEngine.from_config({"citations": {"manifest": str(path), **block}}, base=REPO)
 
 
 PRIVATEGPT = Path(__file__).parent.parent / "examples" / "validation" / "privategpt"

@@ -25,7 +25,7 @@ from optional_deps import requires
 
 requires("httpx", extra="http", test_module="tests/test_pytest_plugin.py")
 
-from askback.core.config import PROJECT_ROOT  # noqa: E402
+
 from askback.core.contracts import Severity  # noqa: E402
 from askback.evaluation.base import Check, EvalResult  # noqa: E402
 from askback.evaluation.results import CaseResult, SampleResult  # noqa: E402
@@ -323,9 +323,29 @@ def test_a_missing_dataset_dir_is_a_usage_error_naming_the_resolved_path(
     result = pytester.runpytest("--askback-config", str(config))
 
     assert result.ret == pytest.ExitCode.USAGE_ERROR
-    resolved = (PROJECT_ROOT / "no-such-dir" / "suites").resolve()
+    resolved = (pytester.path / "no-such-dir" / "suites").resolve()
     result.stderr.fnmatch_lines([f"*askback: *dataset_dir does not exist: {resolved}*"])
     assert seen == []
+
+
+def test_dataset_dir_starts_at_the_configs_folder_not_where_pytest_ran(
+    pytester: pytest.Pytester, alternating: tuple[HTTPServer, list[int]]
+) -> None:
+    server, _ = alternating
+    _suite(pytester, [_sampled(1, 1)])  # a decoy: `suites` in the folder pytest runs from
+    sub = pytester.mkdir("sub")
+    config = _point_at(_config(pytester, server), "suites").rename(sub / "askback.yaml")
+    (sub / "suites").mkdir()
+    (sub / "suites" / "mine.yaml").write_text(
+        yaml.safe_dump({"schema_version": 2, "cases": [{**_sampled(1, 1), "id": "in-sub"}]}),
+        encoding="utf-8",
+    )
+
+    result = pytester.runpytest("--askback-config", str(config), "--collect-only", "-q")
+
+    assert result.ret == pytest.ExitCode.OK
+    result.stdout.fnmatch_lines(["*in-sub*"])
+    result.stdout.no_fnmatch_line("*::cites*")
 
 
 def test_a_dataset_dir_naming_one_file_still_collects_its_cases(

@@ -30,8 +30,8 @@ agent:
   side_effecting_tools: []
 
 evaluation:
-  dataset_dir: examples/validation/ollama/suites
-  reports_dir: examples/validation/ollama/report
+  dataset_dir: suites
+  reports_dir: report
   redaction: ci
   # Ollama samples at its default temperature, so one draw is not a measurement.
   default_samples: 3

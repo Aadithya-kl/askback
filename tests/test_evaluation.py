@@ -7,8 +7,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from repo import REPO
 
-from askback.core.config import PROJECT_ROOT
 from askback.core.contracts import (
     ChatResponse,
     Citation,
@@ -806,7 +806,7 @@ class TestJudgeSelection:
     def test_unconfigured_is_the_heuristic_judge_and_says_so(
         self, evaluation: dict[str, Any]
     ) -> None:
-        engine = EvaluationEngine.from_config(evaluation, base=PROJECT_ROOT)
+        engine = EvaluationEngine.from_config(evaluation, base=REPO)
 
         judge = next(e for e in engine.evaluators if isinstance(e, LLMJudgeEvaluator)).judge
         assert isinstance(judge, HeuristicJudge)
@@ -814,14 +814,14 @@ class TestJudgeSelection:
 
     def test_the_engine_takes_no_llm_from_its_caller(self) -> None:
         with pytest.raises(TypeError):
-            EvaluationEngine.from_config({}, llm=object(), base=PROJECT_ROOT)  # type: ignore[call-arg]
+            EvaluationEngine.from_config({}, llm=object(), base=REPO)  # type: ignore[call-arg]
 
     def test_a_configured_model_judge_is_built_and_named(
         self, judge_stub: type[_RemoteStub]
     ) -> None:
         engine = EvaluationEngine.from_config(
             {"judge": {"llm": {"provider": "judge-stub", "model": "m-1"}}},
-            base=PROJECT_ROOT,
+            base=REPO,
         )
 
         judge = next(e for e in engine.evaluators if isinstance(e, LLMJudgeEvaluator)).judge
@@ -835,7 +835,7 @@ class TestJudgeSelection:
         # Never a quiet switch to the heuristic: that changes the scoring regime.
         monkeypatch.setattr(judge_stub, "available", False)
         with pytest.raises(ConfigError, match="not available"):
-            EvaluationEngine.from_config({"judge": {"llm": {"provider": "judge-stub"}}}, base=PROJECT_ROOT)
+            EvaluationEngine.from_config({"judge": {"llm": {"provider": "judge-stub"}}}, base=REPO)
 
     @pytest.mark.parametrize(
         ("judge", "match"),
@@ -856,11 +856,11 @@ class TestJudgeSelection:
         self, judge_stub: type[_RemoteStub], judge: Any, match: str
     ) -> None:
         with pytest.raises(ConfigError, match=match):
-            EvaluationEngine.from_config({"judge": judge}, base=PROJECT_ROOT)
+            EvaluationEngine.from_config({"judge": judge}, base=REPO)
 
     def test_the_judge_in_use_is_logged(self, caplog: pytest.LogCaptureFixture) -> None:
         with caplog.at_level("INFO", logger="askback.evaluation.engine"):
-            EvaluationEngine.from_config({}, base=PROJECT_ROOT)
+            EvaluationEngine.from_config({}, base=REPO)
 
         assert [r.getMessage() for r in caplog.records] == ["Judge in use: heuristic"]
 
@@ -897,7 +897,7 @@ class TestJudgeCredentials:
             monkeypatch.setenv(name, value)
 
         with pytest.raises(ConfigError) as refused:
-            build_judge({"llm": {"provider": "azure_openai"}}, base=PROJECT_ROOT)
+            build_judge({"llm": {"provider": "azure_openai"}}, base=REPO)
 
         message = str(refused.value)
         for setting, variable in (
@@ -912,7 +912,7 @@ class TestJudgeCredentials:
         monkeypatch.setenv("JUDGE_AZURE_OPENAI_API_KEY", "judge-key")
 
         with pytest.raises(ConfigError) as refused:
-            build_judge({"llm": {"provider": "azure_openai", "endpoint": "https://judge.example"}}, base=PROJECT_ROOT)
+            build_judge({"llm": {"provider": "azure_openai", "endpoint": "https://judge.example"}}, base=REPO)
 
         message = str(refused.value)
         assert "JUDGE_AZURE_OPENAI_DEPLOYMENT" in message
@@ -926,7 +926,7 @@ class TestJudgeCredentials:
         monkeypatch.setenv("JUDGE_AZURE_OPENAI_ENDPOINT", "https://judge.example/")
         monkeypatch.setenv("JUDGE_AZURE_OPENAI_API_KEY", "judge-key")
 
-        judge = build_judge({"llm": {"provider": "azure_openai", "deployment": "judge-gpt"}}, base=PROJECT_ROOT)
+        judge = build_judge({"llm": {"provider": "azure_openai", "deployment": "judge-gpt"}}, base=REPO)
 
         assert isinstance(judge, ModelJudge)
         llm: Any = judge.llm
@@ -946,10 +946,10 @@ class TestJudgeCredentials:
         settings = {"provider": provider, **({"model": "a-model"} if provider == "anthropic" else {})}
         monkeypatch.setenv(agent_variable, "agent-key")
         with pytest.raises(ConfigError, match=f"JUDGE_{agent_variable}"):
-            build_judge({"llm": settings}, base=PROJECT_ROOT)
+            build_judge({"llm": settings}, base=REPO)
 
         monkeypatch.setenv(f"JUDGE_{agent_variable}", "judge-key")
-        judge = build_judge({"llm": settings}, base=PROJECT_ROOT)
+        judge = build_judge({"llm": settings}, base=REPO)
         assert isinstance(judge, ModelJudge)
         llm: Any = judge.llm
         assert llm.api_key == "judge-key"
@@ -1080,7 +1080,7 @@ class TestEverySkipSaysWhy:
 
         # Built-ins only: another test may register one of its own.
         built_in = [n for n in EVALUATORS.names() if EVALUATORS.get(n).__module__.startswith("askback.")]
-        engine = EvaluationEngine.from_config({"evaluators": built_in}, base=PROJECT_ROOT)
+        engine = EvaluationEngine.from_config({"evaluators": built_in}, base=REPO)
         results, _, _ = grade(engine, one_turn(**expect), response)
 
         silent = [r.evaluator for r in results if r.skipped and not r.skip_reason]

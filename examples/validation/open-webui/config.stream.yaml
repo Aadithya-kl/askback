@@ -30,8 +30,8 @@ agent:
   side_effecting_tools: []
 
 evaluation:
-  dataset_dir: examples/validation/open-webui/suites
-  reports_dir: examples/validation/open-webui/report/transport-stream
+  dataset_dir: suites
+  reports_dir: report/transport-stream
   redaction: ci
   default_samples: 1
   # One CPU-only model served one request at a time.

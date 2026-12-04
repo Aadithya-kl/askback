@@ -31,12 +31,13 @@ from wire_shapes import OWN_SHAPE
 requires("httpx", extra="http", test_module="tests/test_acceptance.py")
 requires("fastapi", extra="server", test_module="tests/test_acceptance.py")
 import httpx  # noqa: E402
+from repo import REPO  # noqa: E402
 
 from askback.adapters.factory import SIMULATOR_REPORTS, resolve_principals  # noqa: E402
 from askback.adapters.http import HTTPAdapter  # noqa: E402
 from askback.adapters.in_process import InProcessAdapter  # noqa: E402
 from askback.api.server import create_app  # noqa: E402
-from askback.core.config import PROJECT_ROOT, AppConfig, resolve_path  # noqa: E402
+from askback.core.config import AppConfig, resolve_path  # noqa: E402
 from askback.datasets.loader import load_cases  # noqa: E402
 from askback.evaluation.engine import EvaluationEngine  # noqa: E402
 from askback.evaluation.regression import BaselineCase, load_baseline  # noqa: E402
@@ -72,7 +73,7 @@ class SyncASGITransport(httpx.BaseTransport):
 
 
 #: The HR example's config: the simulator, its identities, its suites and its baseline.
-HR_CONFIG = AppConfig.load(PROJECT_ROOT / "examples" / "hr" / "config.yaml")
+HR_CONFIG = AppConfig.load(REPO / "examples" / "hr" / "config.yaml")
 
 
 @pytest.fixture(scope="module")

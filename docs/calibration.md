@@ -13,6 +13,9 @@ python -m askback --config examples/hr/config.yaml calibrate        # the SYNTHE
 python -m askback --config my.yaml calibrate --records calibration/records.yaml
 ```
 
+A relative `--records` starts at the current folder. A relative `calibration_records` starts at the
+config's folder, also when a `${VAR}` supplies it.
+
 Exit `0` when the judge clears the bar, `1` when it does not, `3` when it could not
 be measured (a missing file, a model judge that failed on a record). That is the
 same convention as `eval`, so it can be a CI gate.

@@ -14,6 +14,6 @@ agent:
     end: {match: {done: true}}
 
 evaluation:
-  dataset_dir: examples/streaming-agent/suites
-  reports_dir: examples/streaming-agent/reports
+  dataset_dir: suites
+  reports_dir: reports
   default_suites: [shop]

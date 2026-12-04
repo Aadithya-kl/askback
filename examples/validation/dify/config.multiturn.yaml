@@ -37,8 +37,8 @@ agent:
   side_effecting_tools: []
 
 evaluation:
-  dataset_dir: examples/validation/dify/suites
-  reports_dir: examples/validation/dify/report-multiturn
+  dataset_dir: suites
+  reports_dir: report-multiturn
   redaction: ci
   default_samples: 3
   parallel_workers: 1
@@ -47,4 +47,4 @@ evaluation:
     llm_judge: {threshold: 0.55}
     rag: {groundedness_threshold: 0.6, sentence_support_threshold: 0.55}
   citations:
-    manifest: examples/validation/dify/fixtures/manifest.yaml
+    manifest: fixtures/manifest.yaml

@@ -42,7 +42,8 @@ Record, from the transcript alone, before writing any config:
 
 ## 3. Write the config and a small suite
 
-Config in `examples/validation/<agent>/config.yaml`, from `config/askback.example.yaml`.
+Config in `examples/validation/<agent>/config.yaml`, from `config/askback.example.yaml`. Its paths
+start at its own folder, also when a `${VAR}` supplies one.
 Secrets from the environment, never in the file.
 
 10–20 cases in `examples/validation/<agent>/suites/`, and they must include:

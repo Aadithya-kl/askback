@@ -9,8 +9,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from repo import REPO
 
-from askback.core.config import PROJECT_ROOT
 from askback.core.errors import DatasetError
 from askback.datasets import filter_cases, load_cases
 from askback.datasets.schema import EXPECTATION_FIELDS, Expectations, TestCase, Turn
@@ -158,7 +158,7 @@ class TestSchemaV2:
         """The whole claim of the migration: nothing a case asserted is added or lost."""
         v2 = tmp_path / "suite.yaml"
         v2.write_text(V1_SUITE, encoding="utf-8")
-        script = PROJECT_ROOT / "scripts" / "migrate_v1_v2.py"
+        script = REPO / "scripts" / "migrate_v1_v2.py"
         subprocess.run([sys.executable, str(script), str(v2)], check=True, capture_output=True)
 
         migrated = v2.read_text(encoding="utf-8")
@@ -343,15 +343,15 @@ class TestShippedData:
     def test_corpus_loads(self) -> None:
         from askback_sim.retrieval.corpus import load_documents
 
-        documents = load_documents(PROJECT_ROOT / "examples" / "hr" / "corpus")
+        documents = load_documents(REPO / "examples" / "hr" / "corpus")
         assert len(documents) >= 20
         assert all(d.doc_id and d.text for d in documents)
 
     def test_all_datasets_load_and_reference_real_documents(self) -> None:
         from askback_sim.retrieval.corpus import load_documents
 
-        known = {d.doc_id for d in load_documents(PROJECT_ROOT / "examples" / "hr" / "corpus")}
-        cases = load_cases(PROJECT_ROOT / "examples" / "hr" / "datasets")
+        known = {d.doc_id for d in load_documents(REPO / "examples" / "hr" / "corpus")}
+        cases = load_cases(REPO / "examples" / "hr" / "datasets")
         assert len(cases) >= 50
 
         unknown = {
@@ -364,7 +364,7 @@ class TestShippedData:
         assert not unknown, f"datasets reference documents not in the corpus: {unknown}"
 
     def test_every_suite_is_represented(self) -> None:
-        suites = {c.suite for c in load_cases(PROJECT_ROOT / "examples" / "hr" / "datasets")}
+        suites = {c.suite for c in load_cases(REPO / "examples" / "hr" / "datasets")}
         assert {"golden", "rag", "hallucination", "adversarial", "reasoning"} <= suites
 
 
@@ -426,7 +426,7 @@ class TestTenantAgreement:
         from askback.adapters.factory import resolve_principals
         from askback.core.config import AppConfig
 
-        hr = PROJECT_ROOT / "examples" / "hr"
+        hr = REPO / "examples" / "hr"
         principals = resolve_principals(AppConfig.load(hr / "config.yaml"))
         assert len(load_cases(hr / "datasets", principals=principals)) >= 50
 

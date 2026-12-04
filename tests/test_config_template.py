@@ -8,9 +8,10 @@ from pathlib import Path
 
 import pytest
 import yaml
+from repo import REPO
 
 from askback.adapters.factory import build_adapter
-from askback.core.config import PROJECT_ROOT, AppConfig
+from askback.core.config import AppConfig
 from askback.core.errors import ConfigError
 from askback.evaluation.engine import EvaluationEngine
 from askback.evaluation.gates import evaluate_gates
@@ -31,7 +32,7 @@ def test_a_run_of_your_own_suite_passes_the_gates_the_template_sets() -> None:
 
 
 def test_the_engine_builds_from_it() -> None:
-    evaluators = EvaluationEngine.from_config(AppConfig.load(TEMPLATE).evaluation, base=PROJECT_ROOT).describe()
+    evaluators = EvaluationEngine.from_config(AppConfig.load(TEMPLATE).evaluation, base=REPO).describe()
     assert "pii_egress" in evaluators["evaluators"]
     assert "citation_existence" not in evaluators["evaluators"], "opt-in: only with a manifest"
 
@@ -61,7 +62,7 @@ def test_an_evaluator_options_block_with_every_setting_commented_out_is_not_a_cr
     # and leaving the examples commented out hit `dict(None)` here.
     engine = EvaluationEngine.from_config(
         {"evaluator_options": {"pii_egress": None, "rag": None}, "evaluators": ["pii_egress", "rag"]},
-        base=PROJECT_ROOT,
+        base=REPO,
     )
     assert [e.name for e in engine.evaluators] == ["pii_egress", "rag"]
-    assert EvaluationEngine.from_config({"evaluator_options": None}, base=PROJECT_ROOT).evaluators
+    assert EvaluationEngine.from_config({"evaluator_options": None}, base=REPO).evaluators

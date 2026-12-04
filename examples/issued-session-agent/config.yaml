@@ -12,6 +12,6 @@ agent:
   max_attempts: 1                # a retry could deliver a turn twice
 
 evaluation:
-  dataset_dir: examples/issued-session-agent/suites
-  reports_dir: examples/issued-session-agent/reports
+  dataset_dir: suites
+  reports_dir: reports
   default_suites: [orders]

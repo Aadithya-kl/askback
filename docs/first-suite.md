@@ -25,7 +25,9 @@ cases:
 ```
 
 - The **file name is the suite name**: `faq.yaml` gives suite `faq`. Put suites in a
-  directory and point `evaluation.dataset_dir` at it, or pass `--dataset path/to/file`.
+  directory and point `evaluation.dataset_dir` at it, or pass `--dataset path/to/file`. A relative
+  `dataset_dir` starts at the config's folder, also when a `${VAR}` supplies it. A relative
+  `--dataset` starts at the current folder.
 - `schema_version: 2` is required in YAML and JSON. A file without it is refused with the
   command that converts it (see "Other formats").
 - A case needs an `id` (unique within its file) and at least one turn. Everything else

@@ -193,7 +193,9 @@ goes on to save a baseline and catch a regression.
    [`examples/socketio-agent/config.yaml`](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/socketio-agent/config.yaml): you name the
    events that carry text, metadata, the terminator and errors, plus the login hook and rate
    limits. Secrets come from the environment (`${VAR}`), never from the file. askback does not
-   read a `.env` file: export the variables.
+   read a `.env` file: export the variables. A relative path in a config starts at that config's
+   folder, also when a `${VAR}` supplies it. A relative path on the command line starts at the
+   current folder.
 3. **Write a first suite** in `suites/` ([format below](https://github.com/Raj-Purohith-Arjun/askback/blob/main/README.md#the-test-case-format)). Start with 3
    cases: one fact it must state, one thing it must say "I don't know" to, one multi-turn.
    `src/askback/demo/suites/demo.yaml` is a small suite to copy from.

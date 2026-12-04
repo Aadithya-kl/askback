@@ -19,6 +19,6 @@ agent:
   side_effecting_tools: []
 
 evaluation:
-  dataset_dir: examples/toy-agent/suites
-  reports_dir: examples/toy-agent/reports
+  dataset_dir: suites
+  reports_dir: reports
   default_suites: [faq]

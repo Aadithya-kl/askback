@@ -14,9 +14,10 @@ import tomllib
 from pathlib import Path
 
 import pytest
+from repo import REPO
 
 from askback.adapters.scripted import ScriptedAdapter
-from askback.core.config import PROJECT_ROOT, AppConfig
+from askback.core.config import AppConfig
 from askback.core.contracts import ChatResponse
 from askback.core.errors import ConfigError
 from askback.datasets.loader import load_cases
@@ -41,7 +42,7 @@ def pyproject() -> dict[str, object]:
 
 
 def _run(adapter: object) -> tuple[list[bool], object]:
-    engine = EvaluationEngine.from_config(demo_config()["evaluation"], base=PROJECT_ROOT)
+    engine = EvaluationEngine.from_config(demo_config()["evaluation"], base=REPO)
     report = TestRunner(adapter, engine, workers=1).run(load_cases(SUITE_DIR))  # type: ignore[arg-type]
     return [c.passed for c in report.cases], report
 

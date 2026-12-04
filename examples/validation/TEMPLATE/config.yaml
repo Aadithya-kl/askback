@@ -24,7 +24,7 @@ agent:
   # side_effecting_tools: []
 
 evaluation:
-  dataset_dir: examples/validation/<slug>/suites
+  dataset_dir: suites
   # Committed, so it must be redacted. A `--redaction full` run goes under local/ (gitignored).
-  reports_dir: examples/validation/<slug>/report
+  reports_dir: report
   redaction: ci

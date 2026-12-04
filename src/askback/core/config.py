@@ -19,30 +19,18 @@ from .errors import ConfigError
 # Matches ${NAME} and ${NAME:fallback value}
 _ENV_PATTERN = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::([^}]*))?\}")
 
-def _detect_project_root() -> Path:
-    """The directory relative paths in a config file are read from.
 
-    Three cases, checked in order:
+def refuse_askback_home() -> None:
+    """Stop when `ASKBACK_HOME` is set. It used to choose where a config's paths start.
 
-    1. `ASKBACK_HOME` is set. Always wins.
-    2. A source checkout, where this file is at <root>/src/askback/core/ and the
-       root holds `pyproject.toml`.
-    3. Anything else - notably the package installed into site-packages, where
-       walking up from `__file__` lands in the virtualenv rather than the
-       project. Fall back to the working directory, where your suites and config are.
+    Refused, not ignored: the paths would silently name other files, and a run could grade
+    another suite. Called where a config file is loaded or written.
     """
-    explicit = os.getenv("ASKBACK_HOME")
-    if explicit:
-        return Path(explicit).resolve()
-
-    checkout = Path(__file__).resolve().parents[3]
-    if (checkout / "pyproject.toml").is_file():
-        return checkout
-
-    return Path.cwd()
-
-
-PROJECT_ROOT = _detect_project_root()
+    if os.getenv("ASKBACK_HOME"):
+        raise ConfigError(
+            "ASKBACK_HOME is set, but askback no longer uses it. Paths in a config now resolve "
+            "from the config's folder. Unset ASKBACK_HOME to continue."
+        )
 
 
 def _expand(value: Any) -> Any:
@@ -122,8 +110,9 @@ class AppConfig:
     server: dict[str, Any] = field(default_factory=dict)
     logging: dict[str, Any] = field(default_factory=lambda: {"level": "INFO"})
     raw: dict[str, Any] = field(default_factory=dict)
-    #: The folder relative paths in this config start from. Never read from the file itself.
-    base: Path = field(default_factory=lambda: PROJECT_ROOT)
+    #: The folder relative paths in this config start from: its file's, or the current folder
+    #: when it is in no file. Never read from the file itself.
+    base: Path = field(default_factory=Path.cwd)
 
     @classmethod
     def from_mapping(cls, data: Mapping[str, Any], *, base: Path | None = None) -> AppConfig:
@@ -140,6 +129,9 @@ class AppConfig:
 
         A path that is given and does not exist is an error. It used to fall back to
         defaults, which turned a typo in `--config` into a run of something else.
+
+        Its relative paths start at the folder of `path` as given, so a symlinked config uses
+        the folder the link is in. A value from `${VAR}` is a config value like any other.
         """
         if not path:
             path = os.environ.get("ASKBACK_CONFIG") or None
@@ -147,7 +139,8 @@ class AppConfig:
             from ..demo import demo_config
 
             return cls.from_mapping(demo_config())
-        return cls.from_mapping(load_mapping(path))
+        refuse_askback_home()
+        return cls.from_mapping(load_mapping(path), base=Path(path).absolute().parent)
 
     @staticmethod
     def is_builtin(path: str | Path | None = None) -> bool:

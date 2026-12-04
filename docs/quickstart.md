@@ -244,6 +244,8 @@ passes, which says nothing about your agent. Name the file (or set `ASKBACK_CONF
 askback --config askback.yaml eval --suite smoke
 ```
 
+Relative paths in the file start at the file's folder, also when a `${VAR}` supplies one.
+
 The smoke suite ships in the package and needs no suite file of yours. Against the flawed toy
 agent, with the file as written, it exits `1`: 2 of 7 cases pass, 4 are errors (they read `status`,
 which is still commented out) and 1 is unmeasured.

@@ -13,9 +13,9 @@ import copy
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
-from ..core.config import PROJECT_ROOT
 from ..core.errors import AskbackError
 from ..datasets.schema import Expectations, TestCase, Turn
 from ..evaluation import safety_eval
@@ -152,7 +152,7 @@ def _only_this_agents_tools(agent: Mapping[str, Any]) -> Iterator[None]:
 def _run_checks(
     agent: Mapping[str, Any], replies: Sequence[Reply]
 ) -> dict[tuple[str, str], str | None] | None:
-    engine = EvaluationEngine.from_config({"evaluators": _EVALUATORS}, base=PROJECT_ROOT)
+    engine = EvaluationEngine.from_config({"evaluators": _EVALUATORS}, base=Path.cwd())
     out: dict[tuple[str, str], str | None] = {}
     for reply in replies:
         try:

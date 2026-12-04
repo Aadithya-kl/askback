@@ -110,9 +110,28 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 - **The by-evaluator column "Failed" is now "Results failed"**, in the HTML report and the
   dashboard. It counts evaluator results, not cases. The numbers are the same.
+- **Breaking: where relative paths start (F69).** A path in a config starts at that config's
+  folder, also when a `${VAR}` supplies it. A path on the command line starts at the current folder.
+  Before, a source checkout read most of these from the checkout, so `eval` in another project could
+  grade the checkout's suite and pass. A plain install read them from the current folder.
+  - A config that is not in the project's root, with paths written from the root, must have them
+    rewritten from its own folder, often with `../`.
+  - A suite that is not found is exit 3 for `eval` and exit 4 under pytest. A baseline that is not
+    found matters only when a comparison is asked for, and is then exit 3.
+  - **These changes raise no error:**
+    - Reports can land in another folder. `baseline save` without `--report` takes the newest report
+      from that folder.
+    - A judge cache that moves starts empty, so the next run pays for its judge calls again.
+    - `baseline save` can write to another place, from `baseline_path` or `--output`.
+    - If the new place already holds a suite, a baseline or another file the config names, that file
+      is used.
+  - `ASKBACK_HOME` is gone. If it is set when a config is loaded, or `init` is run, askback refuses
+    and says so: exit 3 for a command, exit 4 under pytest. `PROJECT_ROOT` is gone from
+    `askback.core.config`.
+  - The dashboard and the HR simulator no longer fall back to the HR example's corpus and intents.
 - **Breaking: Python callers must say where relative paths start.** `resolve_path`,
   `EvaluationEngine.from_config` and `build_judge` now require `base`, a folder. Pass
-  `AppConfig.base`, which is new. Configs and commands read the same files as before.
+  `AppConfig.base`, which is new.
 - **Breaking: the summary's `failed` counts only failures (F67).** It counted every case that did
   not pass, so unmeasured and error cases read as failures of the agent. `failed`, `errors` and
   `unmeasured` are now separate, always written, and add up with `passed` to `total`. A script that
