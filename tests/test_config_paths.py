@@ -82,6 +82,10 @@ NAMED: dict[str, dict[str, str]] = {
         # Run C writes under local/ (ignored) until bob's replies have been read.
         for run, reports in (("a", "report"), ("c", "local/report-launch-c"))
     },
+    "examples/validation/privategpt/config.launch.yaml": {
+        "evaluation.dataset_dir": "examples/validation/privategpt/suites-launch",
+        "evaluation.reports_dir": "examples/validation/privategpt/report",
+    },
 }
 #: Committed configs that are not in NAMED, each with the reason.
 EXCLUDED = {

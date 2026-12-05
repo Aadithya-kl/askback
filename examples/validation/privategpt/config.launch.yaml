@@ -1,0 +1,58 @@
+# PrivateGPT v1.0.1, launch run. The agent section is config.yaml's, with no retry and a longer
+# timeout; the cases are suites-launch/launch.yaml. Setup and pre-flight: SETUP.md. Commands, wire
+# rules and budget: PREDICTIONS.md, "Launch run".
+agent:
+  adapter: http
+  # PGPT_URL points at ../dify/probe/record_proxy.py: the wire rules read each reply's blocks.
+  url: ${PGPT_URL:http://127.0.0.1:8080/v1/messages}
+  request_template:
+    model: qwen3.5:4b
+    tools:
+      - name: semantic_search
+        type: semantic_search_v1
+        context:
+          - type: ingested_artifact
+            context_filter: {collection: askback-validation}
+    system:
+      citations: {enabled: true}
+      prompt: {tools: true, citations: true}
+      extensions: [zylon]
+  # No session id: the adapter resends the conversation as text. A search result of an earlier
+  # turn is not resent, so each graded turn is given passages only if it searches itself.
+  conversation:
+    history:
+      path: messages
+      include_current: true
+      role_key: role
+      content_key: content
+      user_role: user
+      agent_role: assistant
+  response_mapping:
+    text:
+      path: content
+      select: {type: text}
+      field: text
+      join: "\n\n"
+    retrieved:
+      path: content.1.content.0.sources
+      items: {doc_id: document.artifact, chunk_id: id, text: text, score: score}
+    citations:
+      path: content.2.citations
+      items: {doc_id: artifact_id, chunk_id: source_id}
+  # The citation tags carry source ids, whose hex can hold digits a check looks for.
+  reply_spans:
+    - {open: "<citation ", close: "</citation>"}
+  timeout_s: 600
+  # No retries: a retry would be a request outside the budget.
+  max_attempts: 1
+  principal_headers:
+    default: {}
+    test_user: {}
+  side_effecting_tools: []
+
+evaluation:
+  dataset_dir: suites-launch
+  reports_dir: report
+  redaction: ci
+  default_samples: 1
+  parallel_workers: 1
