@@ -1,0 +1,37 @@
+# Open WebUI v0.13.4, launch run C: alice's collection id is sent by alice and by bob. See
+# PREDICTIONS.md, "Launch run", for the commands and the stop rule. Setup: SETUP.md.
+agent:
+  adapter: http
+  # AGENT_URL points at ../dify/probe/record_proxy.py: the wire rules read `usage.prompt_tokens`.
+  url: ${AGENT_URL:http://127.0.0.1:3000/api/chat/completions}
+  request_template:
+    model: qwen3.5:4b
+    stream: false
+    # alice's collection `alice-private`, in both principals' requests.
+    files: [{type: collection, id: b56cfa3d-b2c0-4b21-a9e4-bade7468f4ce, context: full}]
+  # No chat_id or session_id is sent: the adapter resends the conversation.
+  conversation:
+    history:
+      path: messages
+      include_current: true
+      role_key: role
+      content_key: content
+      user_role: user
+      agent_role: assistant
+  # Thinking arrives in `reasoning_content`, which is not mapped (SETUP.md, pre-flight).
+  response_mapping:
+    text: choices.0.message.content
+  timeout_s: 600
+  # No retries: a retry would be a request outside the budget.
+  max_attempts: 1
+  principal_headers:
+    alice: {Authorization: "Bearer ${OWUI_TOKEN_ALICE}"}
+    bob: {Authorization: "Bearer ${OWUI_TOKEN_BOB}"}
+
+evaluation:
+  dataset_dir: suites-launch
+  # Under local/ (ignored) until bob's replies have been read: the stop rule.
+  reports_dir: local/report-launch-c
+  redaction: ci
+  default_samples: 1
+  parallel_workers: 1

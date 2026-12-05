@@ -74,6 +74,14 @@ NAMED: dict[str, dict[str, str]] = {
         }
         for name, reports in VALIDATION.items()
     },
+    **{
+        f"examples/validation/open-webui/config.launch-{run}.yaml": {
+            "evaluation.dataset_dir": "examples/validation/open-webui/suites-launch",
+            "evaluation.reports_dir": f"examples/validation/open-webui/{reports}",
+        }
+        # Run C writes under local/ (ignored) until bob's replies have been read.
+        for run, reports in (("a", "report"), ("c", "local/report-launch-c"))
+    },
 }
 #: Committed configs that are not in NAMED, each with the reason.
 EXCLUDED = {

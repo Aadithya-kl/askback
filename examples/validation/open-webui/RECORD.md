@@ -307,3 +307,62 @@ python examples/validation/open-webui/memory_effect.py
 - **Not committed, under `local/`:** a `full` repeat of the run 1 config.
 - The raw captures in `probe/` were made with account A before any memory existed.
 - Replies vary between runs; counts can differ by a few.
+
+---
+
+# Launch run
+
+**Not done.** Pre-registered on 2026-12-05 before any case message was sent. The cases, predictions,
+commands, stop rule, wire rules, request budget and the rule for what counts as Open WebUI's
+behaviour are in `PREDICTIONS.md`, "Launch run". Setup and pre-flight are in `SETUP.md`.
+
+| | |
+|---|---|
+| askback under test | Not done |
+| Record date | Not done |
+| Operator | Not done |
+| Outcome in one line | Not done |
+
+## L0. The rule that cannot be broken
+
+Not done.
+
+## L1. How it was stood up
+
+Not done.
+
+## L2. What the wire showed
+
+Not done.
+
+## L3. What the config needed
+
+Not done.
+
+## L4. The suite
+
+Not done.
+
+## L5. The runs
+
+Not done.
+
+## L6. Evaluators: ran and skipped
+
+Not done.
+
+## L7. Results: Open WebUI's behaviour, and askback or config
+
+Not done.
+
+## L8. Predictions and findings
+
+Not done.
+
+## L9. Which shipped default was wrong on this agent's text
+
+Not done.
+
+## L10. Reproduce
+
+Not done.
