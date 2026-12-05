@@ -58,9 +58,12 @@ permissions:
 
 # A push to a pull request supersedes the run before it. The event is part of
 # the group so a pull request never cancels the nightly, or the reverse.
+# A later run never cancels a run on main: each gets a group of its own (its run id),
+# because in a shared group a waiting run is replaced even without
+# cancel-in-progress, and a commit on main whose run was dropped has no verdict.
 concurrency:
-  group: evaluate-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: evaluate-${{ github.event_name }}-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && github.run_id) || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 defaults:
   run:

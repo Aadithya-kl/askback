@@ -80,6 +80,14 @@ def test_the_suite_runs_on_a_push_to_main_not_only_on_pull_requests(
         assert "'push'" in workflow["jobs"][name]["if"], name
 
 
+def test_a_run_on_main_is_never_cancelled_or_superseded(workflow: dict[str, Any]) -> None:
+    # A main run in a shared group can still be replaced while it waits, even with
+    # cancel-in-progress off, so each main run gets a group of its own: its run id.
+    concurrency = workflow["concurrency"]
+    assert "(github.ref == 'refs/heads/main' && github.run_id)" in concurrency["group"]
+    assert concurrency["cancel-in-progress"] == "${{ github.ref != 'refs/heads/main' }}"
+
+
 def test_the_nightly_cannot_run_on_a_push_and_unconfigured_it_says_so(
     workflow: dict[str, Any],
 ) -> None:
