@@ -11,4 +11,8 @@
 #
 # The release workflow fails the build if a tests/ path appears in the sdist.
 prune tests
+# The README's cast: a GIF the README loads from GitHub by URL, not from the package. Nothing
+# here includes docs/ today. Commands run in order: an include of docs/ added later must go above
+# this prune, or it carries the GIF back in.
+prune docs/cast
 global-exclude __pycache__ *.py[cod]

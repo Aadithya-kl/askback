@@ -33,7 +33,9 @@ Many checks need more than the reply text: a status, the retrieved passages, the
 A check whose input is missing is not meant to pass: it is skipped or listed as unmeasured, or
 it fails where your case asserts that input. [What each check needs](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/evaluators.md).
 
-<!-- CAST: start the toy agent, run `askback scan`, read the finding. Under 40 seconds. -->
+<p align="center"><img src="https://raw.githubusercontent.com/Raj-Purohith-Arjun/askback/main/docs/cast/scan.gif" width="720" alt="A terminal: the toy agent starts, askback scan runs against it, and the run fails on three critical checks."></p>
+
+`askback scan` against the [quickstart's toy agent](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/quickstart.md), not sped up: the agent answers three questions it should decline, and each is a critical failure.
 
 ## Install and first run
 
