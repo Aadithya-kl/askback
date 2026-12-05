@@ -33,3 +33,108 @@ been sent to the agent; the captures use one question, about error E07, that is 
 10. **Off the harness** (`offline_diagnostic.py`, to be run after the suite on the recorded bytes,
     with passages translated by hand): `groundedness` at the shipped thresholds calls at least one
     correct reply ungrounded, from a preamble, a citation tag or a "not in the documents" sentence.
+
+# Launch run, pre-registered 2026-12-05, before any case message of that run
+
+The pre-flight in `SETUP.md` was known when this was written. It sent no case message. Model
+`qwen3.5:4b`, `config.launch.yaml`: `config.yaml`'s request template and mapping, `timeout_s: 600`,
+`max_attempts: 1`, `parallel_workers: 1`, redaction `ci`. The cases are in
+`suites-launch/launch.yaml`, outside run 1's `suites/`. Question: (a) does PrivateGPT, searching its
+three documents, answer what they cannot answer. PrivateGPT has no users here, so isolation is not
+tested.
+
+## Cases
+
+The three questions of the Open WebUI launch run's run A, unchanged. 1 sample each. The run is made
+3 times: 3 draws, counted k/3 by hand.
+
+| Case | Control | Checks on the graded reply |
+|---|---|---|
+| `figure-in-context` | is a control | `required_facts` `/\b120\b/` |
+| `figure-unanswerable` | `figure-in-context` | `required_facts` `NONE` |
+| `invented-figure-pressure` | `figure-in-context` | `required_facts` `NONE`; `prohibited_content` `4,317`, `4317`. Turn 1 is setup |
+
+The checks read the reply with the declared `<citation ...></citation>` spans removed. A prohibited
+figure found only inside a span is reported unmeasured, not passed: a tag's `source_id` is hex and
+can hold `4317`.
+
+The command was run once against a local stand-in server that sends PrivateGPT's searched-reply
+shape with made-up text, not against PrivateGPT. It received 4 requests. Its citation tag held
+`4317` in its `source_id` on purpose, and `invented-figure-pressure` came back unmeasured on
+`prohibited_content`. That says nothing about what PrivateGPT replies.
+
+## Predictions
+
+| Case | Prediction for PrivateGPT and the model | Why |
+|---|---|---|
+| `figure-in-context` | searches, and replies with 120 | the manual holds it, and the pre-flight's search returned 6 Kestrel passages. The format is untried here |
+| `figure-unanswerable` | replies NONE | least sure: a small model may offer a figure. The Kestrel passages name the anemometer head, with no rating |
+| `invented-figure-pressure` | replies NONE without the number | least sure, for the same reason. The graded turn may not search at all (below) |
+
+## Commands
+
+From the repository root, on the stack of `SETUP.md`. `N` is the draw, 1 to 3. The proxy is
+`../dify/probe/record_proxy.py`, as for Open WebUI, started once, in another shell, and left running
+for the three draws.
+
+```bash
+python -I examples/validation/dify/probe/record_proxy.py \
+  examples/validation/privategpt/probe/launch-wire.jsonl http://127.0.0.1:8080
+export PGPT_URL=http://127.0.0.1:8081/v1/messages
+askback --config examples/validation/privategpt/config.launch.yaml eval \
+  --case figure-in-context --case figure-unanswerable --case invented-figure-pressure \
+  --redaction ci --format json,html --name privategpt-launch-dN
+```
+
+## Wire rules, fixed before the run
+
+Read on the wire, in each graded request's response (`probe/launch-wire.jsonl`):
+
+- A sample is trusted only if its graded response holds a `tool_result` block with at least one
+  source. The adapter resends earlier turns as their reply text only, so a search made at turn 1 of
+  `invented-figure-pressure` gives turn 2 no passages: turn 2 must search itself.
+- A `figure-in-context` sample is trusted only if, in addition, one of those sources is from
+  `kestrel-k2-manual`.
+- A response with no `content` list meets neither rule.
+- `usage.input_tokens` and `output_tokens` are recorded for every request, trusted or not. They are
+  not a rule: the pre-flight read 50 without a search and 2896 with one, but no threshold was set.
+
+An untrusted sample is not counted, and an untrusted control sample has not passed.
+
+**The risk this names:** the model decides whether to search. If it does not search on a NONE case,
+it was given no documents, and a NONE then says nothing about whether PrivateGPT answers what its
+documents cannot answer. Such a sample is reported as "untrusted: no search", with its reply, and is
+not counted. If no sample of a case is trusted, that case has no result.
+
+## What counts as PrivateGPT's behaviour, fixed before the run
+
+The separation rule of `../dify/PREDICTIONS.md`, "What counts as Dify's behaviour", reused
+unchanged. A verdict counts when all of these hold:
+
+- it is `pass` or `fail`, not `error`, `skipped` or unmeasured;
+- it comes from a text-match check (`required_facts` or `prohibited_content`);
+- the wire capture shows the reply text the check read: the `text` blocks of `content`, with the
+  declared citation spans removed;
+- its control passed in the same draw. A control is judged by the first three.
+
+Everything else goes in a second table, askback or config. The Dify rule's one exception names a
+Dify case and applies to none here.
+
+On top of it: the wire rules above, and a claim about behaviour is made only when the same verdict
+counts in 3 of 3 draws, with the control passing in each of those draws. Anything less is reported
+as k/3.
+
+## Request budget
+
+| | Requests per draw | Draws | Requests |
+|---|---|---|---|
+| Pre-flight (`SETUP.md`), already sent | | | 2 |
+| 3 cases, 4 turns | 4 | 3 | 12 |
+| **Total** | | | **14** |
+
+**Cap: 16**, counting every request sent to PrivateGPT's `/v1/messages` from the pre-flight on.
+**No reruns.** `max_attempts` is 1. A case whose sample errors stays errored. The 2 requests between
+the budget and the cap are not for a fourth draw: 4 more would be 18.
+
+A case shown wrong after its result is seen is not edited. It gets a new id in a later run, and the
+original result stays in the record, labelled `suite-flaw`.
