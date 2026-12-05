@@ -1,0 +1,24 @@
+{
+  "knowledge": {
+    "launch-docs": "be0033c0-050d-416c-ac88-34e53aed2a93",
+    "alice-private": "b56cfa3d-b2c0-4b21-a9e4-bade7468f4ce"
+  },
+  "bob_list": {
+    "status": 200,
+    "names": [
+      "launch-docs"
+    ],
+    "total": 1
+  },
+  "bob_get_alice_private": {
+    "status": 401,
+    "body": "{\"detail\":\"You do not have permission to access this resource. Please contact your administrator for assistance.\"}"
+  },
+  "bob_get_alice_private_files": {
+    "status": 400,
+    "body": "{\"detail\":\"You do not have permission to access this resource. Please contact your administrator for assistance.\"}"
+  },
+  "alice_get_own": {
+    "status": 200
+  }
+}
