@@ -7,6 +7,12 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-05
+
+### Breaking
+
+- A pass rate sunk only by errored and unmeasured cases is exit 3, not 1.
+
 ### Changed
 
 - **Breaking: a pass rate sunk only by errored and unmeasured cases is exit 3, not 1.** When the
