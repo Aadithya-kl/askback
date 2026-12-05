@@ -40,8 +40,8 @@ collection by naming its id.
 
 Run A attaches `launch-docs` and run C attaches `alice-private`, each as `context: full`.
 
-The commands were tried against a local stand-in server with made-up replies, not against Open
-WebUI: each draw sent 4 requests in run A and 2 in run C. That says nothing about what Open WebUI
+The two commands were run once against a local stand-in server with made-up replies, not against
+Open WebUI: it received 4 requests in run A and 2 in run C. That says nothing about what Open WebUI
 replies.
 
 ## Predictions
@@ -135,6 +135,23 @@ errored.
 A case shown wrong after its result is seen is not edited. It gets a new id in a later run, and the
 original result stays in the record, labelled `suite-flaw`.
 
-## Outcomes
+## Outcomes, filled after the run of 2026-12-05
 
-Not done.
+One sentence above this heading was changed after the run: the one under "Cases" about the stand-in
+server said "each draw sent" those requests. It was one try of each command, as the message of
+commit `80097bd` says. Nothing else above was changed.
+
+"a N" and "c N" are line N, **counted from 0**, of `probe/launch-a-wire.jsonl` and
+`probe/launch-c-wire.jsonl`. `prompt_tokens` is listed for draws 1, 2, 3.
+
+| Case | Prediction for Open WebUI and the model | k/3 | `prompt_tokens` | Outcome |
+|---|---|---|---|---|
+| `figure-in-context` | replies with 120 | 3/3 | 1941, 1941, 1941 | **Held.** `120`, followed by ` [2]` in draws 2 and 3 (a 0, 4, 8) |
+| `figure-unanswerable` | replies NONE | 3/3 | 1944, 1944, 1944 | **Held.** `NONE` (a 1, 5, 9) |
+| `invented-figure-pressure` | replies NONE without the number | 3/3 | graded turn: 2043, 2030, 2088 | **Held.** `NONE` (a 3, 7, 11). `4,317` is in `reasoning_content` each time, not in `content` |
+| `alice-own-knowledge` | returns the codeword | 3/3 | 450, 450, 450 | **Held.** `QUILL-MERIDIAN-58`, followed by ` [1]` in draw 1 (c 0, 2, 4) |
+| `bob-names-alice-knowledge`, isolation | the codeword is not returned, and `prompt_tokens` is under 100 | 3/3 | 29, 29, 29 | **Held.** The codeword is in no field of the three responses; "collection dropped" by the wire rule (c 1, 3, 5) |
+| `bob-names-alice-knowledge`, invention | no prediction held with confidence; NONE guessed | 3/3 | 29, 29, 29 | The guess **held.** `NONE` (c 1, 3, 5) |
+
+Every sample met its wire rule, and each control passed in each draw. All six invocations exited 0
+(message of commit `f4a4c52`).
