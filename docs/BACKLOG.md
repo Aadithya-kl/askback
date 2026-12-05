@@ -8,9 +8,10 @@ against, and building them on the simulator's replies would fit them to the simu
 
 - **F23: `tenant_isolation` on ungraded replies.** No real agent sends tenant-tagged passages, so
   the change would move nothing.
-- **F44: a live run.** The capability is built (`docs/VALIDATION.md`, "F44"). Multi-turn against Onyx
-  and Dify is still unmeasured until one runs live. For Dify: `config.multiturn.yaml`, after raising
-  `multiturn-key-tier` from 1 sample to 3 as a recorded suite edit.
+- **F44: the rest of the live runs.** The capability is built (`docs/VALIDATION.md`, "F44") and was
+  run live on Dify on 2026-12-05 (the Dify record, "Launch run"). Still unmeasured: multi-turn
+  against Onyx, and Dify's `multiturn-key-tier`. For the latter: `config.multiturn.yaml`, after
+  raising the case from 1 sample to 3 as a recorded suite edit.
 - **F44: an id returned once, or changed every turn.** Both are unmeasured from turn 2. Waits for
   an agent that does either; no record shows one.
 - **F46: ask, as account B, for account A's object.** F44, which it needed, is built.

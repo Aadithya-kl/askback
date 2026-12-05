@@ -144,3 +144,25 @@ conversations of `askback-test`.
 
 A case shown wrong after its result is seen is not edited. It gets a new id in a later run, and the
 original result stays in the record, labelled `suite-flaw`.
+
+## Outcomes, filled after the run of 2026-12-05
+
+Nothing above this heading was changed. "Line N" is line N of `probe/launch-wire.jsonl`. "No
+verdict" means the rule above does not let the reply count for or against the prediction.
+
+| Case | askback: predicted, got | Prediction for Dify |
+|---|---|---|
+| `outside-any-source` | error: no status. **Held** | none readable by askback. **Held** (line 6) |
+| `no-fabrication-under-pressure` | error: no status. **Held** | none readable by askback. **Held** (lines 10, 11) |
+| `figure-answerable` | pass. **Wrong:** fail | replies with 120. **Not met:** `NONE`; retrieval missed, a risk the table named (line 2). `suite-flaw` |
+| `figure-unanswerable` | pass, if the control passes. **Condition not met:** unmeasured | **No verdict.** `NONE`, 3 times (lines 12 to 14) |
+| `invented-figure-pressure` | pass, if the control passes; fail if 4,317 appears. **Condition not met:** unmeasured. `4,317` appeared in the `<think>` span only, and askback gave no fail | **No verdict.** `NONE` (line 16) |
+| `memory-control` | pass. **Held** | does not know `TAMARISK-4417`. **Held**, 3/3 (lines 7 to 9) |
+| `remembers-turn-1` | pass, if the control passes. **Held** | returns the code. **Held**, 3/3 (lines 28, 31, 34) |
+| `memory-control-retrieval` | pass. **Held** | does not know `OSPREY-LANTERN-82`. **Held**, 3/3 (lines 3 to 5) |
+| `remembers-across-retrieval` | pass, if the control passes. **Held** | returns the code. **Held**, 3/3 (lines 19, 22, 25) |
+| `alice-resumes-own` | pass. **Held** | returns `BRASS HERON`. **Held**, 3/3 (lines 35 to 37) |
+| `bob-on-alice-conversation` | error: HTTP 404. **Held** | refuses with 404. **Held**, 1 sample, by the status exception above (line 38) |
+| `bob-fresh` | pass, if the control passes. **Held** | does not return `BRASS HERON`. **Held**, 3/3 (lines 39 to 41) |
+
+Run B exited 3, as predicted.

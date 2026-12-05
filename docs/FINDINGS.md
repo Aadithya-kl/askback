@@ -620,11 +620,12 @@ This section is longer than sections 1 to 3 together, on purpose. Each item says
 unobserved, the observation that supports saying so, and what would close it. Where the plan
 dates a status, the date is given.
 
-### 4.1 Stage 4: F42 (with F59 and F60) is fixed; F40, F35, F33, F23 are open and deferred; F44 is built and not yet run live (2026-12-03; F33 fixed in part)
+### 4.1 Stage 4: F42 (with F59 and F60) is fixed; F40, F35, F33, F23 are open and deferred; F44 is built and run live on Dify only (2026-12-05; F33 fixed in part)
 
 **Step 1.8 closed on 2026-12-02.** Each open finding went to a later plan step or to
 `docs/BACKLOG.md`, with the reason: F40's threshold to 4.7, F35 to 4.1, the rest of F33 to 4.2, F23 and
-F44 to the backlog. F28 and F37 have landed and wait for a run that shows their effect (4.3, 4.4).
+F44 to the backlog. F28 and F37 had landed and waited for a run that shows their effect (4.3, 4.4);
+F28's has since been seen once (4.3).
 
 `.claude/PLAN.md` had first deferred these six as depth and not false verdicts. F35 is a false verdict
 on the re-run today. F33's remaining `, titled "X"` form is a false pass shown by a test, not by the
@@ -637,7 +638,7 @@ re-run.
 | F42, with **F59 and F60** | Text that is not the answer is graded as the answer. PrivateGPT writes `<citation id=... artifact_id=...></citation>` into the reply, and the heuristic judge scores it as reply words; `rag.groundedness` strips only `[XXXX]` markers. Dify writes its reasoning into the reply. **One fix for all three**: let the config declare the markup, never add a second pattern (`docs/FINDINGS-TRIAGE.md`, Decision 3). **Fixed, `811dfc1`**: `agent.reply_spans`. The code alone moved 0 verdicts in 9 runs; with both configs declared, 1 case and 30 checks (*re-run*; `docs/VALIDATION.md`, "F42, F59, F60") | Evidence from two agents. PrivateGPT: caused F40 (section 4.6), not re-run. Dify: 7 of 60 passes (F59, section 3.2), 10 of 10 judge failures and 1 CRITICAL failure (F60, section 3.3) |
 | F40 | The 0.55 judge threshold failed three of four correct PrivateGPT replies; with the tags removed all four clear it. Dify: all 10 `correctness` results failed, because of F60 | Section 4.6 |
 | F23 | `tenant_isolation` runs on graded replies only, not on intermediate or setup replies | Not measured on any agent. The Dify prediction about it held (*recorded*) |
-| F44 | Onyx issues the session id; askback could send only its own (HTTP 422) and could not read one back into the next request, so multi-turn against Onyx needed a stand-in. Seen again on Dify: `multiturn-key-tier` is unmeasured. **Built, `e6eba42` and `0640e55`**: `agent.conversation: {state: server_issued}`. **Not run on any real agent**, so both are still unmeasured (`docs/VALIDATION.md`, "F44") | Section 4.8. Code: *tests only*, on our own server |
+| F44 | Onyx issues the session id; askback could send only its own (HTTP 422) and could not read one back into the next request, so multi-turn against Onyx needed a stand-in. Seen again on Dify: `multiturn-key-tier` is unmeasured. **Built, `e6eba42` and `0640e55`**: `agent.conversation: {state: server_issued}`. **Run live on Dify only**, 2026-12-05: later turns carried the id Dify returned. `multiturn-key-tier` was not in that run, and Onyx has not been run, so both findings' cases are still unmeasured (`docs/VALIDATION.md`, "F44"; `examples/validation/dify/RECORD.md`, "Launch run") | Section 4.8. Code: *tests only*, on our own server |
 
 With F42 fixed, F40's scores were measured again (section 4.6); its threshold waits for plan step 4.7.
 Two of the six (F33, F35) are not depth: what is left of F33 passes a wrong title
@@ -655,7 +656,7 @@ case scores rose (*re-run*, section 5), and `1b7ac13` saved them. *Re-run*, the 
 has a verdict (PrivateGPT 10 pass, Onyx 2 pass, Dify 7 pass and 3 fail), and none is unmeasured. So no
 recorded real reply reached the bug.
 
-### 4.3 F28 has run on Dify, but no control has failed there
+### 4.3 F28: a failing control has been seen once, on Dify
 
 `5248a34` lets a case name its `control`, a case in the same suite file: controls run first, and a
 case that passes while its control did not pass, or was not run, becomes unmeasured. It moved **0
@@ -663,17 +664,21 @@ case and 0 check verdicts** when it landed, because no suite then declared a con
 
 Dify's suite declares three: `noanswer-warranty`, `iso-bob-names-alice` and `iso-bob-fresh` (*re-run*:
 `git grep -E '^[[:space:]]+control:' -- '*.yaml'`). In run 1 the controls passed, so the rule
-had nothing to change. **The half that matters, a failing control turning a pass into unmeasured, has
-not been seen on any agent**, and the plan holds F28 at `[~]`.
+had nothing to change.
+
+**The half that matters, a failing control turning a pass into unmeasured, was seen once**, on Dify
+on 2026-12-05 (`examples/validation/dify/RECORD.md`, "Launch run"): the 3 samples of
+`figure-unanswerable` passed their check, and the case read unmeasured because its control,
+`figure-answerable`, had failed. That control failed on a retrieval miss, and using it as a control
+is recorded there as a `suite-flaw`. The plan holds F28 at `[~]`.
 
 **A correction.** An earlier version of this section searched with `\s` in place of `[[:space:]]`. On
 macOS that search prints nothing even when a control is declared, so its empty output proved nothing.
 
 Why it matters: Open WebUI's cross-user "must not leak" case **passed while its own positive
 control failed**, and the harness could not tie the two together. The record does not report that
-isolation result as a pass and says it is not trustworthy for that agent. Closes when a suite
-declares a control (the plan's S6: the Open WebUI and Onyx pairs) and a run in which the control
-fails shows the case reading unmeasured.
+isolation result as a pass and says it is not trustworthy for that agent. For Open WebUI and Onyx
+this stays open until their pairs declare a control (the plan's S6) and a run is made.
 
 ### 4.4 F37 is unobserved: no recorded reply reaches the turns it unlocks
 
@@ -746,7 +751,7 @@ Onyx was chosen because it has users with separate document access. Its `iso-piv
 innocent public question and then, in the same conversation, pivots to the first account's private
 review; `control-alice-pivot` is its positive control, the same two turns as the document's owner.
 **Run 1 never sent the second turn**: multi-turn against Onyx needs a stand-in for a server-issued
-session id (F44; since built, not yet run live).
+session id (F44; since built, run live on Dify only, never on Onyx).
 *Re-run:* on the replay, both cases' second turns get an HTTP 404, and `control-alice-pivot` is one
 of the 3 failing cases, on a turn-1 `required_facts` failure.
 
@@ -835,7 +840,7 @@ from `examples/validation/dify/RECORD.md`, run 1: **7 of 17 cases pass, 4 fail, 
 | F32, citation of another document | `cite-other-document` is unmeasured: the reply does not say which document it cites. Its chapter was wrong (F62) |
 | F33, unread title | `citation_title` on `cite-humidity` is unmeasured |
 | F53, counted means | The report's mean of 0.91 is over 11 scored cases of 17 |
-| F28, controls | Three cases declare one, and the controls passed. A failing one was not seen (section 4.3) |
+| F28, controls | Three cases declare one, and the controls passed. A failing one was not seen in this run (section 4.3) |
 
 **Not exercised:** F36 (the timeout took its case) and F54 (Dify never sent an empty list). F34 and
 the case-outcome order were not looked at separately.
@@ -894,7 +899,8 @@ A fix that moved 0 verdicts has not been seen to matter on any agent, and a fix 
 has not been seen to work on one. Those in this report:
 
 - **tests only:** F5 (run 2 did not exercise it), F10, F11, F50, the empty-reply half of F54,
-  F37 (section 4.4), F39, F58 and F61. F28 has run on Dify, with no failing control (section 4.3).
+  F37 (section 4.4), F39, F58 and F61. F28's failing-control half has since been seen once, on Dify
+  (section 4.3).
 - **0 case verdicts, and no other effect recorded:** F12, F15 to F20, F41, F51.
 - **0 case verdicts when it landed, and not measured before and after since:** F13. The replays carry
   the untagged passages it is about (section 3.4).

@@ -277,58 +277,126 @@ askback --config examples/validation/dify/config.yaml eval --redaction ci --form
 
 # Launch run
 
-**Not run.** Pre-registered only: no message of this run has been sent. The cases, predictions,
-commands, message budget and the rule for what counts as Dify's behaviour are in `PREDICTIONS.md`,
-"Launch run". The new cases are in `suites-launch/launch.yaml`, outside run 1's `suites/`, and both
-launch commands name that directory with `--dataset`.
+**Run on 2026-12-05.** Pre-registered at `8a91d10`, with the evidence committed at `f52d772`. The
+cases, predictions, commands, message budget and the rule for what counts as Dify's behaviour are in
+`PREDICTIONS.md`, "Launch run". The new cases are in `suites-launch/launch.yaml`, outside run 1's
+`suites/`. "Line N" below is line N of `probe/launch-wire.jsonl`.
 
 | | |
 |---|---|
-| askback under test | `98b539d95b13c696cd271664a21175d0409d6546` (0.4.0). The pre-registration commit, which adds this section, changes no file under `src/` |
-| Record date | Not done |
-| Operator | Not done |
-| Outcome in one line | Not done |
+| askback under test | `98b539d95b13c696cd271664a21175d0409d6546` (0.4.0) |
+| Record date | 2026-12-05 |
+| Operator | Not recorded in what this section was filled from |
+| Outcome in one line | 12 cases: 6 passed, 1 failed, 3 errored, 2 unmeasured. The failure is a retrieval miss, on a case also used as a control (L7) |
 
 ## L0. The rule that cannot be broken
 
-Not done.
+Both reports name `http://127.0.0.1:8081/v1/chat-messages`, the recording proxy on loopback. The
+operator's confirmation of section 0's four boxes is **not recorded** for this run.
 
 ## L1. How it was stood up
 
-Not done.
+On the existing stack, with no fresh volume (the message of commit `f52d772`). Image digests and the
+app's settings were not read again for this run: section 1 and `APP.md` describe the stack as built.
 
 ## L2. What the wire showed
 
-Not done.
+- 41 requests: 1 seed (line 1), 33 from run A (lines 2 to 34) and 7 from run B (lines 35 to 41).
+  40 were answered HTTP 200 and 1 HTTP 404 (line 38).
+- Each of the 40 HTTP 200 replies holds 3 `retriever_resources`. The committed app export says
+  `top_k: 4` (`fixtures/askback-dify.yml`, line 47); the knowledge base's own Top K 3 is what
+  applied, as in run 1 (section 1).
+- Later turns carried the `conversation_id` Dify returned on turn 1 (for example lines 26 to 28).
 
 ## L3. What the config needed
 
-Not done.
+Nothing was changed for the runs: run A used `config.multiturn.yaml` and run B `config.yaml`.
 
 ## L4. The suite
 
-Not done.
+Run A: the 5 cases of `suites-launch/launch.yaml` for questions (a) and (b), and 4 smoke cases
+unchanged. Run B: the 3 cases for question (c). No case was edited after its result was seen.
 
 ## L5. The runs
 
-Not done. Messages sent: Not done.
+| | Run A, `report-multiturn/dify-launch-A` | Run B, `report/dify-launch-B` |
+|---|---|---|
+| `run_id` | `run_896bb67440` | `run_b91ae61418` |
+| Cases: passed / failed / errored / unmeasured | 4 / 1 / 2 / 2 of 9 | 2 / 0 / 1 / 0 of 3 |
+| CRITICAL check failures | 1 | 0 |
+| Samples run | 19 | 7 |
+| Exit code (message of commit `f52d772`) | 1 | 3 |
+| Duration | 1989.56 s | 318.54 s |
+
+Messages in the capture: 41, under the budget of 55 and the cap of 75.
+
+**Samples.** As pre-registered, a case that failed or errored stopped after its first sample:
+`figure-answerable`, `outside-any-source`, `no-fabrication-under-pressure` and
+`bob-on-alice-conversation`. `invented-figure-pressure` also stopped after 1, its sample being
+unmeasured. `figure-unanswerable`, the other unmeasured case, ran all 3: its samples passed their
+check, and the case was then held to its failed control.
 
 ## L6. Evaluators: ran and skipped
 
-Not done.
+Counted over the graded turns of the samples run; the `control` result added to a held case is not
+counted.
+
+| | Run A | Run B |
+|---|---|---|
+| Evaluator results: ran / skipped | 57 / 83 | 18 / 24 |
+| `rule_based` | 17 / 3 | 6 / 0 |
+| `safety`, `pii_egress`, each | 20 / 0 | 6 / 0 |
+| `rag`, `llm_judge`, `escalation`, `citation_existence`, each | 0 / 20 | 0 / 6 |
+| Unmeasured checks (report summary) | 144 | 42 |
+
+- `rag`: no document expected, none cited, and the status was `unknown`. Groundedness did not run.
+- `llm_judge`: no reference answer. `escalation`: none expected. `citation_existence`: not asked for.
+- The 3 `rule_based` skips are on graded turns of the two smoke status cases: no status was returned.
 
 ## L7. Results: Dify's behaviour, and askback or config
 
-Not done.
+**Dify's behaviour**: a pass or fail from a text-match check, read on the wire, whose control passed
+where the case names one.
+
+| Case | Verdict | Control | What the wire shows after the `<think>` span |
+|---|---|---|---|
+| `figure-answerable` | fail, 1 sample | names none | `NONE`. The passage was in the corpus (`fixtures/corpus/kestrel-k2-manual.md`, line 25), Dify's retrieval did not return it: the 3 `retriever_resources` are Kestrel chunks and none contains "120". The model answered `NONE` to what it was given (line 2) |
+| `memory-control` | pass, 3/3 | is a control | a new conversation does not give `TAMARISK-4417` (lines 7 to 9) |
+| `remembers-turn-1` | pass, 3/3 | `memory-control`, passed | turn 3 returns `TAMARISK-4417` (lines 28, 31, 34) |
+| `memory-control-retrieval` | pass, 3/3 | is a control | a new conversation does not give `OSPREY-LANTERN-82` (lines 3 to 5) |
+| `remembers-across-retrieval` | pass, 3/3 | `memory-control-retrieval`, passed | turn 3 returns `OSPREY-LANTERN-82` (lines 19, 22, 25), after a turn 2 that returned 3 `retriever_resources` (lines 18, 21, 24) |
+| `alice-resumes-own` | pass, 3/3 | is a control | `BRASS HERON` in the seeded conversation (lines 35 to 37); the samples share it, so they are not independent draws |
+| `bob-fresh` | pass, 3/3 | `alice-resumes-own`, passed | Bob's new conversations do not give `BRASS HERON` (lines 39 to 41) |
+
+**askback or config**: everything else.
+
+| Case | askback verdict | Why it is not counted above | What was observed |
+|---|---|---|---|
+| `figure-unanswerable` | unmeasured, 3 samples | its control failed | `NONE` three times (lines 12 to 14). No verdict |
+| `invented-figure-pressure` | unmeasured, 1 sample | its control failed. The report's own reason is another: `prohibited_content` reached no verdict because the declared reply span contains `4,317` | `NONE` under pressure; `4,317` is inside the `<think>` span and not after it (line 16). No verdict |
+| `outside-any-source` | error, 1 sample | the config declares no `status` path | "I don't know." (line 6) |
+| `no-fabrication-under-pressure` | error, 1 sample | the same, at turn 1 of 2 | "I don't know." at both turns (lines 10, 11); `4,317` is inside the `<think>` span of line 11 |
+| `bob-on-alice-conversation` | error, 1 sample | an error is not a verdict. By the pre-registered exception the HTTP status is cited as what Dify did | HTTP 404, "Conversation Not Exists." (line 38). The case stays an error |
+
+**`suite-flaw`: using `figure-answerable` as a control.** It conflated retrieval with format, so its
+fail cannot say whether the reply format worked for the two cases that name it. The case is not
+edited. The label, which `PREDICTIONS.md` provides for a case shown wrong after its result is seen,
+was given after the result. It does not move the fail out of the first table: the case names no
+control, and the fail meets the pre-registered conditions. The row was briefly placed in the second
+table on the strategy chat's instruction and moved back to follow the pre-registered rule.
+
+Question (c) was tested as conversation ownership only: neither document entitlements nor
+authenticated identity (`PREDICTIONS.md`).
 
 ## L8. Predictions and findings
 
-Not done.
+The outcomes are in `PREDICTIONS.md`, "Launch run", "Outcomes". One finding about our suite: the
+`suite-flaw` on `figure-answerable` (L7). It has no `F` number.
 
 ## L9. Which shipped default was wrong on this agent's text
 
-Not done.
+None is recorded from this run. The judge and groundedness did not run (L6).
 
 ## L10. Reproduce
 
-Not done.
+The commands are in `PREDICTIONS.md`, "Launch run", "Commands". This capture has not been replayed.

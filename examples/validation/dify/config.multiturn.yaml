@@ -1,7 +1,8 @@
-# NEVER RUN. Dify with the conversation id it issues (F44), for the suite's multi-turn case.
+# Dify with the conversation id it issues (F44), for the suite's multi-turn case. Run live on
+# 2026-12-05 (RECORD.md, "Launch run"), on other cases: `multiturn-key-tier` has not been run with it.
 # Run 1 used config.yaml, where a turn after the first is unmeasured. From the repository root:
 #   askback --config examples/validation/dify/config.multiturn.yaml eval --case multiturn-key-tier --redaction ci
-# Before a live run: raise that case from 1 sample to 3, as a suite edit recorded on its own.
+# Before a live run of it: raise that case from 1 sample to 3, as a suite edit recorded on its own.
 #
 # Differs from config.yaml in three ways. Everything else is the same, and explained there.
 #   1. `conversation`, and `conversation_id` in the request template. Dify opens a conversation when

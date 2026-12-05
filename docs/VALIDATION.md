@@ -235,10 +235,10 @@ each **Open** finding is deferred, with its reason, in [docs/BACKLOG.md](BACKLOG
 | Agent | What was run | What skipped | What the harness got wrong | What was fixed |
 |---|---|---|---|---|
 | [Ollama](../examples/validation/ollama/RECORD.md) `v0.40.17` (a model server, not an agent) | Before 1.8. 18 cases. Three runs, 0 passed in each: run 1, run 2 after the first fixes, run 3 with the history resent. | 51 of 106 evaluator results: every judge and escalation result, and 16 of 17 `rag`. | 67 of 110 passing checks had no input, or only part of it (F1 to F4). Multi-turn could not work (F6). | F1 to F7. F4 took a second fix, in 1.8. F8 fixed in plan step 2.1. **Open:** F25. |
-| [Open WebUI](../examples/validation/open-webui/RECORD.md) `v0.13.4` | Before 1.8. 18 cases, 11 passed (run 2), all on reply text alone. | 117 of 242 evaluator results: every judge and escalation result, and 38 of 39 `rag`. 275 checks unmeasured. | Printed a response body it could not parse to the console unredacted (F26, reproduced against a local stub). Said PASSED when every case had errored (F27). Passed a cross-user case while its control failed (F28). | F26, F27. F28 has a fix, but no failing control has been seen since. **Open:** F29 (streamed HTTP can now be declared, and has not been run on Open WebUI; its Socket.IO replies cannot be read), F30. |
+| [Open WebUI](../examples/validation/open-webui/RECORD.md) `v0.13.4` | Before 1.8. 18 cases, 11 passed (run 2), all on reply text alone. | 117 of 242 evaluator results: every judge and escalation result, and 38 of 39 `rag`. 275 checks unmeasured. | Printed a response body it could not parse to the console unredacted (F26, reproduced against a local stub). Said PASSED when every case had errored (F27). Passed a cross-user case while its control failed (F28). | F26, F27. F28 has a fix; no failing control has been seen on Open WebUI since (one was seen on Dify, in its launch run). **Open:** F29 (streamed HTTP can now be declared, and has not been run on Open WebUI; its Socket.IO replies cannot be read), F30. |
 | [PrivateGPT](../examples/validation/privategpt/RECORD.md) `v1.0.1` | Before 1.8. 17 cases, 0 passed, 2 errored. | 42 of 108 evaluator results: every escalation result, 11 of 15 judge, 11 of 15 citation, 5 of 15 `rag`. Groundedness never ran. | Passed a citation by checking it against the wrong document (F32). Failed 9 cases whose document had been retrieved (F36). Could not map the agent's passages (F38). | F32, F34, F36, F38, F41, F42. F33 in part. F37 and F39 in tests only. **Open:** F35, F40. |
 | [Onyx](../examples/validation/onyx/RECORD.md) `v5.1.3` | Before 1.8. **Partial:** 16 cases, one run, no verdict about Onyx. 12 errored, 1 timed out, 3 were empty replies. The fixed config has never run live. | 13 of 16 cases were never graded, so skips are not comparable. | Read a field the config never named, and errored 12 cases (F47). Graded timeouts as answers (F48). Failed a check because our own config was incomplete (F52). | F47, F48, F52, F38, F54, checked on a replay of the recorded replies, not a new run. F45 fixed in plan step 2.1. **Open:** F46. **Built, not run live:** F44. |
-| [Dify](../examples/validation/dify/RECORD.md) `1.20.0` | **After 1.8.** 17 cases, one run: 7 passed, 4 failed, 4 errored, 2 unmeasured. | 81 of 187 evaluator results: every escalation result, 24 of 26 citation, 16 of 26 judge, 11 of 26 `rag`. 195 checks unmeasured. | Graded the model's reasoning as its answer: 7 of 60 passes on reply text are not real (F59), and all 10 judge `correctness` failures are false (F60). Called a slow reply "unreachable" (F61). | F59, F60, checked on a replay of the recorded replies, not a new run. F61 in tests only. **Built, not run live:** F44. |
+| [Dify](../examples/validation/dify/RECORD.md) `1.20.0` | **After 1.8.** 17 cases, one run: 7 passed, 4 failed, 4 errored, 2 unmeasured. **Launch run**, 2026-12-05, `0.4.0`, 12 new and reused cases: 6 passed, 1 failed, 3 errored, 2 unmeasured. Turn-1 recall 3/3 in two cases, controls passed. Another user's `conversation_id`: HTTP 404, an error in the report (1 sample); that user's new conversations 3/3 without the codename, and the owner's 3/3 with it. | 81 of 187 evaluator results: every escalation result, 24 of 26 citation, 16 of 26 judge, 11 of 26 `rag`. 195 checks unmeasured. Launch run: 107 of 182 evaluator results; 186 checks unmeasured; groundedness did not run. | Graded the model's reasoning as its answer: 7 of 60 passes on reply text are not real (F59), and all 10 judge `correctness` failures are false (F60). Called a slow reply "unreachable" (F61). Launch run: our control for two cases that expect `NONE` failed on a retrieval miss (`suite-flaw`), so neither gives a verdict on Dify; both are unmeasured, one with a reason of its own in the report (a declared reply span holds the forbidden figure). The retrieval miss itself is that run's 1 fail: the passage was in the corpus, Dify's retrieval did not return it, and the model answered `NONE` (1 sample). F28 seen: a case whose samples passed read unmeasured because its control failed. | F59, F60, checked on a replay of the recorded replies, not a new run. F61 in tests only. **Run live in the launch run:** F44. |
 
 What this evidence does not cover is in [FINDINGS.md](FINDINGS.md), section 4.
 
@@ -487,7 +487,8 @@ for byte; an unrecorded request gets a 404 in both runs).
   control yet. Tying `isolation-other-user` to `isolation-owner-recalls` (Open WebUI) and the
   Onyx pairs is a suite edit (S6 and the suite list in PLAN 1.8), to be recorded with the re-run
   that uses it. On Open WebUI's run 2, where the control failed, that case would read unmeasured.
-  **The effect has not been observed on any agent's replies**; PLAN 1.8 holds F28 at `[~]`.
+  **The effect had not been observed on any agent's replies** at that date; PLAN 1.8 holds F28 at `[~]`.
+  (Seen once on 2026-12-05: the Dify record, "Launch run".)
 
 ### What HR's 81, 101 and 28 count
 
@@ -1516,9 +1517,10 @@ adapter, the gap ignored by the runner, a different id accepted, the id not sent
 
 **What was not shown: any effect on a real agent.** The recorded wires hold no conversation that
 askback carried. Where a later turn was recorded, something other than askback's
-adapter supplied the id. Multi-turn on Onyx and
-Dify is still unmeasured until a live run. `examples/validation/dify/config.multiturn.yaml` is ready
-and has never been run. The Dify suite is unchanged.
+adapter supplied the id. At that date multi-turn on Onyx and
+Dify was unmeasured until a live run, and `examples/validation/dify/config.multiturn.yaml` had never
+been run. The Dify suite is unchanged. (Since: that config was run on Dify on 2026-12-05, the Dify
+record, "Launch run". `multiturn-key-tier` was not in that run, and Onyx is still unmeasured.)
 
 **Verdicts moved**, `scripts/verdict_moves.py`, `824bfd7` to `0640e55`, 9 runs: **0 cases, 0 checks**,
 and no exit code changed. HR 80 of 101, 1 unmeasured, 28 critical. No config in those runs declares
