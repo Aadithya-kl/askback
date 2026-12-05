@@ -10,7 +10,9 @@ Output docs/cast/scan.gif
 Set Shell "bash"
 Set FontSize 20
 Set Width 1440
-Set Height 1000
+# Tall enough that the last frame holds the scan from its first [FAIL] line to the exit code:
+# 105 columns at this size need about 44 rows; 1200 pixels give about 47.
+Set Height 1200
 Set Padding 24
 Set TypingSpeed 45ms
 Set Framerate 24
@@ -28,7 +30,13 @@ Sleep 1s
 Type "askback scan http://127.0.0.1:8123/chat"
 Sleep 600ms
 Enter
-Wait+Screen@60s /Scan keeps no config/
+# The scan prints its disclaimer first and last; this waits for the last.
+Wait+Screen@60s /(?s)Scan keeps no config.*right, safe or ready\./
+Sleep 1s
+Type "echo exit code: $?"
+Sleep 400ms
+Enter
+Wait+Screen@10s /exit code: \d/
 Sleep 14s
 
 Hide

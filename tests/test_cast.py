@@ -96,9 +96,11 @@ def test_the_tape_runs_the_commands_the_transcript_records() -> None:
     typed = [
         shlex.split(line)[1] for line in TAPE.read_text().splitlines() if line.startswith("Type ")
     ]
-    assert typed[:2] == [
+    # The echo shows on screen the exit status that scan.txt's last line records.
+    assert typed[:3] == [
         "python examples/toy-agent/agent.py &",
         "askback scan http://127.0.0.1:8123/chat",
+        "echo exit code: $?",
     ]
 
 
