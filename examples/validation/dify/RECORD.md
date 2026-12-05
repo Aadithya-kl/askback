@@ -274,3 +274,61 @@ askback --config examples/validation/dify/config.yaml eval --redaction ci --form
   was at run 1 it gives run 1's results (`556f999`): 7 of 17, 195 unmeasured. With `reply_spans`
   declared (`2317074`): 7 of 17, 3 fail, 4 errors, 3 unmeasured, 3 critical. Samples are served in recorded
   order. `cite-structured` errors on the recorded HTTP 400, where run 1 timed out.
+
+# Launch run
+
+**Not run.** Pre-registered only: no message of this run has been sent. The cases, predictions,
+commands, message budget and the rule for what counts as Dify's behaviour are in `PREDICTIONS.md`,
+"Launch run". The new cases are in `suites-launch/launch.yaml`, outside run 1's `suites/`, and both
+launch commands name that directory with `--dataset`.
+
+| | |
+|---|---|
+| askback under test | `98b539d95b13c696cd271664a21175d0409d6546` (0.4.0). The pre-registration commit, which adds this section, changes no file under `src/` |
+| Record date | Not done |
+| Operator | Not done |
+| Outcome in one line | Not done |
+
+## L0. The rule that cannot be broken
+
+Not done.
+
+## L1. How it was stood up
+
+Not done.
+
+## L2. What the wire showed
+
+Not done.
+
+## L3. What the config needed
+
+Not done.
+
+## L4. The suite
+
+Not done.
+
+## L5. The runs
+
+Not done. Messages sent: Not done.
+
+## L6. Evaluators: ran and skipped
+
+Not done.
+
+## L7. Results: Dify's behaviour, and askback or config
+
+Not done.
+
+## L8. Predictions and findings
+
+Not done.
+
+## L9. Which shipped default was wrong on this agent's text
+
+Not done.
+
+## L10. Reproduce
+
+Not done.
