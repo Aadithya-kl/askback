@@ -26,7 +26,10 @@ against, and building them on the simulator's replies would fit them to the simu
 
 ## From F69 (2026-12-03)
 
-- **`askback-action` may rely on the old path rule.** It is a separate repository and was not checked.
+- **`askback-action` and the old path rule: checked, it does not rely on it (2026-12-06).** Its
+  `run.py` passes `--config` as a path from `working-directory` and writes reports to absolute
+  paths; it resolves no path inside a config. Only its README described the old rule, and that
+  text is rewritten in the v2 release, with an upgrade note.
 
 ## Transports
 
@@ -86,7 +89,8 @@ against, and building them on the simulator's replies would fit them to the simu
 - **HTML, Excel and Markdown reports do not render clarification rounds or the unmeasured
   count.** The JSON carries both (`rounds`, `detection`, `unmeasured`, and the summary's
   `unmeasured` and `persona_*`), so nothing is lost, only not shown. Deferred because what
-  a reader needs to see is not clear until there are real exchanges to read.
+  a reader needs to see is not clear until there are real exchanges to read. The Markdown
+  report's missing check-level unmeasured count is issue #8.
 
 - **The greeting miss: done.** The real greeting is now a fixture, and it is decided from
   the user's own message (a greeting asks for nothing, so there is nothing to clarify), not
@@ -149,7 +153,7 @@ against, and building them on the simulator's replies would fit them to the simu
   installed and run askback. PyPI index propagation is suspected and **unconfirmed**: reading
   the log needed authentication. It passed on a new run with no changes to the action (an
   empty commit). If it recurs on a fresh release, the fix is a retry with backoff in the
-  action's install step, not a rerun.
+  action's install step, not a rerun. Issue: `askback-action` #2.
 
 ## Dev tooling
 
@@ -158,4 +162,4 @@ against, and building them on the simulator's replies would fit them to the simu
   the pin in `constraints.txt`, take a fresh line-coverage measurement of `src/askback` on
   Python 3.14 (`coverage run --source=askback -m pytest --strict-env && coverage report
   --precision=2`) with the old pin and with the new one, on the same commit, and record both
-  in that commit. `fail_under` is a separate decision (`pyproject.toml`).
+  in that commit. `fail_under` is a separate decision (`pyproject.toml`). Issue #9.
