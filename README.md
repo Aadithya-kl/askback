@@ -191,7 +191,7 @@ one, which is metered and receives the question, the reference answer and the re
 
 ## Tested against real agents
 
-On the first real agent, 67 of 110 of askback's passing checks had no input behind them
+On the first real agent, 67 of 110 of askback's passing checks rested on input that was missing or only partial
 ([FINDINGS, section 1](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/FINDINGS.md#1-the-surprise-67-of-110-passing-checks-rested-on-input-the-agent-never-sent-or-sent-only-in-part)). Every way it was wrong is recorded and fixed in
 public; then it was run again, pre-registered and with controls, to measure what the agents
 themselves do. All ran locally; none is a production deployment. Case counts say what was run; they
