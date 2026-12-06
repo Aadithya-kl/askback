@@ -219,3 +219,24 @@ the cap are not for a fourth draw of any run.
 
 A case shown wrong after its result is seen is not edited. It gets a new id in a later run, and the
 original result stays in the record, labelled `suite-flaw`.
+
+## Attempt 2, amended 2026-12-05 before any case message of attempt 2
+
+**Attempt 1** (`219d3d8`) aborted during run A, draw 1: `onyx-ollama` was OOMKilled under Docker's
+15.54 GiB limit (`docker inspect`: `OOMKilled=true`; Ollama's log: llama-server "signal: killed").
+Its evidence stays as recorded: `probe/launch-a-wire.jsonl` (2 records) and
+`report/onyx-launch-A-d1.*`. It sent 7 requests to `/api/chat/send-chat-message` from the
+pre-flight on. Nothing from it is rerun, edited or counted as a draw.
+
+**Attempt 2** is the same cases, `config.launch.yaml`, wire rules, stop rule and separation rule,
+unchanged, with 3 draws of runs A, B and C. Everything above stays as written, apart from this
+change and the budget below.
+
+- **The one change:** the Docker Desktop memory limit, raised by the owner. `docker info` now
+  reads `Total Memory: 19.52GiB` (was 15.54GiB). The owner states swap 4 GB; `docker info` does not
+  report swap, so that figure is the owner's, not read here.
+- **Budget, counted for attempt 2 alone from its first request:** the "ready" check 1; run A 4 per
+  draw, run B 3, run C 2, so 9 per draw and 27 over 3 draws; total **28**. **Cap: 32.** The table
+  above counted from the pre-flight on and does not apply to attempt 2. **No reruns.**
+- **An infrastructure abort stops attempt 2 again.** Nothing is rerun, and peak memory from
+  `docker stats` is recorded.
