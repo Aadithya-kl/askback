@@ -131,7 +131,7 @@ the agent, or askback on that agent, is correct. Step 1.8 is closed; what is ope
 | [Onyx](../examples/validation/onyx/RECORD.md) `v5.1.3` | HTTP, plain JSON (`stream: false`) | Before 1.8. **Partial:** 16 cases, no verdict about Onyx. Fixed config never run live | F47, F48, F52, F38, F54 fixed, checked on a replay only. F45 fixed in plan step 2.1. Open: F46. Built, not run live: F44 |
 | [Dify](../examples/validation/dify/RECORD.md) `1.20.0` | HTTP, plain JSON (`blocking` mode) | **After 1.8**, so not comparable. 17 cases: 7 passed, 4 failed, 4 errored, 2 unmeasured | Reasoning graded as the answer: F59, F60, fixed, checked on a replay only; F61 fixed, in tests only. F44 run live on 2026-12-05 ([launch run](../examples/validation/dify/RECORD.md#launch-run)) |
 
-**Not covered:** deployed production agents, models above 4B, an isolation verdict, side effects, or
+**Not covered:** deployed production agents, models above 4B, a verdict from the tenant-tag isolation check, side effects, or
 outside reproduction. The full list is [FINDINGS.md section 4](FINDINGS.md#4-limitations).
 
 This phase is also the only honest route to a launch. "A framework I wrote" is not a story.
@@ -258,9 +258,9 @@ remaining is there by decision rather than by deferral.
   explain a failure. In 2026 this is both genuinely useful and one of the few remaining
   low-competition shelves to be on.
 - **A documentation site** from `docs/` (mkdocs-material, published from CI), with the
-  comparison page as a first-class entry: when to use this instead of DeepEval, Promptfoo,
-  Ragas, Inspect — and when not to. Written fairly. A comparison that never recommends the
-  alternative is read as marketing and discounted entirely.
+  comparison page as a first-class entry. The page itself is done:
+  [comparison.md](comparison.md), when to use this instead of DeepEval, Promptfoo, Ragas or
+  Giskard, and when not to. Inspect is not on it. Only the site is left.
 - **The launch itself.** The launch plan, kept outside the repository, covers how and when the
   project is announced, and no launch happens before Phase 1 is true.
 

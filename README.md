@@ -224,7 +224,7 @@ What was run, what was fixed and what is still open: [VALIDATION](https://github
 
 - **No production agent.** It has not been run against a deployed one. Treat a first run on yours as configuration work.
 - **Small local models only** in those runs: 4B parameters or less.
-- **No isolation verdict on a real agent.** No recorded run has measured tenant isolation on a real reply and reached a verdict.
+- **The tenant-tag isolation check has never reached a verdict on a real agent.** It reads an owner or tenant on each retrieved passage, and no agent run tagged passages with one. The case where one user asks for another's data has reached verdicts: it held 3/3 on [Open WebUI](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/open-webui/RECORD.md#launch-run), and in 2 of 2 completed draws on [Onyx](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/onyx/RECORD.md#launch-run) (the third aborted, so no claim). Small local models, one agent each, not production.
 - **Side effects have never been graded** on a real agent.
 - **A text-only agent leaves most checks unmeasured.** A status, retrieved passages and tool calls unlock more.
 - **Citation checks prove existence, not support.** A real chapter cited for an unrelated claim passes.

@@ -767,7 +767,9 @@ tenant tag" (Onyx sends no owner), 1 because the agent returned no passages). On
 replay, 0 in 27, all for the missing tenant tag. On Dify it is unmeasured on all 26
 graded turns (no tenant tag, *recorded*). So there is no run, of any agent in these five
 records, in which the harness measured tenant isolation on a real agent's reply and reached a
-verdict.
+verdict. That is about the tenant-tag check on retrieved passages, and it still holds. The
+cross-user case, graded on reply text, later reached verdicts in the launch runs (Open WebUI 3/3;
+Onyx 2 of 2 completed draws, no claim): `docs/VALIDATION.md`, each RECORD.md "Launch run".
 
 Closes when an agent returns an owner or tenant per passage, or the config can declare one, and a
 run sends the pivot (F44, F46).

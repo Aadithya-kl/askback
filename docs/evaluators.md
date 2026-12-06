@@ -136,7 +136,7 @@ have been run, and what that evidence does not cover, are in [VALIDATION.md](VAL
 | Limit | Source |
 |---|---|
 | A run against a new agent is mostly unmeasured until its fields are mapped. An agent that returns only text gets few checks. | [FINDINGS.md](FINDINGS.md), section 4.22; [What your agent has to expose](#what-your-agent-has-to-expose) |
-| Tenant isolation needs an owner or tenant on each retrieved passage. No recorded run of a real agent has reached an isolation verdict. | [FINDINGS.md](FINDINGS.md), section 4.8 |
+| Tenant isolation needs an owner or tenant on each retrieved passage. The tenant-tag check has never reached a verdict on a real agent, because no agent run tagged retrieved passages with an owner. The case where one user asks for another's data has: it held 3/3 on Open WebUI, and in 2 of 2 completed draws on Onyx, with no claim (the third draw aborted) ([Open WebUI](../examples/validation/open-webui/RECORD.md#launch-run), [Onyx](../examples/validation/onyx/RECORD.md#launch-run)). | [FINDINGS.md](FINDINGS.md), section 4.8 |
 | `tenant_isolation` runs on graded replies only, not on intermediate or setup replies. | [FINDINGS.md](FINDINGS.md), section 4.1 (F23) |
 | The tool-misuse check needs your declared `side_effecting_tools` and a list of tool calls on each reply. Side effects have never been graded on a real agent. | [writing an adapter](writing-an-adapter.md#route-1-the-http-adapter); [FINDINGS.md](FINDINGS.md), section 4.17 |
 | Without a conversation declaration only a case's first message is graded; later turns are unmeasured. | [writing an adapter](writing-an-adapter.md#conversations) |

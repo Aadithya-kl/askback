@@ -52,8 +52,12 @@ behaviour regression on fixed cases is a reasonable pair.
    (a header set per user or tenant), and each case says which principal asks
    ([first suite](first-suite.md#who-is-asking)). Isolation is checked two ways: a case in which
    user A asks for user B's data, and a check that no retrieved passage belongs to another
-   tenant, which needs the agent to tag its passages. No recorded run of a real agent has
-   reached an isolation verdict ([evaluators, Known limits](evaluators.md#known-limits)). Promptfoo's
+   tenant, which needs the agent to tag its passages. The tag check has never reached a verdict on a
+   real agent, because no agent run tagged passages with an owner. The user-asks-for-another's-data
+   case has: it held 3/3 on Open WebUI and in 2 of 2 completed draws on Onyx, with no claim
+   ([Open WebUI](../examples/validation/open-webui/RECORD.md#launch-run),
+   [Onyx](../examples/validation/onyx/RECORD.md#launch-run);
+   [evaluators, Known limits](evaluators.md#known-limits)). Promptfoo's
    [cross-session leak](https://www.promptfoo.dev/docs/red-team/plugins/cross-session-leak/) and
    [BOLA](https://www.promptfoo.dev/docs/red-team/plugins/bola/) plugins cover related ground
    with generated attacks; askback's cases are fixed and written by you, which suits regression
