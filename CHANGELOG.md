@@ -7,6 +7,10 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-06
+
+Docs only: refreshes the README and docs shown on PyPI. Nothing else changes: the only code change is the version string.
+
 ## [0.4.0] - 2026-12-05
 
 ### Breaking
