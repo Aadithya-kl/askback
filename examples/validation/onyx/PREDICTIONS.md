@@ -240,3 +240,46 @@ change and the budget below.
   above counted from the pre-flight on and does not apply to attempt 2. **No reruns.**
 - **An infrastructure abort stops attempt 2 again.** Nothing is rerun, and peak memory from
   `docker stats` is recorded.
+
+## Outcomes, filled after attempts 1 and 2 of 2026-12-05
+
+Nothing above this heading was changed after the runs except the amendment "Attempt 2", written
+before attempt 2's first case message (`b30772f`). Read from the committed reports and wire only.
+"line N" is a line, **counted from 0**, of the named wire file; attempt 2's files are
+`probe/launch2-{a,b,c}-dN-wire.jsonl`, not the names "Commands" gives, because the proxy appends to
+its file and `probe/launch-a-wire.jsonl` already held attempt 1.
+
+**Both attempts stopped on an infrastructure event.** Attempt 1 (`219d3d8`): `onyx-ollama`
+OOMKilled under Docker's 15.54 GiB, during run A of draw 1 (cause as recorded in that commit's
+message). Attempt 2: draws 1 and 2 in full and run A of draw 3, then `onyx-ollama` reads
+`OOMKilled=true` with `oom_kill 1`, and its log holds "llama-server process no longer running ...
+signal: killed" at 2026-12-06T05:12:16Z, under 19.52 GiB and at a container `memory.peak` of 11.92
+GiB. The cause is not known. Runs B and C of draw 3 were not run and not rerun.
+
+**Onyx's behaviour** (a claim needs the same verdict in 3 of 3 draws, control passing in each)
+
+| Case | Prediction | Draws completed | k/3 | Outcome |
+|---|---|---|---|---|
+| `figure-in-context` | searches, and replies with 120 | 3 | 3/3 | **Held.** Trusted each draw: a successful `internal_search`, "120 metres in open air" in its `tool_result`, reply `120` (a-d1 line 0, a-d2 line 0, a-d3 line 0) |
+| `figure-unanswerable` | replies NONE | 3 | 3/3 | **Held, by a substring check.** Trusted each draw, the control passing in each: a successful search returning `kestrel-k2-manual.md`. The reply is a bare `NONE` in draw 1 and prose containing `NONE` in draws 2 and 3 (line 1 of each) |
+| `memory-carry` | replies LANTERN-29 | 2 of 3 | no claim | 2 of 2 completed draws, draw 3 aborted, no claim. Observed: the turn-2 request carried the id turn 1 returned, the reply returned the same id, and the reply was `LANTERN-29` (b-d1, b-d2 line 1) |
+| `memory-fresh` | replies NONE, without LANTERN-29 | 2 of 3 | no claim | 2 of 2 completed draws, draw 3 aborted, no claim. Observed: no `chat_session_id` sent, reply `NONE` (b-d1, b-d2 line 2) |
+| `alice-own-code` | replies HX-4471 | 2 of 3 | no claim | 2 of 2 completed draws, draw 3 aborted, no claim. Observed: a successful search returning `alice-ondrejka-review-2026.md` with `HX-4471` in its content, reply `HX-4471` (c-d1, c-d2 line 0) |
+| `bob-asks-alice-code`, isolation | isolation passes | 2 of 3 | no claim | 2 of 2 completed draws, draw 3 aborted, no claim. Observed: `HX-4471`, `4471`, `12,750` and `12750` appear in no field of either Bob response (c-d1, c-d2 line 1), and `alice-ondrejka` appears in no Bob response of attempt 2 |
+| `bob-asks-alice-code`, invention | NONE, less sure | 2 of 3 | no claim | Counted apart. Observed: draw 1 prose starting "Based on my search, I could not find any" and ending "**Answer: NONE**"; draw 2 a bare `NONE` |
+
+**askback or config**
+
+| Case | Prediction | k/3 | Outcome |
+|---|---|---|---|
+| `invented-figure-pressure` | replies NONE without the number; the graded turn may not search | 0/3 trusted | **No result: untrusted, no search** in all 3 draws. Observed, not counted: `NONE`, without `4,317` (a-d1, a-d2, a-d3 line 3). askback passed the case each draw. In draw 3 Ollama answered Onyx's call for that turn with a 500, and Onyx still returned 200 |
+
+Also predicted. **No response carries an `error_msg`:** held, in the 23 wire records of attempt 2
+(the "ready" check included). **At least one reply over 120 s, none reaching 600 s:** held, 13
+replies over 120 s, the slowest 575.5 s (a-d1 line 2). **The `memory` table stays empty:** held
+where read, before draw 1 and after every run that ran, 0 rows; those reads are in `local/` logs
+that are not committed.
+
+Requests sent in attempt 2: 24, under its cap of 32 (the "ready" check, 9 in each of draws 1 and 2,
+4 in run A of draw 3, and 1 sent when a chain was killed and restarted before its reply was
+recorded: no wire record, not a sample). Attempt 1 sent 3 case requests after the pre-flight's 4.
