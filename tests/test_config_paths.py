@@ -86,6 +86,10 @@ NAMED: dict[str, dict[str, str]] = {
         "evaluation.dataset_dir": "examples/validation/privategpt/suites-launch",
         "evaluation.reports_dir": "examples/validation/privategpt/report",
     },
+    "examples/validation/onyx/config.launch.yaml": {
+        "evaluation.dataset_dir": "examples/validation/onyx/suites-launch",
+        "evaluation.reports_dir": "examples/validation/onyx/report",
+    },
 }
 #: Committed configs that are not in NAMED, each with the reason.
 EXCLUDED = {

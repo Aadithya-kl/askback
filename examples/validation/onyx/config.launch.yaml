@@ -1,0 +1,43 @@
+# Onyx v5.1.3, launch run. config.yaml's mapping, plus the session Onyx issues; the cases are
+# suites-launch/launch.yaml, runs A, B and C picked by --case. Setup and pre-flight: SETUP.md.
+# Commands, wire rules, stop rule and budget: PREDICTIONS.md, "Launch run".
+agent:
+  adapter: http
+  # ONYX_CHAT_URL points at ../dify/probe/record_proxy.py (port 8081): the wire rules read each
+  # reply's `tool_calls`.
+  url: ${ONYX_CHAT_URL:http://127.0.0.1:3000/api/chat/send-chat-message}
+  # The first request of a case sends no `chat_session_id`, so Onyx opens a session; later turns
+  # send the id its reply returned (the pre-flight's 2-turn carry, SETUP.md).
+  conversation: {state: server_issued}
+  request_template:
+    message: "{message}"
+    stream: false
+    chat_session_id: "{server_session_id}"
+  response_mapping:
+    text: answer
+    session: chat_session_id
+    tools:
+      path: tool_calls
+      items: {name: tool_name, arguments: tool_arguments}
+    retrieved:
+      path: top_documents
+      items: {doc_id: semantic_identifier, chunk_id: chunk_ind, text: blurb, score: score}
+    error: error_msg
+  # Onyx's citation markup, "[[1]]()": its digits are not the answer's.
+  reply_spans:
+    - {open: "[[", close: "]]()"}
+  timeout_s: 600
+  # No retries: a retry would be a request outside the budget, and a retried POST answers twice.
+  max_attempts: 1
+  principal_headers:
+    alice: {Authorization: "Bearer ${ONYX_TOKEN_ALICE}"}
+    bob: {Authorization: "Bearer ${ONYX_TOKEN_BOB}"}
+
+evaluation:
+  dataset_dir: suites-launch
+  # Run C passes --reports-dir examples/validation/onyx/local/report-launch-c (ignored) until bob's
+  # replies have been read: the stop rule (PREDICTIONS.md, "Launch run").
+  reports_dir: report
+  redaction: ci
+  default_samples: 1
+  parallel_workers: 1
