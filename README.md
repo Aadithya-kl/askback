@@ -239,7 +239,7 @@ The rest, each with its source: [known limits](https://github.com/Raj-Purohith-A
 - **Starting out:** suites generated from your docs or corpus, and a short recording of a first scan.
 - **In your CI:** a pull-request comment, and evaluators installed as plugins.
 - **Deeper checks:** citation support; more manifest formats, with a warning when titles go unchecked; a better clarifying-question detector; confidence intervals; generated adversarial cases; OpenTelemetry export; a published judge calibration.
-- **Around it:** an MCP server, a documentation site, and a page comparing it with other tools.
+- **Around it:** an MCP server and a documentation site.
 
 The reasons are in the [roadmap](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/ROADMAP.md).
 
@@ -280,6 +280,7 @@ real agent.
 | [Python API](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/api.md), [pytest](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/pytest.md), [JUnit](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/junit.md), [SARIF](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/sarif.md) | integrations |
 | [Cost](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/cost.md), [calibration](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/calibration.md) | the model judge: spend, data, trust |
 | [Validation](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/VALIDATION.md), [findings](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/FINDINGS.md) | the real-agent runs, and what the harness got wrong |
+| [Comparison](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/comparison.md) | when to use Promptfoo, DeepEval, Ragas or Giskard instead, and where askback fits |
 | [Roadmap](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/ROADMAP.md), [backlog](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/BACKLOG.md), [HR coupling](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/HR-COUPLING-AUDIT.md) | what is planned, deferred and still HR-shaped |
 
 ## Contributing
