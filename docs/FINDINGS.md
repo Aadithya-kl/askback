@@ -4,7 +4,9 @@
 replies. Between 2026-11-28 and 2026-12-02 it was run against five open-source agents, each a
 container or process started locally from a public release: Ollama, Open WebUI, PrivateGPT, Onyx
 and Dify. Four ran before the fixes of step 1.8. Dify ran after them, at askback `2c213ca`
-(section 4.11). **Dify's counts do not compare with the other four.**
+(section 4.11). **Dify's counts do not compare with the other four.** Dify, Open WebUI, PrivateGPT and
+Onyx were run again after those fixes, in the pre-registered launch run (2026-12-05/06), each recorded
+in its RECORD.md "Launch run".
 
 **This report is about the instrument, not the agents.** It lists what the harness reported
 that was not true, or was not a measurement, grouped by mechanism, with the commit that fixed each
@@ -770,21 +772,23 @@ verdict.
 Closes when an agent returns an owner or tenant per passage, or the config can declare one, and a
 run sends the pivot (F44, F46).
 
-### 4.9 Replays are not runs, and only Dify has been run live on code with the 1.8 fixes
+### 4.9 Replays are not runs
 
 The figures in sections 1.2 and 2 to 3 labelled *re-run* come from four places: replays of three
 recorded wires, the HR simulator (in process), the demo and example agents, and committed reports.
-None is a live run of a real agent. The one live run after the 1.8 fixes is Dify's, at `2c213ca`. Its
-*re-run* commands read that run's recorded files again; they do not call Dify.
+None is a live run of a real agent. Live runs after the 1.8 fixes: Dify's at `2c213ca`, and the launch run of Dify, Open WebUI,
+PrivateGPT and Onyx (2026-12-05/06), each recorded in its RECORD.md "Launch run".
+The *re-run* commands for Dify's run at `2c213ca` read that run's recorded files again; they do not call Dify.
 
 - **A replay serves recorded replies through today's code.** It says what the harness would now
   conclude from those bytes. It says nothing new about the agent, and a request the recording lacks
   is a 404, which can read as an error or a failure.
-- **The other four agents' last live runs predate every 1.8 fix:** Ollama run 3 at `81f75f2` (2026-11-29), Open WebUI at
+- **The other four agents' first-round runs predate every 1.8 fix:** Ollama run 3 at `81f75f2` (2026-11-29), Open WebUI at
   `770d280`, PrivateGPT run 1 at `a3910fd` and Onyx run 1 at `125e4a2` (both 2026-11-30). Ollama and
   Open WebUI suites are not among the 8 that each fix was measured over (*recorded*).
-- **Onyx's fixed config has never been run live.** It exists in the repository, and the replay of run
-  1's wire is the only thing it has been graded on.
+- **Onyx's fixed config was not run live before the launch run.** Until then the replay of run 1's
+  wire was the only thing it had been graded on. The launch run used `config.launch.yaml`, which is
+  `config.yaml`'s mapping plus additions (`PREDICTIONS.md`, "Launch run").
 
 **The replay figures quoted in this report were computed with the suites as committed**, with S1, S2,
 S4, S5 and S6 not yet made, although the rule then said to make them before any re-run the report

@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 REPO = "https://github.com/Raj-Purohith-Arjun/askback/blob/main/"
-AGENTS = "## Tested against five real agents"
+AGENTS = "## Tested against real agents"
 
 
 def _anchors(text: str) -> set[str]:

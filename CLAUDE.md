@@ -52,7 +52,7 @@ the framework must still import and run, including the default `askback eval`.
 the framework has been run against, what each run found, and what that evidence does not cover are
 in `docs/VALIDATION.md`: read it before stating any of them.
 
-**The agent count appears in `docs/VALIDATION.md`, the README section "Tested against five real
+**The agent count appears in `docs/VALIDATION.md`, the README section "Tested against real
 agents", `docs/FINDINGS.md` and the compatibility matrix in `docs/ROADMAP.md`, and nowhere else.**
 Everywhere else points at `docs/VALIDATION.md`. `.claude/PLAN.md` is exempt: its step text states targets, not evidence.
 
@@ -265,7 +265,8 @@ The adapters' tests pass against the demo agent, the simulator and our own examp
 real agents in `docs/VALIDATION.md` gave their graded replies to the `http` adapter as plain JSON. Streaming was tried
 on Open WebUI only: SSE, its web UI's Socket.IO replies and the `socketio` adapter each ended in an
 error (F29), so no real agent's reply has been graded over Socket.IO. None of them is a
-production deployment, and only Dify has been run live since the step 1.8 fixes.
+production deployment. Dify, Open WebUI, PrivateGPT and Onyx were run again after the step 1.8
+fixes, in the pre-registered launch run (2026-12-05/06), each recorded in its RECORD.md "Launch run".
 Still open from those runs: `docs/FINDINGS.md` section 4.
 Before pointing an adapter at a real system, find out:
 1. Does the API expose the resolved sub-agent / route per turn?
