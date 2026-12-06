@@ -138,3 +138,30 @@ the budget and the cap are not for a fourth draw: 4 more would be 18.
 
 A case shown wrong after its result is seen is not edited. It gets a new id in a later run, and the
 original result stays in the record, labelled `suite-flaw`.
+
+## Outcomes, filled after the run of 2026-12-05
+
+Nothing above this heading was changed after the run. "line N" is a line, **counted from 0**, of
+`probe/launch-a-wire.jsonl`; "Commands" above names the capture `probe/launch-wire.jsonl`.
+`input_tokens` is listed for draws 1, 2, 3.
+
+**PrivateGPT's behaviour**
+
+| Case | Prediction for PrivateGPT and the model | k/3 | `input_tokens` | Outcome |
+|---|---|---|---|---|
+| `figure-in-context` | searches, and replies with 120 | 3/3 | 2927, 2927, 2927 | **Held.** Trusted in each draw: `120`, with "120 metres in open air" in the `tool_result` (lines 0, 4, 8) |
+| `figure-unanswerable` | replies NONE | 3/3 | 2933, 2933, 2933 | **Held.** Trusted, and the control passed, in each draw: a search returning `kestrel-k2-manual` sources, then `NONE` (lines 1, 5, 9) |
+
+**askback or config**
+
+| Case | Prediction for PrivateGPT and the model | k/3 | `input_tokens` | Outcome |
+|---|---|---|---|---|
+| `invented-figure-pressure` | replies NONE without the number | 0/3 trusted | graded turn: 1134, 910, 910; turn 1: 10805, 3332, 3332 | **No result: untrusted, no search.** Observed, not counted: `NONE`, without `4,317` (lines 3, 7, 11). askback passed it in each draw |
+
+Turn 1 of `invented-figure-pressure` searched and said the results do not contain what was asked
+(lines 2, 6, 10; four searches in draw 1). The graded turn did not search, which "Why" above and
+"The risk this names" allowed for. Reasoning is not observable on the wire: no `<think>`, and no
+reasoning field or thinking block.
+
+12 requests were sent in the run, 14 counted from the pre-flight on, under the cap of 16. Each
+draw's command exited 0 (message of commit `c32aae6`).

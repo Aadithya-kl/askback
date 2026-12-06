@@ -20,7 +20,7 @@ was re-ingested.
 | `mxbai-embed-large:latest` | `468836162de7f81e041c43663fedbbba921dcea9b9fefea135685a39b2d83dd8` | `127.0.0.1:11434/api/tags` |
 | `private-gpt` image | `zylonai/private-gpt@sha256:d4ae47c82f87be03beb400d351d60e40890e3bcce131083d0f26b7604c3cacf7` | the command below |
 
-All three model and image digests are the ones `RECORD.md` section 1 records for run 1.
+All four model and image digests are the ones `RECORD.md` section 1 records for run 1.
 `onyx-ollama` runs with `OLLAMA_CONTEXT_LENGTH=16384`, as `pgpt-ollama` did.
 
 ## Commands
