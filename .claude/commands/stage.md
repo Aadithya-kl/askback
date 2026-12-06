@@ -9,6 +9,12 @@ The task: $ARGUMENTS
 Do the steps in order. Where a step says **stop**, do nothing further: report what happened and
 leave the work where it is.
 
+## Errors that have happened before
+
+If a command fails with an error listed in `.claude/RECURRING.md`, apply the workaround in that
+row and continue. If a **new** error happens a second time, add a row to that file and continue,
+unless it matches a stop condition in this file or in `CLAUDE.md` section 3: then **stop**.
+
 ## 1. Check where you are
 
 Run `pwd`, `git status -sb` and `git rev-parse HEAD`, and print the result. Remember this HEAD as
